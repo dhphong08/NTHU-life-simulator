@@ -1,0 +1,698 @@
+"""Short staged scenes (studying, eating, sleeping ...) that play when you do something."""
+
+import math
+import random
+
+from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, int_free, ROOMS
+from .rig import BODY, HEAD_S, NECK, PEOPLE_K, STAND_HIP, WIDTH_K, make_pose, pose_xform, v_add
+from .social import FRIENDS
+from .sportsfield import lane_point, lane_s
+from .util import smooth
+from .world import BENCH_SEAT_Y, BENCHES
+
+
+# ====================== ACTIVITY SCENES (what you see while studying, eating, sleeping ...) ======================
+ACT_DUR = {"study": 5.2, "game": 4.8, "class": 5.2, "eat": 4.4, "sleep": 5.6, "church": 8.6, "job": 5.4, "q2": 4.0, "q3": 4.0,
+           "q4": 4.0, "q5": 4.4, "big": 5.0, "easy": 3.0, "med": 3.4, "lake": 4.4, "wait": 2.8,
+           "club_code": 5.2, "club_sport": 5.4, "club_music": 5.4, "club_intl": 4.8, "hospital": 7.0, "doctor": 3.4,
+           "counsel": 4.2, "group": 5.2, "office": 4.2, "ac": 3.0, "actop": 3.0,
+           "gym_bball": 5.0, "gym_vball": 5.0, "gym_tt": 5.0, "gym_fit": 5.0, "field_run": 6.0, "field_ball": 5.0}
+ACT_KIND = {"study": "write", "game": "game", "class": "class", "eat": "eat", "sleep": "sleep", "church": "pray", "job": "work",
+            "q2": "paper", "q3": "paper", "q4": "paper", "q5": "type", "big": "shop", "easy": "paper", "med": "med",
+            "lake": "bench", "wait": "phone",
+            "club_code": "type", "club_sport": "exercise", "club_music": "music", "club_intl": "eat", "hospital": "sleep",
+            "doctor": "med", "counsel": "paper", "group": "write", "office": "office", "ac": "paper", "actop": "paper",
+            "gym_bball": "exercise", "gym_vball": "volley", "gym_tt": "pingpong", "gym_fit": "lift",
+            "field_run": "jog", "field_ball": "football"}
+# camera for each scene: (yaw relative to the way he faces, pitch, distance, aim forward of him, aim height)
+VIEW_SIDE = (1.3, -1.3, 0.75, -0.75)
+VIEW_BACK = (math.pi + 0.55, math.pi - 0.55, math.pi + 1.2, math.pi - 1.2)
+VIEW_FRONT = (0.7, -0.7, 1.3, -1.3)
+ACT_CAM = {"write": (VIEW_SIDE, 0.5, 5.0, 0.3, 1.0), "game": (VIEW_BACK, 0.42, 4.8, 0.7, 1.1), "class": (VIEW_BACK, 0.5, 6.2, 0.7, 1.1),
+           "eat": (VIEW_SIDE, 0.5, 5.0, 0.3, 1.0), "pray": (VIEW_FRONT + VIEW_SIDE, 0.6, 6.0, 0.0, 1.0), "work": (VIEW_FRONT + VIEW_SIDE, 0.45, 5.4, 0.3, 1.1),
+           "paper": (VIEW_FRONT + VIEW_SIDE, 0.45, 5.4, 0.5, 1.1), "type": (VIEW_BACK, 0.5, 4.8, 0.7, 1.1), "shop": (VIEW_FRONT, 0.4, 6.0, 0.0, 1.1),
+           "med": (VIEW_FRONT, 0.35, 5.0, 0.0, 1.2), "bench": (VIEW_FRONT + VIEW_SIDE, 0.4, 6.4, 0.0, 1.0), "phone": (VIEW_FRONT, 0.35, 5.6, 0.0, 1.1),
+           "estand": (VIEW_FRONT, 0.4, 5.2, 0.0, 1.1), "office": (VIEW_SIDE, 0.36, 5.4, 0.55, 1.55),
+           "exercise": (VIEW_FRONT + VIEW_SIDE, 0.38, 6.2, 0.3, 1.0), "music": (VIEW_FRONT + VIEW_SIDE, 0.4, 5.4, 0.3, 1.0),
+           "volley": (VIEW_FRONT + VIEW_SIDE, 0.34, 6.0, 0.5, 1.2), "pingpong": (VIEW_SIDE + VIEW_BACK, 0.45, 5.2, 1.0, 0.9),
+           "lift": (VIEW_FRONT + VIEW_SIDE, 0.36, 5.0, 0.0, 1.0),
+           "jog": ((1.15,), 0.32, 6.0, 0.8, 1.0), "football": (VIEW_FRONT + VIEW_SIDE, 0.34, 5.6, 0.4, 0.8)}
+# scenes with their own caption (by action tag) instead of the one of their kind
+ACT_TAG_TITLE = {"club_code": "Coding club meeting...",
+                 "club_sport": "Basketball practice...",
+                 "club_music": "Guitar jam...",
+                 "club_intl": "International food party...",
+                 "hospital": "Resting in the hospital...",
+                 "group": "Studying together...",
+                 "office": "At the teacher's office hours...",
+                 "ac": "Buying an AC card...",
+                 "actop": "Topping up the AC card...",
+                 "counsel": "Talking to the counsellor...",
+                 "doctor": "Seeing the doctor...",
+                 "gym_bball": "Shooting hoops...",
+                 "gym_fit": "Working out in the fitness room...",
+                 "field_run": "Running laps on the track...",
+                 "field_ball": "Playing football..."}
+ACT_TITLE = {"write": "Studying hard...", "game": "Playing games...",
+             "class": "In class...", "eat": "Eating...", "estand": "Eating...",
+             "sleep": "Sleeping...", "pray": "Listening to the sermon...",
+             "work": "Working your shift...", "paper": "Handling the paperwork...",
+             "type": "Filling in the forms...", "shop": "Shopping...",
+             "med": "Taking medicine...", "bench": "Relaxing by the lake...",
+             "phone": "Waiting...", "exercise": "Working out...",
+             "music": "Playing music...", "office": "At the teacher's office hours...",
+             "volley": "Playing volleyball...", "pingpong": "Playing table tennis...", "lift": "Working out...",
+             "jog": "Running...", "football": "Playing football..."}
+ACT_WORDS = {"write": ["E=mc2", "f(x)", "x+y", "A+", "42", "a2+b2"],
+             "game": ["GG", "+100", "combo!", "level up", "pew pew"],
+             "class": ["notes", "A+", "hmm?", "ok!"],
+             "eat": ["yum", "mmm", "*munch*"],
+             "sleep": ["z", "Z", "z"],
+             "pray": ["la~", "amen", "~"],
+             "work": ["beep", "$", "next!"],
+             "paper": ["stamp!", "form", "ok"],
+             "type": ["tap", "form", "submit"],
+             "shop": ["$", "sale!", "-300"],
+             "med": ["gulp", "ah", "+"],
+             "bench": ["~", "ah...", "relax"],
+             "phone": ["...", "hmm", "yawn"],
+             "exercise": ["swish!", "pass!", "go go!"],
+             "music": ["la la", "do re mi", "encore!"],
+             "office": ["?", "I see!", "aha!", "notes"],
+             "volley": ["bump!", "set!", "mine!", "spike!"],
+             "pingpong": ["ping", "pong", "11-9!", "nice shot"],
+             "lift": ["8...9...10", "+1 rep", "burn!", "hff"],
+             "jog": ["huff", "puff", "one more lap!"],
+             "football": ["nice touch!", "ole!", "goal!"]}
+
+
+K = PEOPLE_K                                    # (how big people are: what is held in the hands, or near the body,
+#                                                 is placed for that size; tables, counters and seats are not)
+KW = WIDTH_K                                    # (... and how wide: where the feet go sideways, under the hips)
+
+
+def sit_legs(zf=0.5):
+    return ((("ik", (0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))))
+
+
+def view_blocked(r, cam, tgt, n=24):
+    """Is something of room r - a wall, a post, a shelf (not a table, a stool, a counter top: lower than the line) -
+    between the scene camera at cam and the point it looks at, tgt (x, y, z)?"""
+    for i in range(1, n):
+        u = i / n
+        x, y, z = (cam[k] + (tgt[k] - cam[k]) * u for k in range(3))
+        for it in r["items"]:
+            if it[4] > 0.3 and it[6] <= y <= it[6] + it[4] and abs(x - it[0]) <= it[2] / 2 and abs(z - it[1]) <= it[3] / 2:
+                return True
+    return False
+
+
+def at_mouth(J0):
+    return v_add(v_add(J0["head"], J0["hf"], 0.34 * HEAD_S), J0["hu"], -0.16 * HEAD_S)
+
+
+JOG_SPEED = 5.0                                 # metres a second the runner of the "laps" scene goes round the track
+NEAR_TABLE = 0.10                               # what is on the table (keyboard, bowl, notes) lies this much nearer the
+#                                                 edge: within reach of these arms (still on the table)
+
+
+def kk(x, y, z):
+    """A point near a person standing on the ground, given for the bodies at size 1 (rig.PEOPLE_K)."""
+    return (x * K, y * K, z * K)
+
+
+def kf(x, y, z):
+    """Where a foot goes, given for the bodies at size 1: sideways as wide as the people are (rig.WIDTH_K - under the
+    hips), up and forward as long as they are (rig.PEOPLE_K)."""
+    return (x * KW, y * K, z * K)
+
+
+class ActMixin:
+    """Short staged scenes: the world pauses, a camera shows you doing the activity, then its effects are applied."""
+
+    # ---------- finding where to put him ----------
+    def find_seat(self, key, near):
+        r = ROOMS[key]
+        tops = [it for it in r["items"] if it[6] >= 0.55 and it[4] <= 0.12 and it[2] >= 0.9
+                and it[6] + it[4] <= 0.9]                       # (tables: not the high counters, for people this size)
+        best = None
+        for it in r["items"]:
+            if not (abs(it[2] - 0.42) < 0.01 and abs(it[3] - 0.42) < 0.01 and abs(it[4] - 0.5) < 0.01):
+                continue
+            sx, sz = it[0], it[1]
+            if any(n[6] and math.hypot(n[0] - sx, n[1] - sz) < 0.5 for n in r["npcs"]):
+                continue
+            tgt = None
+            for tp in tops:
+                nx = max(tp[0] - tp[2] / 2, min(sx, tp[0] + tp[2] / 2))
+                nz = max(tp[1] - tp[3] / 2, min(sz, tp[1] + tp[3] / 2))
+                d = math.hypot(nx - sx, nz - sz)
+                if d < 0.9 and (tgt is None or d < tgt[0]):
+                    tgt = (d, nx, nz, tp)
+            if not tgt:
+                continue
+            dn = math.hypot(sx - near[0], sz - near[1])
+            if best is None or dn < best[0]:
+                best = (dn, sx, sz, tgt)
+        if not best:
+            return None
+        _d, sx, sz, (d, nx, nz, tp) = best
+        head = math.atan2(nx - sx, nz - sz)
+        reach = max(0.35, d)
+        shift = max(-0.08, min(0.2, reach - 0.30))             # (people are small: they sit up to the front of the
+        sx, sz = sx + math.sin(head) * shift, sz + math.cos(head) * shift      # chair, near the table, to reach it)
+        return dict(pos=(sx, sz), head=head, reach=reach - shift, top_y=tp[6] + tp[4], seat_h=0.5)
+
+    def counter_ahead(self, key, pos, head):
+        """(distance to the counter in front of him, height of its top)."""
+        r = ROOMS[key]
+        fx, fz = math.sin(head), math.cos(head)
+        for i in range(4, 34):
+            d = i * 0.05
+            px, pz = pos[0] + fx * d, pos[1] + fz * d
+            for it in r["items"]:
+                if 0.85 <= it[4] <= 1.3 and it[7] and abs(px - it[0]) <= it[2] / 2 and abs(pz - it[1]) <= it[3] / 2:
+                    return d - 0.02, it[4] + 0.06
+        return 0.55, 1.06
+
+    def player_facing(self):
+        return (self.cam.fyaw + math.pi) if self.cam.fp else self.pl_head
+
+    def office_spot(self, key, walk):
+        """Office hours: stand 1.1 m in front of the teacher you are talking to (the nearest one), facing them - and
+        the teacher turns to you.  None when no teacher is here."""
+        best = None
+        for f in self.people_now:
+            if FRIENDS[f["fid"]]["role"] == "teacher":
+                d = math.hypot(f["x"] - walk[0], f["z"] - walk[1])
+                if best is None or d < best[0]:
+                    best = (d, f)
+        if best is None:
+            return None
+        f = best[1]
+        npcs = ROOMS[key]["npcs"] if key else []
+        a0 = math.atan2(walk[0] - f["x"], walk[1] - f["z"])        # from the teacher towards you
+        for da in (0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, math.pi):
+            px, pz = f["x"] + math.sin(a0 + da) * 1.1, f["z"] + math.cos(a0 + da) * 1.1
+            if key and not int_free(key, px, pz, 0.3):
+                continue
+            if any(math.hypot(n[0] - px, n[1] - pz) < 0.6 for n in npcs):
+                continue
+            head = math.atan2(f["x"] - px, f["z"] - pz)
+            return dict(pos=(px, pz), head=head, reach=0.5, top_y=1.0,
+                        teacher=dict(fid=f["fid"], x=f["x"], z=f["z"], head=head + math.pi))
+        return None
+
+    def build_stage(self, kind, place=None):
+        """Where he is and what the room offers for this activity (None = no scene, just do it).  place = whose action
+        it is, when the room has the counters of several (interiors._mk owners)."""
+        key = self.room                                         # (the room of the floor you are on)
+        walk = (float(self.walk_pos[0]), float(self.walk_pos[1]))
+        st = dict(kind=kind, s=1.0, room=key)
+        fixed = ROOMS[key]["stages"].get(kind) if key else None
+        if fixed:                                               # the room says where this is done (the Gymnasium)
+            st.update(pos=fixed[:2], head=fixed[2], reach=0.6, top_y=1.0)
+            return st
+        if kind == "jog":                                       # laps of the track: from the point of lane 1 nearest
+            s0 = lane_s(*walk)                                  # you, on round it (update_act)
+            x, z, h = lane_point(s0)
+            st.update(pos=(x, z), head=h, reach=0.6, top_y=1.0, lap=s0)
+            return st
+        if kind == "sleep":
+            bed = ROOMS[key]["bed"] if key else None
+            if bed is None:                                     # only rooms with a bed (your dorm room, the hospital)
+                return None
+            st.update(pos=bed, head=0.0, abs_yaw=0.95, target=(bed[0], 0.7, bed[1] - 0.3))
+            return st
+        if kind == "pray":
+            if key != "church":
+                return None
+            sx, sz = (self.seated[1], self.seated[2]) if isinstance(self.seated, tuple) else CHURCH_MY_SEAT
+            st.update(pos=(sx, sz + 0.06), head=math.pi, seat_h=CHURCH_PEW_Y, reach=0.9, top_y=0.95, seat=(sx, sz), aisle=(math.copysign(0.45, sx), sz))
+            return st
+        if kind == "bench":
+            if not isinstance(self.seated, int):
+                kind = st["kind"] = "phone"
+            else:
+                bx, bz, by = BENCHES[self.seated]
+                st.update(pos=(bx, bz), head=by, seat_h=BENCH_SEAT_Y, reach=0.6, top_y=0.7)
+                return st
+        if kind == "office":                                    # face the teacher you came to see
+            spot = self.office_spot(key, walk)
+            if spot:
+                st.update(spot)
+                return st
+            kind = st["kind"] = "paper"                         # (no teacher in sight: the paperwork scene)
+        sitting = kind in ("write", "game", "class", "eat", "type")
+        if sitting and key:
+            near = {"class": (0.0, 2.2)}.get(kind, walk)
+            if kind == "write" and key == "library":
+                near = (-3.7, 3.3)
+            seat = self.find_seat(key, near)
+            if seat:
+                st.update(seat)
+                if key == "dorm" and kind in ("game", "type", "write"):
+                    st["monitor"] = (4.8, -4.255, 1.0, 0.86, 0.5)
+                return st
+        if kind in ("game", "write", "class", "type") and key is None:
+            return None
+        if kind in ("write", "game", "class", "type") and not sitting:
+            return None
+        if kind == "eat":                                       # no free stool: eat standing up
+            if key is None:
+                return None
+            kind = st["kind"] = "estand"
+        if kind in ("work", "paper") and key:
+            r = ROOMS[key]
+            clerks = [n for n, o in zip(r["npcs"], r["owners"]) if not n[6] and o in (None, place)]
+            if clerks:
+                n = min(clerks, key=lambda c_: math.hypot(c_[0] - walk[0], c_[1] - walk[1]))
+                h = n[2]
+                if kind == "work":                              # stand beside the clerk, behind the counter
+                    for sgn in (1.0, -1.0):
+                        pos = (n[0] + math.cos(h) * 1.3 * sgn, n[1] - math.sin(h) * 1.3 * sgn)
+                        if not any(math.hypot(o[0] - pos[0], o[1] - pos[1]) < 0.9 for o in r["npcs"]):
+                            break
+                    head = h
+                else:                                           # stand in front of the window, facing the clerk
+                    pos = (n[0] + math.sin(h) * 2.0, n[1] + math.cos(h) * 2.0)
+                    head = h + math.pi
+                reach, top = self.counter_ahead(key, pos, head)
+                st.update(pos=pos, head=head, reach=reach, top_y=top)
+                return st
+        pos, head = walk, self.player_facing()
+        if key:
+            reach, top = self.counter_ahead(key, pos, head)
+        else:
+            reach, top = 0.6, 1.0
+        st.update(pos=pos, head=head, reach=reach, top_y=top)
+        if kind in ("write", "game", "class", "type", "pray"):
+            kind = st["kind"] = "phone"
+        return st
+
+    # ---------- the poses ----------
+    def pose_write(self, st, t, u):
+        R, TY = st["reach"], st["top_y"]
+        lean, nod = 0.46 + 0.03 * math.sin(t * 0.9), 0.62 + 0.1 * math.sin(t * 0.6)
+        wr = (-0.12 + 0.09 * math.sin(t * 6.0), TY + 0.09, R + 0.30 + 0.04 * math.cos(t * 8.0))
+        lh = (0.30, TY + 0.09, R + 0.26)
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod,
+                      arms=(("ik", lh, (0.5, -1.0, -0.3)), ("ik", wr, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+        pencil = ("bar", (wr[0], wr[1] - 0.04, wr[2] + 0.03), (wr[0] + 0.02, TY + 0.035, wr[2] + 0.16), 0.014, (240, 200, 50))
+        props = [("box", 0.0, R + 0.34, 0.46, 0.34, 0.03, TY, (240, 238, 226)),
+                 ("box", -0.55, R + 0.30, 0.26, 0.2, 0.1, TY, (200, 90, 70)), ("box", -0.55, R + 0.30, 0.24, 0.18, 0.1, TY + 0.1, (70, 110, 190)),
+                 pencil]
+        return J, props
+
+    def pose_game(self, st, t, u):
+        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        win = u > 0.86
+        hit = 0.014 * math.sin(t * 19.0)
+        if win:                                                 # victory!
+            w = 0.5 + 0.5 * math.sin(t * 9.0)
+            J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=-0.12, nod=-0.25, mouth=1.0,
+                          arms=(("fk", 2.7 + 0.3 * w, 0.4, 0.2), ("fk", 2.7 + 0.3 * (1 - w), 0.4, 0.2)), legs=sit_legs(0.5))
+        else:
+            lean, nod = 0.34 + 0.05 * math.sin(t * 2.7), 0.12 + 0.07 * math.sin(t * 3.1)
+            lh = (0.22, TY + 0.09 + hit, R + 0.30)
+            rh = (-0.42 + 0.05 * math.sin(t * 2.3), TY + 0.09, R + 0.34 + 0.05 * math.cos(t * 2.9))
+            J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod, mouth=0.5 + 0.5 * math.sin(t * 4.0),
+                          arms=(("ik", lh, (0.5, -1.0, -0.3)), ("ik", rh, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+        props = [("box", 0.12, R + 0.32, 0.46, 0.15, 0.025, TY, (40, 40, 48)),          # keyboard
+                 ("egg", -0.42, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
+        return J, props
+
+    def pose_type(self, st, t, u):
+        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        hit = 0.012 * math.sin(t * 17.0)
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.34, nod=0.28 + 0.05 * math.sin(t * 1.3),
+                      arms=(("ik", (0.2, TY + 0.09 + hit, R + 0.34), (0.5, -1.0, -0.3)),
+                            ("ik", (-0.2, TY + 0.09 - hit, R + 0.34), (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+        props = []
+        if not st.get("monitor"):                               # a laptop on the table
+            props += [("box", 0.0, R + 0.38, 0.5, 0.34, 0.03, TY, (150, 154, 164)),
+                      ("ob", (0.0, TY + 0.03, R + 0.55), (0.0, TY + 0.36, R + 0.62), 0.5, 0.025, (60, 64, 76)),
+                      ("quad", [(-0.22, TY + 0.06, R + 0.545), (0.22, TY + 0.06, R + 0.545), (0.22, TY + 0.33, R + 0.605), (-0.22, TY + 0.33, R + 0.605)],
+                       (90, 150, 220))]
+        return J, props
+
+    def pose_class(self, st, t, u):
+        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        ph = t % 3.2
+        hand = 2.0 < ph < 2.9                                   # now and then he raises his hand
+        look = 1.2 < ph < 3.0
+        wr = (-0.1 + 0.08 * math.sin(t * 6.0), TY + 0.09, R + 0.28)
+        right = ("fk", 2.9, 0.12, 0.15 + 0.2 * math.sin(t * 8.0)) if hand else ("ik", wr, (-0.5, -1.0, -0.3))
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.2 if look else 0.4, nod=-0.05 if look else 0.55,
+                      turn=0.25 * math.sin(t * 0.9) if look else 0.0,
+                      arms=(("ik", (0.28, TY + 0.09, R + 0.24), (0.5, -1.0, -0.3)), right), legs=sit_legs(0.5))
+        props = [("box", 0.0, R + 0.30, 0.4, 0.3, 0.03, TY, (240, 238, 226))]
+        return J, props
+
+    def pose_eat(self, st, t, u):
+        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        cyc = (t * 0.9) % 1.0                                   # 0 = spoon in the bowl, 0.5 = at the mouth
+        k = smooth(min(cyc, 1.0 - cyc) * 2.0)
+        lean = 0.30 - 0.12 * k
+        J0 = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k)
+        bowl = (0.08, TY + 0.14, R + 0.34)
+        mouth = at_mouth(J0)
+        tgt = (bowl[0] + (mouth[0] - bowl[0]) * k, bowl[1] + (mouth[1] - bowl[1]) * k, bowl[2] + (mouth[2] - bowl[2]) * k)
+        full = u > 0.9
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k, mouth=(1.0 if 0.35 < k < 0.8 else 0.0),
+                      eyes=0.0 if full else 1.0,
+                      arms=(("ik", (0.3, TY + 0.1, R + 0.22), (0.5, -1.0, -0.3)), ("ik", tgt, (-0.5, -1.0, -0.2))), legs=sit_legs(0.5))
+        props = [("box", 0.0, R + 0.34, 0.5, 0.34, 0.025, TY, (190, 70, 60)),
+                 ("cyl", 0.08, R + 0.34, 0.13, 0.03, TY + 0.025, (236, 236, 230)), ("egg", 0.08, TY + 0.075, R + 0.34, 0.23, 0.10, 0.23, (245, 245, 240)),
+                 ("cyl", 0.08, R + 0.34, 0.19, 0.012, TY + 0.112, (222, 160, 70)),                        # the bowl, the spoon
+                 ("bar", (tgt[0], tgt[1] - 0.03, tgt[2] + 0.02), (tgt[0] + 0.02, tgt[1] + 0.06, tgt[2] + 0.10), 0.012, (210, 210, 218)),
+                 ("egg", tgt[0] + 0.022, tgt[1] + 0.066, tgt[2] + 0.11, 0.04, 0.014, 0.05, (210, 210, 218))]
+        for i in range(3):                                      # steam
+            p = (t * 0.5 + i * 0.33) % 1.0
+            props.append(("ball", 0.08 + 0.05 * math.sin(p * 8 + i), R + 0.34, 0.045 * (1.0 - 0.6 * p), TY + 0.16 + p * 0.4, (235, 235, 240)))
+        return J, props
+
+    def pose_estand(self, st, t, u):
+        cyc = (t * 0.8) % 1.0
+        k = smooth(min(cyc, 1.0 - cyc) * 2.0)
+        J0 = make_pose(lean=0.1, nod=0.1)
+        mouth = at_mouth(J0)
+        rest = kk(-0.3, 0.95, 0.35)
+        tgt = (rest[0] + (mouth[0] - rest[0]) * k, rest[1] + (mouth[1] - rest[1]) * k, rest[2] + (mouth[2] - rest[2]) * k)
+        J = make_pose(lean=0.1, nod=0.1, mouth=1.0 if 0.35 < k < 0.8 else 0.0, eyes=0.0 if u > 0.9 else 1.0,
+                      arms=(("ik", kk(0.3, 1.0, 0.3), (0.5, -1.0, -0.2)), ("ik", tgt, (-0.5, -1.0, -0.2))))
+        props = [("egg", tgt[0], tgt[1] + 0.012, tgt[2] + 0.05 * K, 0.12, 0.085, 0.09, (226, 182, 110)),            # a burger
+                 ("cyl", tgt[0], tgt[2] + 0.05 * K, 0.118, 0.016, tgt[1] - 0.012, (70, 130, 60)),
+                 ("cyl", tgt[0], tgt[2] + 0.05 * K, 0.108, 0.018, tgt[1] - 0.028, (110, 62, 36)),
+                 ("cyl", tgt[0], tgt[2] + 0.05 * K, 0.112, 0.022, tgt[1] - 0.048, (226, 182, 110))]
+        return J, props
+
+    def pose_pray(self, st, t, u):
+        cyc = (t / 2.6) % 1.0
+        stand = 0.38 < u < 0.56                                 # everyone stands for the hymn
+        hipy = st["seat_h"] + 0.12
+        if stand:
+            hipy = STAND_HIP
+        bow = smooth((cyc - 0.55) * 4.0) * (1.0 - smooth((cyc - 0.85) * 6.0)) if not stand else 0.0
+        singing = stand
+        legs = sit_legs(0.45) if not stand else None
+        hy = hipy + (0.24 if stand else 0.30) * K                          # (the hands, folded / holding the book)
+        J = make_pose(hip=(0.0, hipy, 0.0), lean=0.05 + 0.18 * bow, nod=0.15 + 0.55 * bow, eyes=0.0 if bow > 0.3 else 1.0,
+                      mouth=(0.5 + 0.5 * math.sin(t * 7.0)) if singing else 0.0,
+                      arms=(("ik", (0.07 * K, hy, 0.38 * K), (0.5, -1.0, -0.2)),
+                            ("ik", (-0.07 * K, hy, 0.38 * K), (-0.5, -1.0, -0.2))), legs=legs)
+        props = []
+        if stand:
+            props.append(("box", 0.0, 0.55 * K, 0.26 * K, 0.08 * K, 0.34 * K, hy - 0.17 * K, (30, 28, 34)))   # a hymn book
+        return J, props
+
+    def pose_work(self, st, t, u):
+        R, TY = st["reach"], st["top_y"]
+        sl = (t * 0.55) % 1.0                                   # goods slide along the counter, he scans them
+        sx = 0.8 - 1.6 * sl
+        J = make_pose(lean=0.12, nod=0.3 + 0.1 * math.sin(t * 3.0), mouth=0.0,
+                      arms=(("ik", (0.25, TY + 0.1, R + 0.12), (0.5, -1.0, -0.3)),
+                            ("ik", (sx * 0.5 - 0.05, TY + 0.1, R + 0.15 + 0.03 * math.sin(t * 9.0)), (-0.5, -1.0, -0.3))))
+        cols = [(220, 70, 60), (70, 130, 210), (230, 190, 60), (80, 170, 100)]
+        props = [("box", sx + i * 0.45, R + 0.12, 0.2, 0.16, 0.2, TY, cols[(i + int(t * 0.55)) % 4])
+                 for i in range(3) if -0.8 < sx + i * 0.45 < 0.8]
+        props.append(("box", -0.5, R + 0.12, 0.3, 0.2, 0.05, TY, (60, 64, 76)))          # the scanner
+        return J, props
+
+    def pose_paper(self, st, t, u):
+        R, TY = st["reach"], st["top_y"]
+        ph = (t / 1.8) % 1.0
+        ext = math.sin(min(ph, 1.0) * math.pi)                  # hand the form over, take it back
+        hand = (0.05, TY + 0.14, R * 0.3 + 0.45 * ext + 0.1)
+        J = make_pose(lean=0.1 + 0.08 * ext, nod=0.15, mouth=0.0,
+                      arms=(("ik", (0.25, TY + 0.1, R + 0.1), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.3))))
+        props = [("box", hand[0], hand[2] + 0.06, 0.26, 0.2, 0.01, hand[1] + 0.0, (246, 246, 240)),
+                 ("box", -0.35, R + 0.1, 0.2, 0.16, 0.012, TY, (246, 246, 240))]
+        if 0.78 < ph < 0.9:
+            props += [("cyl", 0.1, R + 0.25, 0.07, 0.03, TY, (200, 50, 50)), ("cyl", 0.1, R + 0.25, 0.03, 0.08, TY + 0.03, (120, 70, 50))]   # the stamp
+        return J, props
+
+    def pose_office(self, st, t, u):
+        """Office hours: you hold your notes out to the teacher, ask, and nod at the answer."""
+        ph = (t / 2.4) % 1.0
+        ext = math.sin(min(1.0, ph / 0.55) * math.pi) if ph < 0.55 else 0.0     # show the notes, take them back
+        listen = 1.0 - ext
+        hand = kk(0.04, 1.08 + 0.06 * ext, 0.30 + 0.24 * ext)
+        J = make_pose(lean=0.04 + 0.06 * ext, nod=0.12 + 0.14 * listen * max(0.0, math.sin(t * 3.2)),
+                      mouth=0.6 if ext > 0.3 and (t % 0.5) < 0.25 else 0.0,
+                      arms=(("ik", kk(0.24, 1.0, 0.26), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.3))))
+        props = [("box", hand[0] + 0.04, hand[2] + 0.05, 0.22, 0.16, 0.012, hand[1] + 0.01, (246, 246, 240)),   # the notes
+                 ("box", hand[0] + 0.04, hand[2] + 0.05, 0.16, 0.10, 0.002, hand[1] + 0.022, (90, 110, 170))]   # the writing
+        return J, props
+
+    def pose_shop(self, st, t, u):
+        bob = 0.015 * math.sin(t * 5.0)
+        J = make_pose(hip=(0.0, STAND_HIP + bob, 0.0), turn=0.8 * math.sin(t * 1.3), mouth=0.5 + 0.5 * math.sin(t * 2.0) * 0.0,
+                      arms=(("ik", (0.45 * K, 0.62 * K + bob, 0.1 * K), (0.4, -1.0, -0.1)),
+                            ("ik", (-0.45 * K, 0.62 * K + bob, 0.1 * K), (-0.4, -1.0, -0.1))))
+
+        def bag(x, w, h, y0, col):                              # (the shopping bags in his hands)
+            return ("box", x * K, 0.1 * K, w * K, 0.14 * K, h * K, y0 * K + bob, col)
+        props = [bag(0.45, 0.3, 0.34, 0.2, (222, 90, 150)), bag(-0.45, 0.32, 0.38, 0.18, (70, 160, 220)),
+                 bag(0.45, 0.2, 0.04, 0.54, (250, 250, 250)), bag(-0.45, 0.2, 0.04, 0.56, (250, 250, 250))]
+        return J, props
+
+    def pose_med(self, st, t, u):
+        ph = (t / 3.4) % 1.0
+        k = smooth(ph * 2.2) * (1.0 - smooth((ph - 0.55) * 3.0))
+        J0 = make_pose(lean=0.0, nod=-0.35 * k)
+        mouth = at_mouth(J0)
+        rest = kk(-0.3, 1.0, 0.3)
+        tgt = (rest[0] + (mouth[0] - rest[0]) * k, rest[1] + (mouth[1] - rest[1]) * k, rest[2] + (mouth[2] - rest[2]) * k)
+        J = make_pose(lean=0.0, nod=-0.35 * k, mouth=1.0 if k > 0.7 else 0.0, eyes=0.0 if k > 0.8 else 1.0,
+                      arms=(("ik", kk(0.3, 1.0, 0.3), (0.5, -1.0, -0.2)), ("ik", tgt, (-0.5, -1.0, -0.2))))
+        props = [("cyl", tgt[0], tgt[2] + 0.04 * K, 0.075, 0.11, tgt[1] - 0.055, (225, 238, 245)),
+                 ("cyl", 0.3 * K, 0.32 * K, 0.06, 0.09, 0.92 * K, (230, 90, 90)), ("cyl", 0.3 * K, 0.32 * K, 0.045, 0.025, 0.92 * K + 0.09, (245, 245, 245))]
+        return J, props
+
+    def pose_bench(self, st, t, u):
+        stretch = 0.55 < u < 0.75
+        hy = st["seat_h"] + 0.12 + 0.30 * K                     # (the hands on the bench beside him)
+        arms = (("fk", 2.7, 0.5, 0.2), ("fk", 2.7, 0.5, 0.2)) if stretch else (("ik", (0.35 * K, hy, 0.12 * K), (0.5, -1.0, -0.2)),
+                                                                              ("ik", (-0.35 * K, hy, 0.12 * K), (-0.5, -1.0, -0.2)))
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=-0.12, nod=0.0, turn=0.6 * math.sin(t * 0.7),
+                      mouth=1.0 if stretch else 0.0, eyes=0.0 if stretch else 1.0, arms=arms,
+                      legs=((("ik", (0.2 * KW, 0.05, 0.42 + 0.1 * math.sin(t * 1.5)), (0.0, 0.3, 1.0))),
+                            (("ik", (-0.2 * KW, 0.05, 0.38), (0.0, 0.3, 1.0)))))
+        return J, []
+
+    def pose_phone(self, st, t, u):
+        ph = (t / 2.8) % 1.0
+        yawn = 0.45 < ph < 0.8
+        if yawn:
+            J = make_pose(lean=-0.05, nod=-0.2, mouth=1.0, eyes=0.0, arms=(("fk", 2.9, 0.3, 0.3), ("fk", 2.9, 0.3, 0.3)))
+            return J, []
+        J = make_pose(lean=0.06, nod=0.42, arms=(("ik", kk(0.3, 1.0, 0.25), (0.5, -1.0, -0.2)), ("ik", kk(0.1, 1.3, 0.4), (-0.5, -1.0, -0.2))))
+        props = [("box", 0.1 * K, 0.44 * K, 0.08 * K, 0.04 * K, 0.14 * K, 1.26 * K, (30, 34, 44))]      # the phone
+        return J, props
+
+    def pose_exercise(self, st, t, u):
+        """Dribbling a basketball."""
+        ph = t * 4.2
+        by = 0.14 + (0.66 * K - 0.04) * abs(math.cos(ph))      # the ball bounces between the floor and his hand
+        hop = 0.03 * abs(math.sin(ph))
+        J = make_pose(hip=(0.0, STAND_HIP - 0.04 * K + hop, 0.0), lean=0.14, nod=0.1, mouth=0.5 + 0.5 * math.sin(t * 2.0),
+                      arms=(("fk", 0.5, 0.9 + 0.2 * math.sin(ph), 0.2), ("ik", (-0.34 * K, by + 0.14, 0.46 * K), (-0.5, -1.0, -0.2))),
+                      legs=((("ik", kf(0.24, 0.04, 0.12 * math.sin(ph)), (0.0, 0.3, 1.0))),
+                            (("ik", kf(-0.24, 0.04, -0.12 * math.sin(ph)), (0.0, 0.3, 1.0)))))
+        props = [("ball", -0.34 * K, 0.46 * K, 0.25, by - 0.12, (222, 108, 40))]
+        return J, props
+
+    def pose_music(self, st, t, u):
+        """Strumming a guitar."""
+        strum = math.sin(t * 9.0)
+        J = make_pose(hip=(0.0, STAND_HIP, 0.0), lean=0.1, nod=0.35 + 0.08 * math.sin(t * 1.6), mouth=0.6 + 0.4 * math.sin(t * 3.0),
+                      turn=0.2 * math.sin(t * 0.8),
+                      arms=(("ik", kk(0.5, 1.02, 0.4), (0.5, -1.0, -0.2)), ("ik", kk(-0.12, 0.84 + 0.05 * strum, 0.34 + 0.03 * strum), (-0.5, -1.0, -0.2))),
+                      legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", kf(-0.2, 0.04, 0.2), (0.0, 0.3, 1.0)))))
+
+        def part(x, z, w, d, h, y0, col):                       # (the guitar, for his size)
+            return ("box", x * K, z * K, w * K, d * K, h * K, y0 * K, col)
+        gy = 0.90 * K                                           # (the guitar's face looks away from you)
+        props = [("egg", -0.17 * K, gy, 0.26 * K, 0.36, 0.34, 0.11, (214, 150, 80)), ("egg", 0.04 * K, gy + 0.03, 0.27 * K, 0.28, 0.27, 0.10, (214, 150, 80)),
+                 ("bar", (0.12 * K, gy + 0.05, 0.31 * K), (0.62 * K, gy + 0.17, 0.36 * K), 0.05, (90, 60, 40)),
+                 part(0.66, 0.40, 0.14, 0.04, 0.09, 1.05, (60, 40, 30)),
+                 ("egg", -0.03 * K, gy + 0.02, 0.318 * K, 0.10, 0.10, 0.03, (40, 30, 26))]
+        return J, props
+
+    def pose_volley(self, st, t, u):
+        """Volleyball: bumping the ball up off the forearms, again and again (he looks up at it)."""
+        ph = (t * 0.9) % 1.0                                    # 0: the ball on his arms, 0.5: at the top
+        s = math.sin(ph * math.pi)
+        hit = max(0.0, 1.0 - s * 4.0)                           # (just as it comes down on his arms)
+        arm_y = 0.80 * K + 0.10 * hit
+        J = make_pose(hip=(0.0, STAND_HIP - 0.07 * hit, 0.0), lean=0.16 + 0.1 * hit, nod=-0.35 * s,
+                      arms=(("ik", (0.06 * K, arm_y, 0.42 * K), (0.5, -1.0, -0.2)),
+                            ("ik", (-0.06 * K, arm_y, 0.42 * K), (-0.5, -1.0, -0.2))),
+                      legs=((("ik", kf(0.24, 0.04, 0.1), (0.0, 0.3, 1.0))), (("ik", kf(-0.24, 0.04, -0.05), (0.0, 0.3, 1.0)))))
+        props = [("ball", 0.0, 0.5 * K, 0.22, arm_y + 0.08 + 1.5 * s, (240, 220, 90))]
+        return J, props
+
+    def pose_pingpong(self, st, t, u):
+        """Table tennis: the ball flies over the net to the far end of the table and back; he hits it back."""
+        ph = (t * 0.8) % 1.0
+        tri = 1.0 - abs(1.0 - 2.0 * ph)                         # 0: on his paddle -> 1: at the far end -> 0
+        swing = max(0.0, 1.0 - tri * 5.0)                       # the stroke, as the ball comes back
+        hand = (-0.30 * K + 0.22 * K * swing, 0.95, 0.30 * K + 0.18 * K * swing)
+        J = make_pose(hip=(0.0, STAND_HIP - 0.05, 0.0), lean=0.22, nod=0.25, turn=-0.25 + 0.3 * swing,
+                      arms=(("ik", kk(0.22, 1.0, 0.3), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.2))),
+                      legs=((("ik", kf(0.26, 0.04, 0.12), (0.0, 0.3, 1.0))), (("ik", kf(-0.26, 0.04, -0.08), (0.0, 0.3, 1.0)))))
+        bx, bz, by = hand[0] * (1.0 - tri), hand[2] + 0.1 + (3.3 - hand[2]) * tri, 0.86 + 0.3 * math.sin(tri * math.pi)
+        py = hand[1] + 0.09
+        props = [("bar", (hand[0] - 0.01, py, hand[2] + 0.078), (hand[0] - 0.01, py, hand[2] + 0.094), 0.155, (200, 40, 40)),   # the paddle
+                 ("bar", (hand[0] - 0.01, hand[1] - 0.05, hand[2] + 0.05), (hand[0] - 0.01, hand[1] + 0.03, hand[2] + 0.085), 0.028, (150, 100, 60)),
+                 ("ball", bx, bz, 0.045, by, (250, 250, 250))]                                     # the ball
+        return J, props
+
+    def pose_lift(self, st, t, u):
+        """The fitness room: hammer curls (the dumbbells point forward, so they stay clear of the body)."""
+        c = 0.5 - 0.5 * math.cos(t * 2.8)                       # 0: arms down, 1: the dumbbells up at the shoulders
+        hy, hz = 0.66 * K + 0.48 * K * c, 0.10 * K + 0.16 * K * c
+        J = make_pose(hip=(0.0, STAND_HIP, 0.0), lean=0.02, nod=0.05, mouth=1.0 if c > 0.85 else 0.0,
+                      arms=(("ik", (0.24 * K, hy, hz), (0.3, -1.0, -0.6)), ("ik", (-0.24 * K, hy, hz), (-0.3, -1.0, -0.6))),
+                      legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", kf(-0.2, 0.04, 0.0), (0.0, 0.3, 1.0)))))
+        props = []
+        for sx in (1, -1):                                      # a dumbbell in each hand: the bar, the weights
+            x = sx * 0.24 * K
+            props += [("bar", (x, hy, hz - 0.15 * K), (x, hy, hz + 0.15 * K), 0.03, (205, 208, 215))]
+            for k in (-1, 1):
+                props += [("bar", (x, hy, hz + k * 0.10 * K), (x, hy, hz + k * 0.15 * K), 0.15, (200, 55, 50)),
+                          ("bar", (x, hy, hz + k * 0.07 * K), (x, hy, hz + k * 0.10 * K), 0.11, (60, 60, 66))]
+        return J, props
+
+    def pose_jog(self, st, t, u):
+        """Running: the legs stride, the arms swing the other way, a little bounce."""
+        ph = t * 9.0
+        s = math.sin(ph)
+        lift_l, lift_r = max(0.0, s), max(0.0, -s)
+        J = make_pose(hip=(0.0, STAND_HIP - 0.06 + 0.04 * abs(math.cos(ph)), 0.0), lean=0.16, nod=-0.08,
+                      mouth=0.6,
+                      arms=(("fk", 0.25 - 0.75 * s, 0.12, 1.5), ("fk", 0.25 + 0.75 * s, 0.12, 1.5)),
+                      legs=((("ik", kf(0.2, 0.04 + 0.32 * lift_l, 0.42 * s), (0.0, 0.3, 1.0))),
+                            (("ik", kf(-0.2, 0.04 + 0.32 * lift_r, -0.42 * s), (0.0, 0.3, 1.0)))))
+        return J, []
+
+    def pose_football(self, st, t, u):
+        """Football: keeping the ball up with the right foot (it comes down, the foot meets it), eyes on the ball."""
+        T = 0.9
+        w = (t % T) / T                                         # 0 / 1: the ball on the foot, 0.5: at the top
+        top = math.sin(w * math.pi)
+        hit = max(0.0, 1.0 - min(w, 1.0 - w) * 6.0)
+        foot = kf(-0.2, 0.04 + 0.34 * hit, 0.22 + 0.16 * hit)
+        J = make_pose(hip=(0.0, STAND_HIP - 0.03, 0.0), lean=0.06, nod=0.5 - 0.3 * top, mouth=0.0,
+                      arms=(("fk", 0.45, 0.55, 0.3), ("fk", 0.45, 0.55, 0.3)),
+                      legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", foot, (0.0, 0.3, 1.0)))))
+        by = foot[1] + 0.03 + 0.85 * top
+        bx_, bz_ = foot[0], foot[2] + 0.06
+        props = [("ball", bx_, bz_, 0.22, by, (246, 246, 246))]
+        for px, py, pz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (.6, .6, .5), (-.6, .6, -.5), (.6, -.6, -.5), (-.6, -.6, .5)):
+            props.append(("ball", bx_ + px * 0.079, bz_ + pz * 0.079, 0.072, by + 0.11 + py * 0.079 - 0.036, (30, 30, 34)))
+        return J, props
+
+    def pose_sleep(self, st, t, u):
+        breath = 0.012 * math.sin(t * 2.0)
+        up = 1.20 - (BODY["torso"] * K + NECK)                  # (the hip where it must be for the head to lie on the pillow)
+        J = make_pose(hip=(0.0, up, 0.0), eyes=0.0, mouth=1.0 if (t % 2.6) > 1.9 else 0.0,
+                      arms=(("fk", 0.15, 0.22, 0.1), ("fk", 0.15, 0.22, 0.1)),
+                      legs=((("ik", (0.2 * KW, up - STAND_HIP + 0.02, 0.0), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, up - STAND_HIP + 0.02, 0.0), (0.0, 0.3, 1.0)))))
+        return pose_xform(J, -math.pi / 2, (0.0, 0.76 + breath, 0.0)), []
+
+    # ---------- running a scene (nthu3d/people.py draws it, nthu3d/ui.py shows its title and progress) ----------
+    def start_act(self, tag, fn, place=None):
+        """Play the scene of an action (place: whose action it is - in XCB, the 7-Eleven's job is done beside its own
+        clerk)."""
+        kind = ACT_KIND.get(tag)
+        stage = self.build_stage(kind, place) if kind else None
+        if stage is None or self.act or self.anim or self.death:
+            return fn()
+        inside0, day0 = self.inside, self.day
+        t0 = self.shown_t if self.shown_t is not None else self.day * 24 + self.hour
+        snap = dict(stamina=self.stamina, stress=self.stress, money=self.money, study=self.study)
+        self.modal = None
+        self._starting = True
+        try:
+            fn()
+        finally:
+            self._starting = False
+        stash, self.modal = self.modal, None
+        if self.over or self.inside != inside0 or (self.day != day0 and stage["kind"] != "sleep"):
+            self.modal = stash
+            return
+        c = self.cam
+        self.act = dict(stage=stage, t=0.0, dur=ACT_DUR.get(tag, 4.0), t0=t0, t1=self.day * 24 + self.hour, stash=stash, snap=snap,
+                        cam=(c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow), seed=random.random() * 7.0,
+                        tag=tag, days=(day0, self.day),
+                        title=ACT_TAG_TITLE.get(tag) or ACT_TITLE.get(stage["kind"], ACT_TITLE["phone"]))
+        c.fp, c.follow, c.dist_min = False, False, 2.6
+        self.prompt = None
+        self.fall_t = 0.0
+
+    def update_act(self, dt):
+        a = self.act
+        a["t"] += dt
+        u = min(1.0, a["t"] / a["dur"])
+        self.shown_t = a["t0"] + (a["t1"] - a["t0"]) * smooth(u)
+        st, c = a["stage"], self.cam
+        if "lap" in st:                                         # running round the track: on along lane 1
+            x, z, h = lane_point(st["lap"] + JOG_SPEED * a["t"])
+            st["pos"], st["head"] = (x, z), h
+            a.pop("yaw", None)                                  # (the camera keeps beside the runner)
+        self.pl_pos, self.pl_head = tuple(st["pos"]), st["head"]
+        if st.get("abs_yaw") is not None:
+            yaw, pitch, dist = st["abs_yaw"], 0.62, 5.2
+            tx, ty, tz = st["target"]
+        else:
+            offs, pitch, dist, off, ty = ACT_CAM[st["kind"]] if st["kind"] in ACT_CAM else ACT_CAM["phone"]
+            tx, tz = st["pos"][0] + math.sin(st["head"]) * off, st["pos"][1] + math.cos(st["head"]) * off
+            if "yaw" not in a:                                  # the angle that keeps the camera inside the room
+                a["yaw"] = st["head"] + offs[0]                 # - and sees you: no wall or post in between
+                if self.inside:
+                    r = ROOMS[self.room]
+                    hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
+                    best = -1e9
+                    for o in offs:
+                        cx_, cz_ = tx + math.sin(st["head"] + o) * hz, tz + math.cos(st["head"] + o) * hz
+                        sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
+                        if view_blocked(r, (cx_, cy_, cz_), (tx, ty, tz)):
+                            sc -= 100.0
+                        if sc > best + 0.3:
+                            best, a["yaw"] = sc, st["head"] + o
+            yaw = a["yaw"]
+        c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, dist
+        c.target = [tx, ty, tz]
+        if a["t"] >= a["dur"]:
+            self.finish_act()
+
+    def skip_act(self):
+        if self.act:
+            self.act["t"] = max(self.act["t"], self.act["dur"] - 0.001)
+
+    def finish_act(self):
+        a, c = self.act, self.cam
+        self.act = None
+        c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, tgt, c.follow = a["cam"]
+        c.target, c.dist_min = list(tgt), 8.0
+        self.shown_t = a["t1"]
+        st = a["stage"]
+        if st["kind"] == "pray":                                # stand up in the aisle, looking at the altar
+            self.seated = None
+            self.walk_pos = [st["aisle"][0], st["aisle"][1]]
+            c.fyaw, self.yaw_goal = 0.0, None
+        self.pl_pos = (self.walk_pos[0], self.walk_pos[1])
+        if c.fp and not self.inside:
+            self.pl_head = c.fyaw + math.pi
+        self.modal = a["stash"]
+
+    def dv(self, name):
+        """The number shown in the side panel: it eases to its new value while a scene plays."""
+        v = getattr(self, name)
+        a = self.act
+        if not a:
+            return v
+        k = smooth(min(1.0, a["t"] / a["dur"]))
+        return a["snap"][name] + (v - a["snap"][name]) * k

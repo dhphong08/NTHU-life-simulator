@@ -1,0 +1,815 @@
+"""Building interiors (rooms, furniture, spots where you can act)."""
+
+import math
+
+from .world import HAIRS, NPC_PANTS, NPC_SHIRTS
+
+
+# ====================== BUILDING INTERIORS ======================
+# Every place you can enter is a room in its own local coordinates: x in [-w/2, w/2], z in [-d/2, d/2], the door is in
+# the middle of the south wall (z = +d/2).  Furniture = boxes (x, z, w, d, h, colour, y0, solid).
+IN_H = 3.4                                   # ceiling height
+
+
+def _bx(x, z, w, d, h, col, y0=0.0, solid=True):
+    return (x, z, w, d, h, col, y0, solid)
+
+
+def _table(x, z, w=1.6, d=0.9, top="#9a6a3c", h=0.74):
+    return [_bx(x, z, w, d, 0.07, top, h - 0.07), _bx(x, z, 0.26, 0.26, h - 0.07, "#4a4a52", 0.0, False)]
+
+
+def _stool(x, z, col="#7a5a3a"):
+    return [_bx(x, z, 0.42, 0.42, 0.5, col)]
+
+
+def _counter(x, z, w, d=1.0, h=1.0, body="#b88a56", top="#efe4cf"):
+    return [_bx(x, z, w, d, h, body), _bx(x, z, w + 0.06, d + 0.06, 0.06, top, h, False)]
+
+
+def _shelf(x, z, w, d, h=1.9, body="#6a4b30", goods=("#d9534f", "#4f86e0", "#e0b44f", "#59b36b")):
+    out = [_bx(x, z, w, d, h, body)]
+    for i in range(4):                                         # coloured bands = goods on the shelves
+        out.append(_bx(x, z, w + 0.05, d + 0.05, 0.26, goods[i % len(goods)], 0.28 + i * 0.44, False))
+    return out
+
+
+def _rug(x, z, w, d, col):
+    return [_bx(x, z, w, d, 0.015, col, 0.0, False)]
+
+
+def _dining(xs, zs, stool_dz=0.72, top="#9a6a3c", seat="#7a5a3a"):
+    """Tables on a grid, two stools beside each.  Returns (items, stool positions)."""
+    items, stools = [], []
+    for z in zs:
+        for x in xs:
+            items += _table(x, z, 1.6, 0.9, top)
+            for dz in (-stool_dz, stool_dz):
+                items += _stool(x, z + dz, seat)
+                stools.append((x, z + dz, 0.0 if dz < 0 else math.pi))      # facing the table
+    return items, stools
+
+
+def _long_tables(xs, zs, n=3, top="#e3cfa6", seat="#f08a24", stool_dz=0.72):
+    """A food court's long tables on a grid (along x), n stools on each side of each.  Their legs, at the very ends,
+    are solid: nobody walks in under one.  Returns (items, stool positions)."""
+    items, stools = [], []
+    for z in zs:
+        for x in xs:
+            items.append(_bx(x, z, float(n), 0.9, 0.07, top, 0.67))
+            items += [_bx(x + s * (n / 2 - 0.12), z, 0.1, 0.6, 0.67, "#9a9ca4") for s in (-1, 1)]
+            for i in range(n):
+                sx = x + i - (n - 1) / 2
+                for dz in (-stool_dz, stool_dz):
+                    items += _stool(sx, z + dz, seat)
+                    stools.append((sx, z + dz, 0.0 if dz < 0 else math.pi))
+    return items, stools
+
+
+def _desks(xs, zs, col="#b9966a"):
+    """School desks with a stool each (the stool is behind the desk, i.e. towards the door)."""
+    items, stools = [], []
+    for z in zs:
+        for x in xs:
+            items += [_bx(x, z, 1.3, 0.6, 0.06, col, 0.69), _bx(x, z, 0.12, 0.12, 0.69, "#55555e", 0.0, False)]
+            items += _stool(x, z + 0.75)
+            stools.append((x, z + 0.75, math.pi))
+    return items, stools
+
+
+def _npcs(stools, picks):
+    out = []
+    for n, i in enumerate(picks):
+        if i >= len(stools):
+            continue
+        x, z, head = stools[i]
+        out.append((x, z, head, NPC_SHIRTS[(n * 3 + i) % len(NPC_SHIRTS)], NPC_PANTS[(n + i) % len(NPC_PANTS)],
+                    HAIRS[(n + 2 * i) % len(HAIRS)], True))
+    return out
+
+
+def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
+    return (x, z, head, shirt, pants, hair, False)
+
+
+def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
+        door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=()):
+    """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
+    room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
+    bed = (x, z) of the hips of somebody lying in the bed of the room (head towards the north wall), if it has one.
+    The floors of a building with several (FLOORS) also have: door = False above the ground floor (no way out but the
+    stairs), stairs = (x, z, reach) where you take the stairs, label = the string key of the floor's name.
+    stages = {scene kind: (x, z, heading)}: where you stand for that scene (activities.build_stage).
+    signs = [(wall, u, y, text, size[, colour[, off[, bold]]])]: words on a wall (u = along the wall, as for the
+    posters; off = how far out from the wall, for words on something standing in the room; bold: in the bold font with
+    Chinese characters - always so for words with any, which are left out on a computer without one).
+    shutters = [(place, boxes)]: drawn only while the counters of that place are shut (Sim.shut_why); owners = the
+    place of each of the npcs, who are not there while it is shut (None: always there); staff = rectangles (x0, z0,
+    x1, z1) behind the counters, where only the staff go.
+    mirrors = [(x, y, z, nx, nz, w, h)]: glass (its middle, the way it faces, its size) that shows the room (nthu3d/mirror.py);
+    behind = more items: what a mirror hangs on, which its own camera - looking out of the glass - must not see."""
+    return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
+                panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
+                stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind),
+                shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
+                solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
+                        for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff))
+
+
+def _interior_dorm():
+    w, d = 14.0, 10.0
+    it = []
+    it += [_bx(-4.8, -3.0, 1.7, 2.5, 0.5, "#7d9bc8"), _bx(-4.8, -4.2, 1.8, 0.14, 1.2, "#8a6a4a"),
+           _bx(-4.8, -3.9, 1.0, 0.5, 0.14, "#f6f6f6", 0.5, False), _bx(-4.8, -2.4, 1.7, 1.3, 0.1, "#4f6fa8", 0.5, False)]
+    it += _table(4.8, -4.0, 2.8, 1.0, "#c9a36b", 0.76)
+    it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.25, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
+           _bx(4.8, -3.6, 0.7, 0.22, 0.03, "#2c2c34", 0.83, False)]
+    it += _stool(4.8, -2.9, "#55555e")
+    it += [_bx(-6.3, 1.5, 0.6, 3.0, 1.9, "#6a4b30")]
+    it += [_bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#e0b44f", 1.4, False), _bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#4f86e0", 0.9, False)]
+    behind = [_bx(6.2, 1.2, 0.8, 2.2, 2.2, "#8a6040"), _bx(5.77, 1.2, 0.05, 0.92, 2.02, "#3a2a1e", 0.08, False)]     # the wardrobe
+    mirrors = [(5.735, 1.09, 1.2, -1, 0, 0.80, 1.90)]                                          # ... and the mirror on its door
+    it += _rug(0.0, 0.5, 4.0, 3.0, "#a85a5a")
+    spots = [(-4.8, -1.2, 2.4, "sp_bed", ("sleep",)), (4.8, -2.3, 2.4, "sp_desk", ("study", "game", "q1", "q5")),
+             (4.5, 1.2, 1.5, "sp_mirror", ("mirror",))]            # (the mirror on the wardrobe's door)
+    panels = [("s", -3.0, 1.1, 2.2, 1.5, "#d9534f"), ("n", 0.5, 1.4, 2.4, 1.1, "#e8d9a8")]
+    return _mk(w, d, "#b79a73", "#e6dcc4", it, spots, [], panels, bed=(-4.8, -2.7), mirrors=mirrors, behind=behind)
+
+
+def _interior_canteen(floor, wall, counter_col, extra=()):
+    w, d = 16.0, 11.0
+    it = _counter(0.0, -3.7, 10.0, 1.0, 1.0, counter_col)
+    it += [_bx(-4.5, -5.1, 3.2, 0.7, 1.9, "#b8bcc4"), _bx(0.0, -5.15, 2.8, 0.7, 1.0, "#7c8088"),
+           _bx(4.5, -5.1, 3.2, 0.7, 1.9, "#b8bcc4"), _bx(0.0, -5.15, 2.6, 0.5, 0.12, "#d98a3a", 1.0, False)]
+    items, stools = _dining([-6.0, -2.0, 2.0, 6.0], [0.0, 3.0])
+    it += items + list(extra)
+    npcs = [_standing(-3.4, -4.5, 0.0, "#f4f4f4", "#3b3b3b", "#2b2118"), _standing(3.6, -4.5, 0.0, "#e8d9a8", "#3b3b3b", "#111111")]
+    npcs += _npcs(stools, [1, 4, 8, 11, 14])
+    spots = [(0.0, -2.4, 3.4, "sp_order", ("eat", "job"))]
+    panels = [("n", -2.5, 2.0, 2.9, 3.4, "#2b3a2f"), ("n", 3.0, 2.0, 2.9, 3.4, "#2b3a2f")]
+    return _mk(w, d, floor, wall, it, spots, npcs, panels)
+
+
+def _shutter(x, z, ln, along_x, h=2.55):
+    """A grey roller shutter pulled down to the floor in front of a counter that is shut, its slats across it."""
+    w, d = (ln, 0.05) if along_x else (0.05, ln)
+    out = [_bx(x, z, w, d, h, "#a4a9b0", 0.0, False)]
+    for i in range(1, int(h / 0.3) + 1):
+        out.append(_bx(x, z, w + 0.01, d + 0.01, 0.03, "#80858d", i * 0.3 - 0.015, False))
+    return out
+
+
+XCB_FRONT = -5.0                    # (z of the front of the counters of XCB's stalls)
+MENU_PICS = ("#d9a066", "#c0603a", "#e8c070", "#8a5a3a", "#d9534f", "#f0d090", "#a8783a")     # food on menu strips
+SAEK = ("#f2c14e", "#2e9e5b", "#3a7bd5", "#7b3fa0", "#e94e77", "#f08a24")                    # Korean rainbow stripes
+# XCB's own stalls from left to right (data.STALLS), each after a photo of the real one: the colours of its sign board,
+# of the menu strip under that and of its cook's shirt; three trays of its food on the counter; the words on its sign
+# board (text, u from the middle of the stall, y, size, colour) and plates on the board (u, w, h, y0, colour[, level:
+# 1 = on another plate]).
+XCB_STALLS = (
+    dict(key="haofu", board="#231f1b", menu="#e9dfcc", cook="#2a2a2a", food=("#3a2414", "#e8c070", "#b5651d"),
+         words=(("好", -1.42, 2.97, 9, "#2a1e14"), ("富", -0.98, 2.97, 9, "#2a1e14"),
+                ("熟成黑咖哩·台式蓋飯", 0.52, 3.1, 5.8, "#d9b47a"),
+                ("Aged Black Curry · Taiwanese Rice Bowl", 0.52, 2.8, 3.0, "#d9b47a")),
+         plates=((-1.42, 0.44, 0.5, 2.72, "#c9a77a"), (-0.98, 0.44, 0.5, 2.72, "#efe9df"))),
+    dict(key="baozi", board="#162c58", menu="#f4f2ec", cook="#1f3a6a", food=("#f3e6c8", "#efe0bf", "#c9a56a"),
+         words=(("包子", -0.66, 3.04, 10, "#f7f3ea"), ("商行", 0.66, 3.04, 10, "#f7f3ea"),
+                ("BAOZI · STEAMED BUNS", 0.0, 2.75, 3.0, "#cfd6e6")),
+         plates=((0.0, 0.42, 0.2, 2.86, "#f3dfb4"), (0.0, 0.32, 0.07, 3.06, "#f3dfb4"),      # (a bun: a dome)
+                 (0.0, 0.18, 0.04, 3.13, "#f3dfb4"), (0.0, 0.07, 0.03, 3.17, "#e2c48e"),
+                 (-1.45, 0.4, 0.025, 3.03, "#e6e6e6"), (1.45, 0.4, 0.025, 3.03, "#e6e6e6"))),
+    dict(key="ichiban", board="#f4f2ed", menu="#f4f2ed", cook="#f4f4f4", food=("#b5651d", "#6a8a3a", "#e8c070"),
+         words=(("一番快餐", -1.0, 3.0, 9.5, "#1b1b1b"), ("Ichi-Ban Fast Food", 0.5, 3.19, 3.6, "#1b1b1b"))
+         + tuple((ch, u, 2.915, 4.0, "#ffffff") for ch, u in zip("台式風味", (0.02, 0.3, 0.58, 0.86)))
+         + (("TAIWANESE STYLE", 1.38, 3.06, 2.0, "#c62828"), ("BENTO", 1.38, 2.9, 4.4, "#c62828")),
+         plates=tuple((u, 0.25, 0.25, 2.79, "#c62828") for u in (0.02, 0.3, 0.58, 0.86))),
+    dict(key="beef", board="#f1f0ec", menu="#f4f2ec", cook="#8a8a8e", food=("#8a3a1a", "#d9c08a", "#4a7a3a"),
+         words=(("蘇", -0.88, 3.11, 4.6, "#fff4ec"), ("記", -0.88, 2.85, 4.6, "#fff4ec"),     # (its red seal)
+                ("牛肉麵", 0.12, 3.02, 12, "#161616"), ("Beef Noodle Soup", 1.17, 2.74, 3.0, "#3a3a3a")),
+         plates=((-0.88, 0.28, 0.6, 2.68, "#a8191e"),                                          # the seal, 蘇記
+                 (-1.45, 0.5, 0.02, 3.06, "#a6a29c"), (-1.6, 0.02, 0.2, 3.06, "#a6a29c"),       # a plum branch
+                 (-1.3, 0.02, 0.14, 2.92, "#a6a29c"))                                          # in grey ink,
+         + tuple((u, 0.05, 0.05, y, "#c4bfb8") for u, y in ((-1.62, 3.27), (-1.38, 3.1), (-1.22, 3.02), (-1.32, 2.9)))),
+    dict(key="seoul", board="#c81e24", menu="#b81c22", cook="#c81e24", food=("#c0392b", "#e8a040", "#3a5a2a"),
+         words=(("漢城", -0.75, 3.07, 10, "#ffffff"), ("SEOUL", -0.75, 2.8, 2.8, "#ffffff"),
+                ("異國美食", 0.55, 3.07, 7.5, "#ffffff"),
+                ("Korea Singapore Indonesia Thailand", 0.72, 2.8, 2.6, "#ffe8c0")),
+         plates=((-1.45, 0.4, 0.4, 2.85, "#f2c14e"), (-1.45, 0.26, 0.13, 3.05, "#d92128", 1),
+                 (-1.45, 0.26, 0.13, 2.92, "#2b3f91", 1))
+         + tuple((-1.625 + 0.25 * i, 0.25, 0.05, 2.63, SAEK[i % len(SAEK)]) for i in range(14))),
+    dict(key="bistro", board="#f2a31c", menu="#fbf4e4", cook="#d0281e", food=("#e8c070", "#c87a3a", "#f2c94c"),
+         words=(("Bi", -1.38, 3.0, 9, "#3faa3a"), ("Bistro", -1.12, 2.8, 2.4, "#c0392b"),
+                ("比司多早午餐", -0.02, 3.03, 6.0, "#4a2a10"), ("Bistro · Brunch", -0.02, 2.76, 2.8, "#5a3a1a")),
+         plates=((-1.3, 0.8, 0.5, 2.72, "#fbf4e4"),)
+         + tuple((u, 0.24, 0.24, 2.92, "#d32f1e") for u in (0.72, 0.99, 1.26, 1.53))
+         + tuple((u, 0.12, 0.08, 3.0, "#ffffff", 1) for u in (0.72, 0.99, 1.26, 1.53))),
+)
+
+
+def _interior_xcb():
+    """XCB's ground floor, a food court like the real one: from left to right as you come in, a McDonald's, a
+    7-Eleven and the canteen's six stalls (XCB_STALLS) along the back wall, the hall's long tables in front of them.
+    The spot in front of each counter opens the menu of its own place (data.SHOPS); a counter that is shut has its
+    roller shutter down and its people gone home - the 7-Eleven never shuts."""
+    w, d = 36.0, 16.0
+    hd = d / 2
+    it, spots, signs, shutters, npcs, owners = [], [], [], [], [], []
+
+    def add(people, owner):
+        npcs.extend(people)
+        owners.extend([owner] * len(people))
+    # -- McDonald's (x -18 ... -11.5): its counter, the kitchen behind, menu boards over the cashiers, kiosks, red tables
+    mf = -3.5                                                                  # (the front of its counter)
+    it += _rug(-14.75, (mf - hd) / 2, 6.43, hd + mf, "#4a4a52") + _rug(-14.75, 1.0, 6.43, 9.0, "#efe3cc")
+    it += _counter(-14.75, mf - 0.45, 5.6, 0.9, 1.05, "#c8102e", "#f4f4f4")
+    it += [_bx(-16.2, mf - 0.45, 0.4, 0.45, 0.32, "#2c2c34", 1.11, False),
+           _bx(-13.3, mf - 0.45, 0.4, 0.45, 0.32, "#2c2c34", 1.11, False),
+           _bx(-14.75, mf - 0.45, 0.5, 0.36, 0.03, "#7a1f1c", 1.11, False)]
+    it += [_bx(-14.75, -7.6, 6.2, 0.7, 0.95, "#b8bcc4"), _bx(-16.6, -7.6, 1.2, 0.6, 0.25, "#7c8088", 0.95, False),
+           _bx(-14.3, -7.6, 1.6, 0.6, 0.12, "#2c2c34", 0.95, False), _bx(-17.5, -5.9, 0.8, 1.0, 2.0, "#d8d8dc"),
+           _bx(-14.75, -5.95, 3.4, 0.5, 1.2, "#c9ccd0"), _bx(-14.75, -5.95, 3.2, 0.3, 0.06, "#f6c453", 1.7, False)]
+    for u in (-16.5, -14.75, -13.0):                                           # menu boards with pictures
+        it.append(_bx(u, mf - 1.1, 1.5, 0.05, 0.55, "#2a2a2e", 1.95, False))
+        it += [_bx(u + du, mf - 1.065, 0.36, 0.02, 0.26, c, 2.08, False)
+               for du, c in ((-0.45, "#e0b44f"), (0.0, "#d9534f"), (0.45, "#f4f0e0"))]
+    for kz in (-2.6, -1.6):                                                    # order kiosks by the wall
+        it += [_bx(-17.6, kz, 0.3, 0.55, 1.75, "#2c2c34"), _bx(-17.44, kz, 0.02, 0.45, 0.6, "#9ec3d6", 1.0, False)]
+    it.append(_bx(-14.75, mf - 0.15, 6.43, 0.3, 0.85, "#d8282e", 2.55, False))                   # its red fascia
+    signs += [("n", -16.6, 2.97, "M", 24, "#ffc72c", hd + mf + 0.06, True),
+              ("n", -14.3, 2.98, "McDonald's", 9, "#ffffff", hd + mf + 0.06, True)]
+    spots.append((-14.75, mf + 0.75, 1.9, "sp_mcd", ("eat", "job"), "mcd"))
+    items, sm = _dining([-16.2, -13.4], [-0.4, 2.4, 5.2], top="#c8102e", seat="#f4c430")
+    it += items
+    add([_standing(-16.2, mf - 1.35, 0.0, "#c8102e", "#2a2a2e", "#111111"),             # two at the tills, a cook
+         _standing(-13.3, mf - 1.35, 0.0, "#2a2a2e", "#2a2a2e", "#2b2118"),
+         _standing(-15.0, -6.85, math.pi, "#f4f4f4", "#2a2a2e", "#3b3b3b")] + _npcs(sm, [0, 3, 7, 10]), "mcd")
+    shutters.append(("mcd", _shutter(-14.75, mf + 0.08, 6.43, True)))
+    # -- the 7-Eleven (x -11.5 ... -6): walls on both sides, fridges along the back, a shelf, the till by the east wall
+    sf = -2.0                                                                  # (its open front)
+    it += _rug(-8.75, (sf - hd) / 2, 5.36, hd + sf, "#eef0ec")
+    it += [_bx(xw, (sf - hd) / 2, 0.14, hd + sf, IN_H, "#f3f1ea") for xw in (-11.5, -6.0)]
+    it += [_bx(-8.75, -7.6, 5.2, 0.7, 2.1, "#cfe6f2")]                         # fridges, the goods in them
+    it += [_bx(-8.75, -7.23, 5.0, 0.04, 0.28, c, 0.25 + j * 0.5, False)
+           for j, c in enumerate(("#4f86e0", "#59b36b", "#d9534f", "#e0b44f"))]
+    it += _shelf(-9.8, -4.9, 0.8, 2.8, 1.5)
+    it += _counter(-7.3, -4.7, 0.9, 2.4, 1.0, "#3fae6a", "#f4f4f4")           # the till, hot food on it
+    it += [_bx(-7.3, -5.3, 0.45, 0.45, 0.35, "#2c2c34", 1.06, False), _bx(-7.3, -4.0, 0.6, 0.7, 0.4, "#f08a24", 1.06, False)]
+    it += [_bx(-7.3, -6.75, 0.9, 0.8, 0.95, "#3a3a46"), _bx(-7.3, -6.85, 0.5, 0.45, 0.6, "#b8bcc4", 0.95, False),
+           _bx(-7.3, -6.45, 0.4, 0.3, 0.25, "#f4f4f4", 0.95, False)]       # the coffee machine
+    it.append(_bx(-8.75, sf - 0.15, 5.36, 0.3, 0.85, "#f7f7f4", 2.55, False))                    # its fascia, striped
+    it += [_bx(-8.75, sf + 0.015, 5.36, 0.03, 0.08, c, y, False)
+           for c, y in (("#f08a24", 3.22), ("#1f9a4a", 3.11), ("#d9362e", 3.0))]
+    signs.append(("n", -8.75, 2.77, "7-ELEVEN", 9, "#0f7a3a", hd + sf + 0.06, True))
+    spots.append((-8.45, -4.7, 1.6, "sp_seven", ("eat", "easy", "job"), "seven"))
+    add([_standing(-6.42, -4.7, -math.pi / 2, "#1f9a4a", "#2f3a5a", "#2b2118")], "seven")   # its clerk (the only one
+    # of its people standing: the job's scene puts you beside the standing people of the job's place)
+    # -- the canteen's six stalls (x -6 ... 18, 4 m each): a counter with the food and a till on it, the cook, the
+    # worktop and hood on the back wall, the stall's own sign board over its front and a menu strip under that
+    fz = XCB_FRONT
+    it.append(_bx(6.0, fz - 0.15, 24.0, 0.3, 0.85, "#4e3e30", 2.55, False))                    # the fascia over them
+    for xd in (-2.0, 2.0, 6.0, 10.0, 14.0):                                                    # walls between them, posts
+        it += [_bx(xd, (fz - hd) / 2, 0.14, hd + fz, IN_H, "#e4d8bf"), _bx(xd, fz - 0.1, 0.42, 0.42, IN_H, "#cdb58e")]
+    for i, st in enumerate(XCB_STALLS):
+        cx, key = -4.0 + 4.0 * i, st["key"]
+        it += _counter(cx, fz - 0.45, 3.5, 0.9, 1.0, "#ece7dd", "#c9ccd2")
+        it += [_bx(cx + 1.15, fz - 0.55, 0.42, 0.36, 0.24, "#2c2c34", 1.06, False),           # the till,
+               _bx(cx - 0.5, fz - 0.5, 1.4, 0.5, 0.1, "#b8bcc4", 1.06, False),               # a food warmer
+               _bx(cx - 0.5, fz - 0.08, 1.4, 0.03, 0.32, "#cfe6ee", 1.06, False)]            # behind a glass guard
+        it += [_bx(cx - 0.97 + 0.47 * j, fz - 0.5, 0.4, 0.4, 0.04, c, 1.16, False) for j, c in enumerate(st["food"])]
+        it += [_bx(cx, -7.55, 3.5, 0.7, 0.95, "#b8bcc4"), _bx(cx, -7.6, 3.3, 0.6, 0.45, "#9aa0a8", 2.05, False),
+               _bx(cx, -7.97, 3.5, 0.04, 1.0, "#e3e8ea", 0.95, False)]
+        it.append(_bx(cx, fz - 0.05, 3.3, 0.04, 0.34, st["menu"], 2.12, False))                # the menu strip
+        it += [_bx(cx - 1.38 + 0.46 * j, fz - 0.025, 0.36, 0.02, 0.24, MENU_PICS[(i + j) % len(MENU_PICS)], 2.17, False)
+               for j in range(7)]
+        it.append(_bx(cx, fz + 0.01, 3.5, 0.04, 0.72, st["board"], 2.62, False))               # the sign board
+        for p in st["plates"]:
+            u, pw, ph, y0, col = p[:5]
+            it.append(_bx(cx + u, fz + 0.045 + 0.02 * (p[5] if len(p) > 5 else 0), pw, 0.02, ph, col, y0, False))
+        signs += [("n", cx + u, y, text, size, col, hd + fz + 0.1, True) for text, u, y, size, col in st["words"]]
+        spots.append((cx, fz + 0.8, 1.8, "sp_stall", ("eat", "job"), key))
+        add([_standing(cx, fz - 1.45, 0.0, st["cook"], "#3b3b3b", ("#2b2118", "#111111", "#3b3b3b", "#6b4a2b")[i % 4])],
+            key)
+        shutters.append((key, _shutter(cx, fz + 0.12, 3.58, True)))
+    # -- the hall: long tables with orange chairs (as in the real one), people eating at some - the stalls' customers
+    # (gone when the stalls shut), and by the 7-Eleven, its own (there all night)
+    items, hall = _long_tables([-3.2, 3.1, 7.3, 11.5, 15.7], [-1.6, 1.4, 4.4])
+    it += items
+    for n, p in enumerate(_npcs(hall, [1, 4, 9, 14, 19, 22, 27, 33, 38, 45, 51, 58, 64, 71, 77, 84])):
+        add([p], XCB_STALLS[n % len(XCB_STALLS)]["key"])
+    items, s7 = _long_tables([-8.75], [1.4, 4.4])
+    it += items
+    add(_npcs(s7, [2, 9]), "seven")
+    staff = [(-6.0, -hd, w / 2, fz),                 # behind the stalls' counters,
+             (-w / 2, -hd, -11.5, mf),               # McDonald's kitchen,
+             (-6.85, -hd, -6.0, -3.5)]               # behind the 7-Eleven's till
+    return _mk(w, d, "#c9b48a", "#efe2c2", it, spots, npcs, [], windows=False, trim="#8a6a4a", signs=signs,
+               shutters=shutters, owners=owners, staff=staff)
+
+
+def _interior_sukiya():
+    w, d = 12.0, 9.0
+    it = _counter(0.0, -0.8, 8.0, 1.2, 1.0, "#9a2b28", "#f0e4d0")
+    it += [_bx(-2.5, -3.9, 3.0, 0.7, 1.9, "#b8bcc4"), _bx(2.5, -3.9, 3.0, 0.7, 1.0, "#7c8088"), _bx(2.5, -3.9, 2.6, 0.5, 0.12, "#d98a3a", 1.0, False)]
+    stools = []
+    for i in range(7):
+        x = -3.0 + i
+        it += _stool(x, 0.6, "#2c2c34")
+        stools.append((x, 0.6, math.pi))
+    it += _stool(-5.2, 3.2) + _stool(5.2, 3.2)
+    it += _table(-4.2, 3.2, 1.6, 0.9, "#7a5a3a") + _table(4.2, 3.2, 1.6, 0.9, "#7a5a3a")
+    npcs = [_standing(0.0, -2.0, 0.0, "#f4f4f4", "#3b3b3b", "#2b2118")] + _npcs(stools, [0, 2, 5])
+    spots = [(0.0, 1.9, 3.4, "sp_order", ("eat", "job"))]
+    panels = [("n", 0.0, 2.0, 3.0, 0.9, "#d9534f")]
+    return _mk(w, d, "#6b5a4a", "#d8c8a8", it, spots, npcs, panels)
+
+
+def _interior_mkk():
+    w, d = 12.0, 9.0
+    it = _counter(0.0, -3.3, 7.0, 1.0, 1.0, "#6a2c1c", "#e8dcc8")
+    it += [_bx(-3.5, -4.2, 2.6, 0.5, 1.9, "#b8bcc4"), _bx(3.5, -4.2, 2.6, 0.5, 1.9, "#b8bcc4")]
+    items, stools = _dining([-3.0, 3.0], [0.0, 2.9])
+    it += items
+    npcs = [_standing(0.0, -4.2, 0.0, "#b8452f", "#3b3b3b", "#111111")] + _npcs(stools, [0, 3, 6])
+    spots = [(0.0, -2.2, 3.4, "sp_order", ("eat", "job"))]
+    panels = [("n", 0.0, 2.0, 3.6, 0.9, "#f0b030")]
+    return _mk(w, d, "#4a3a32", "#c9a97a", it, spots, npcs, panels)
+
+
+def _interior_class(w, d, cols):
+    """cols must be even: that leaves an aisle from the door to the board (the walk-in point is in it)."""
+    it =[_bx(0.0, -d / 2 + 0.2, 6.5, 0.3, 1.1, "#2f6a48", 1.0, False)]
+    it += _table(0.0, -d / 2 + 1.9, 2.4, 0.9, "#8a6a4a", 0.8)
+    xs = [(-cols / 2 + 0.5 + i) * 2.4 for i in range(cols)]
+    desks, stools = _desks(xs, [-0.6, 1.5, 3.6])
+    it += desks
+    npcs = [_standing(1.8, -d / 2 + 1.2, 0.0, "#4f86e0", "#2f3a5a", "#2b2118")] + _npcs(stools, [0, 3, 6, 9, 11, 2])
+    spots = [(0.0, 0.6, 4.6, "sp_class", ("class",))]
+    panels = [("n", 0.0, 0.95, 2.6, 6.6, "#235c3c"), ("e", 1.5, 1.4, 2.4, 1.0, "#e8d9a8")]
+    return _mk(w, d, "#a8a2a0", "#e4e2dc", it, spots, npcs, panels)
+
+
+def _interior_library():
+    w, d = 18.0, 13.0
+    it = []
+    for x in (-6.0, -2.0, 2.0, 6.0):                           # tall book stacks along the north wall
+        it += _shelf(x, -5.9, 3.2, 0.6, 2.4, "#5a3e28", ("#a83a3a", "#3a5aa8", "#c9a43a", "#3a8a5a", "#7a3a8a"))
+    it += _shelf(-3.5, -2.0, 5.0, 0.6, 2.0, "#5a3e28", ("#3a5aa8", "#c9a43a", "#a83a3a")) \
+        + _shelf(3.5, -2.0, 5.0, 0.6, 2.0, "#5a3e28", ("#3a8a5a", "#7a3a8a", "#a83a3a"))
+    items, stools = _dining([-5.5, -2.0], [2.2, 4.4], 0.72, "#b9966a")
+    it += items
+    it += _counter(6.4, 3.4, 3.4, 1.0, 1.0, "#6a4b30", "#d9c9a8")
+    it += [_bx(6.4, 3.4, 0.8, 0.1, 0.5, "#1c1c24", 1.06, False)]
+    npcs = [_standing(6.4, 4.7, math.pi, "#e8e8e8", "#38506b", "#2b2118")] + _npcs(stools, [0, 3, 5, 6])
+    spots = [(-3.7, 3.3, 3.6, "sp_study", ("study",)), (6.4, 2.2, 2.6, "sp_service", ("q1", "q4", "q5"))]
+    panels = [("s", -4.0, 1.2, 2.2, 1.8, "#c9a43a"), ("e", 2.0, 1.4, 2.4, 1.2, "#8a6a4a")]
+    return _mk(w, d, "#8a6a4a", "#d8c9a8", it, spots, npcs, panels, trim="#4a3524")
+
+
+def _interior_office(quest, accent, n_windows, floor="#b8b4a8", wall="#e8e6de", size=(12.0, 9.0)):
+    w, d = size
+    it = []
+    for i in range(n_windows):
+        x = (i - (n_windows - 1) / 2) * 3.4
+        it += _counter(x, -3.3, 2.6, 0.9, 1.05, accent, "#f1ede4")
+        it += [_bx(x, -3.8, 1.6, 0.08, 0.7, "#9cc4e0", 1.15, False)]
+    for z in (1.9, 3.1):                                       # waiting chairs, with an aisle from the door to the windows
+        it += [_bx(sx * 2.5, z, 3.4, 0.5, 0.45, "#6a6a72") for sx in (-1, 1)]
+    it += _rug(0.0, 0.2, 3.2, 2.0, "#7a8aa8")
+    npcs = [_standing((i - (n_windows - 1) / 2) * 3.4, -4.5, 0.0, "#f4f4f4", "#2f3a5a", HAIRS[i % 5]) for i in range(n_windows)]
+    npcs += [_standing(-1.0, 0.0, math.pi, "#e07fb0", "#3b3b3b", "#111111")]
+    spots = [(0.0, -1.9, 3.4, "sp_window", quest if isinstance(quest, tuple) else (quest,))]
+    panels = [("n", 0.0, 2.2, 2.7, 4.0, "#d6dad6"), ("s", -3.5, 1.2, 2.0, 1.6, accent)]
+    return _mk(w, d, floor, wall, it, spots, npcs, panels)
+
+
+UNIQLO_COLS = ("#f2f2ee", "#27365e", "#c8382f", "#8c9096", "#cdb894", "#4f9a5e", "#4f86e0", "#26262a", "#e59ab8", "#f2c230")
+
+
+def _hangers(x, z, ln, k, along_x=True):
+    """A rail of shirts on hangers: a steel frame, the shirts side by side in the colours of UNIQLO_COLS from the k-th."""
+    w, d = (ln, 0.05) if along_x else (0.05, ln)
+    it = [_bx(x, z, w, d, 0.04, "#b8bcc4", 1.5, False)]
+    for s in (-1, 1):
+        ex, ez = (x + s * ln / 2, z) if along_x else (x, z + s * ln / 2)
+        it.append(_bx(ex, ez, 0.05, 0.05, 1.52, "#9aa0a8", 0.0, False))
+        it.append(_bx(ex, ez, 0.07, 0.5, 0.05, "#9aa0a8", 0.0, False) if along_x else _bx(ex, ez, 0.5, 0.07, 0.05, "#9aa0a8", 0.0, False))
+    n = int(ln / 0.13)
+    for i in range(n):
+        o = -ln / 2 + 0.13 * (i + 0.5)
+        c = UNIQLO_COLS[(k + i // 4) % len(UNIQLO_COLS)]
+        sx, sz = (x + o, z) if along_x else (x, z + o)
+        sw, sd = (0.07, 0.44) if along_x else (0.44, 0.07)
+        it.append(_bx(sx, sz, sw, sd, 0.62 + 0.04 * (i % 2), c, 0.83 - 0.04 * (i % 2), False))
+    return it
+
+
+def _folded(x, z, w, d, k, rows=3, cols=5, y0=0.78):
+    """Piles of folded clothes on a table."""
+    it = []
+    for r in range(rows):
+        for c in range(cols):
+            px, pz = x - w / 2 + w * (c + 0.5) / cols, z - d / 2 + d * (r + 0.5) / rows
+            for lv in range(3):
+                col = UNIQLO_COLS[(k + c + r * 2) % len(UNIQLO_COLS)]
+                it.append(_bx(px, pz, w / cols * 0.78, d / rows * 0.78, 0.05, col, y0 + 0.055 * lv, False))
+    return it
+
+
+def _interior_bigcity():
+    """Big City Mall: the hall (shops along the back wall, shelves, the fountain) and, on its east side, a UNIQLO (a shop
+    of its own: data.SHOPS) - white walls and light wood floor, its red sign over the open front; tables of folded
+    clothes, rails, shelves up the back wall, the till, two fitting rooms with a mirror between the rails."""
+    w, d = 34.0, 18.0
+    ox = -7.0                                                  # (the hall's furniture, in its western part)
+    it, signs, npcs, owners = [], [], [], []
+    for i, col in enumerate(("#d9534f", "#4f86e0", "#e0b44f", "#59b36b", "#a65fd0")):
+        it += _counter(ox - 8.0 + i * 4.0, -7.8, 3.0, 1.0, 1.1, col, "#f4f4f4")
+        it += [_bx(ox - 8.0 + i * 4.0, -8.4, 2.6, 0.4, 1.8, col, 0.0, False)]
+    for i, col in enumerate(("#e0b44f", "#d9534f", "#4f86e0")):
+        it += _shelf(ox - 6.0 + i * 6.0, -2.4, 4.0, 0.7, 1.7, "#7a5a8a", (col, "#f4f4f4", "#59b36b"))
+    it += [_bx(ox, 2.6, 3.0, 3.0, 0.6, "#cfd6dc"), _bx(ox, 2.6, 2.2, 2.2, 0.8, "#4f9ad8", 0.1, False)]         # fountain
+    it += _rug(ox - 7.0, 3.5, 4.0, 3.0, "#a85a8a") + _rug(0.0, 6.2, 5.0, 3.2, "#5a8aa8")
+    npcs += [_standing(ox - 4.0, 4.5, 0.4, "#e07fb0", "#2f3a5a", "#2b2118"), _standing(ox + 5.0, 1.0, -1.0, "#3fb5b5", "#3b3b3b", "#111111"),
+             _standing(ox - 8.6, 1.0, 1.2, "#e0b44f", "#38506b", "#6b4a2b"), _standing(1.5, 4.6, 3.0, "#4f86e0", "#5a4630", "#111111")]
+    owners += [None] * len(npcs)
+    # -- UNIQLO: x 4.4 ... 17, z -9 ... 2.2, open towards the hall (west); its wall and sign along x = 4.4
+    x0, x1, z0, z1 = 4.4, w / 2, -d / 2, 2.2
+    it += [_bx((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0.012, "#d8bd93", 0.0, False)]                  # light wood floor
+    it += [_bx((x0 + x1) / 2, z0 + 0.015, x1 - x0, 0.03, IN_H, "#f6f6f4", 0.0, False)]                          # white walls
+    it += [_bx((x0 + x1) / 2, z1, x1 - x0, 0.14, IN_H, "#f6f6f4")]                                              # its south wall
+    for za, zb in ((z0, -7.6), (0.6, z1)):                                                                     # the front: two
+        it.append(_bx(x0, (za + zb) / 2, 0.14, zb - za, IN_H, "#f6f6f4"))                                      # pieces of wall,
+    it.append(_bx(x0, -3.5, 0.3, 8.2, 0.85, "#e0161e", 2.55, False))                                            # the red board
+    it.append(_bx(x0, (z0 + z1) / 2, 0.16, z1 - z0, 0.05, "#f6f6f4", 2.5, False))
+    signs.append(("w", -3.5, 2.98, "UNIQLO", 20, "#ffffff", w / 2 + x0 + 0.02, True))                            # (seen from inside)
+    signs.append(("e", -3.5, 2.98, "UNIQLO", 20, "#ffffff", w / 2 - x0 + 0.17, True))                            # (seen from the hall)
+    for i in range(5):                                                                                         # shelves up the
+        px = 6.1 + 1.75 * i                                                                                    # back wall
+        it += [_bx(px, z0 + 0.22, 1.6, 0.42, 2.3, "#f2efe8")]
+        for lv in range(4):
+            it.append(_bx(px, z0 + 0.45, 1.5, 0.06, 0.03, "#d8bd93", 0.30 + 0.5 * lv, False))
+            for c in range(4):
+                it += [_bx(px - 0.56 + 0.375 * c, z0 + 0.40, 0.31, 0.12, 0.07, UNIQLO_COLS[(i * 3 + lv + c) % len(UNIQLO_COLS)],
+                           0.34 + 0.5 * lv + 0.08 * q, False) for q in range(3)]
+    for k, (px, pz) in enumerate(((7.3, -4.9), (7.3, -2.0), (10.6, -2.0))):                                    # tables of folded
+        it += [_bx(px, pz, 2.0, 1.1, 0.08, "#e3cfa6", 0.70), _bx(px, pz, 1.8, 0.9, 0.70, "#efe6d4", 0.0)]      # clothes
+        it += _folded(px, pz, 1.9, 1.0, k * 3)
+    it += _hangers(10.6, -4.9, 2.4, 0) + _hangers(7.3, 1.1, 2.6, 5) + _hangers(10.8, 1.1, 2.6, 2)              # rails
+    it += _counter(14.4, 0.9, 3.4, 0.8, 1.0, "#f2efe8", "#ffffff")                                             # the till
+    it += [_bx(13.7, 0.9, 0.4, 0.4, 0.32, "#2c2c34", 1.06, False), _bx(15.1, 0.9, 0.4, 0.4, 0.32, "#2c2c34", 1.06, False)]
+    for cz in (-8.1, -3.6):                                                                                    # two fitting rooms
+        it += [_bx(16.2, cz - 0.85, 1.5, 0.08, 2.2, "#efe9df"), _bx(16.2, cz + 0.85, 1.5, 0.08, 2.2, "#efe9df"),
+               _bx(15.5, cz + 0.45, 0.05, 0.8, 2.0, "#6a6e76", 0.1, False), _bx(15.5, cz, 0.06, 1.8, 0.06, "#9aa0a8", 2.1, False)]
+    behind = [_bx(x1 - 0.015, (z0 + z1) / 2, 0.03, z1 - z0, IN_H, "#f6f6f4", 0.0, False),
+              _bx(16.94, -5.85, 0.05, 2.1, 2.36, "#2c2c34", 0.08, False)]                                       # the mirror between
+    mirrors = [(16.905, 1.26, -5.85, -1, 0, 1.96, 2.22)]
+    signs.append(("e", -8.1, 2.5, "FITTING ROOM", 6, "#ffffff", 0.04))
+    signs.append(("e", -3.6, 2.5, "FITTING ROOM", 6, "#ffffff", 0.04))
+    staff = [_standing(14.4, 1.65, math.pi, "#26262a", "#26262a", "#111111")]
+    people = [_standing(6.1, -5.0, math.pi / 2, "#e07fb0", "#38506b", "#2b2118"), _standing(9.0, -7.9, math.pi, "#4f86e0", "#3b3b3b", "#111111"),
+              _standing(10.6, -3.1, 0.0, "#d9d9d9", "#2f3a5a", "#1c1c28")]
+    rails = [(10.6 - 1.25, -5.2, 10.6 + 1.25, -4.6), (6.0, 0.8, 8.6, 1.4), (9.5, 0.8, 12.1, 1.4)]              # (solid)
+    npcs += staff + people
+    owners += ["uniqlo"] * (len(staff) + len(people))
+    spots = [(ox, 0.2, 4.6, "sp_shop", ("big",)), (13.4, -5.85, 2.4, "sp_uniqlo", ("uniqlo",), "uniqlo")]
+    panels = [("n", ox - 4.0, 2.0, 2.8, 5.0, "#c070c0"), ("n", ox + 5.0, 2.0, 2.8, 5.0, "#e0b44f")]
+    return _mk(w, d, "#e4ded4", "#f0e4f0", it, spots, npcs, panels, windows=False, trim="#a050a0", signs=signs, owners=owners,
+               staff=[(12.6, 1.3, 16.9, z1)] + rails, mirrors=mirrors, behind=behind)
+
+
+CHURCH_ROW_Z = [-4.4 + 2.0 * r for r in range(6)]              # the pews, front (north) to back (south)
+CHURCH_SEATS = [(sx * (1.7 + i), z) for z in CHURCH_ROW_Z for sx in (-1, 1) for i in range(4)]    # (x, z) of every seat
+CHURCH_MY_SEAT = (-1.7, CHURCH_ROW_Z[3])                       # the aisle seat where you sit during the sermon
+CHURCH_PEW_Y = 0.46                                            # height of a pew seat
+CHURCH_PICKS = [(0, -1, 2), (0, 1, 0), (1, 1, 2), (1, -1, 3), (2, 1, 1), (2, -1, 2), (3, 1, 3), (3, -1, 1),
+                (4, -1, 0), (4, 1, 2), (5, 1, 1), (5, -1, 3)]
+
+
+def _interior_church():
+    w, d = 14.0, 18.0
+    wood, dark = "#8a5a30", "#5e3d1f"
+    it = [_bx(0.0, -7.7, 10.4, 2.6, 0.2, "#a8885a", 0.0, False)]                                  # the chancel step
+    it += [_bx(0.0, -8.5, 3.4, 0.8, 0.9, "#8a6a4a", 0.2), _bx(0.0, -8.5, 3.5, 0.9, 0.05, "#f1ead6", 1.1, False)]    # altar table
+    it += [_bx(sx * 1.3, -8.5, 0.12, 0.12, 0.34, "#f4ecc8", 1.15, False) for sx in (-1, 1)]     # candles
+    it += [_bx(0.0, -8.93, 0.24, 0.12, 2.6, "#d8c060", 1.2, False), _bx(0.0, -8.93, 1.3, 0.12, 0.24, "#d8c060", 2.5, False)]   # cross
+    it += [_bx(0.0, -7.0, 0.9, 0.7, 1.15, "#7a5a3a", 0.2), _bx(0.0, -7.0, 0.55, 0.42, 0.06, "#f1ead6", 1.35, False)]            # lectern
+    for sx in (-1, 1):
+        it += [_bx(sx * 5.4, -6.9, 0.7, 0.7, 0.7, "#6a4b30", 0.2), _bx(sx * 5.4, -6.9, 0.6, 0.6, 0.8, "#3f8a4a", 0.9, False)]  # plants
+    it += _rug(0.0, 0.7, 1.7, 13.2, "#8a2b2b")                                                    # red carpet down the aisle
+    for z in CHURCH_ROW_Z:
+        for sx in (-1, 1):
+            x = sx * 3.45
+            it += [_bx(x, z, 4.7, 0.5, CHURCH_PEW_Y, wood), _bx(x, z + 0.36, 4.7, 0.1, 0.62, dark, CHURCH_PEW_Y, False)]
+            it += [_bx(sx * 1.02, z + 0.08, 0.1, 0.72, 0.95, dark, 0.0, False)]                     # the end panel by the aisle
+    it += _table(5.0, 7.3, 2.2, 0.9, "#caa15a")                                                   # free-food table by the entrance
+    it += [_bx(5.0 + dx, 7.3 + dz, 0.3, 0.3, 0.12, col, 0.74, False) for dx, dz, col in
+           ((-0.6, -0.15, "#e0b44f"), (0.0, 0.15, "#d9534f"), (0.6, -0.1, "#59b36b"))]            # trays of food
+    npcs = [(0.0, -7.75, 0.0, "#1c1c22", "#1c1c22", "#e6e6e6", False, "pastor")]                   # the pastor faces the congregation
+    for n, (r, sx, i) in enumerate(CHURCH_PICKS):
+        x, z = sx * (1.7 + i), CHURCH_ROW_Z[r]
+        npcs.append((x, z + 0.06, math.pi, NPC_SHIRTS[(n * 3) % 8], NPC_PANTS[n % 4], HAIRS[n % 5], True, "nobag"))
+    spots = [(0.0, -4.6, 2.4, "sp_pray", ("church",)), (5.0, 7.3, 1.8, "sp_churchfood", ("churchfood",))]
+    panels = [("e", -3.0, 1.3, 2.9, 1.0, "#d94a4a"), ("e", 3.0, 1.3, 2.9, 1.0, "#4a6ad9"),
+              ("w", -3.0, 1.3, 2.9, 1.0, "#e0b030"), ("w", 3.0, 1.3, 2.9, 1.0, "#4ab05a")]
+    r = _mk(w, d, "#a89880", "#eee8d6", it, spots, npcs, panels, windows=False, trim="#8a6a4a")
+    r["seats"] = list(CHURCH_SEATS)
+    return r
+
+
+def _interior_nanda():
+    w, d = 16.0, 12.0
+    it = _counter(0.0, -4.2, 5.0, 1.0, 1.05, "#7a6a9a", "#efeaf4")
+    it += [_bx(-6.0, 0.5, 2.2, 0.9, 0.5, "#6a6a9a"), _bx(6.0, 0.5, 2.2, 0.9, 0.5, "#6a6a9a"),
+           _bx(-6.0, 3.5, 2.2, 0.9, 0.5, "#6a6a9a"), _bx(6.0, 3.5, 2.2, 0.9, 0.5, "#6a6a9a")]
+    it += _rug(0.0, 1.5, 6.0, 4.0, "#8a7aa8")
+    npcs = [_standing(0.0, -5.2, 0.0, "#f4f4f4", "#2f3a5a", "#111111"), _standing(2.0, 1.0, 1.0, "#59b36b", "#3b3b3b", "#2b2118")]
+    panels = [("n", -5.0, 1.3, 2.6, 2.4, "#c9c0d8"), ("n", 5.0, 1.3, 2.6, 2.4, "#e8d9a8")]
+    return _mk(w, d, "#b8b2c4", "#e2dee8", it, [], npcs, panels)
+
+
+def _interior_club():
+    """Student Union, where the clubs meet: a sign-up counter, meeting tables, a basketball hoop and the clubs' posters."""
+    w, d = 16.0, 11.0
+    it = _counter(-4.5, -4.3, 4.4, 1.0, 1.0, "#c8742a", "#f4ead6")
+    it += [_bx(-4.5, -4.75, 0.9, 0.08, 0.5, "#1c1c24", 1.1, False)]
+    items, stools = _dining([-5.5, -2.0, 2.0, 5.5], [0.4, 3.0], 0.72, "#b9966a")
+    it += items
+    it += _rug(0.0, -1.7, 5.4, 2.0, "#7a6aa8") + _rug(-5.5, -1.8, 3.0, 2.2, "#c8742a")
+    it += [_bx(7.55, -2.2, 0.12, 0.12, 3.0, "#555560"), _bx(7.4, -2.2, 0.08, 1.3, 0.9, "#f4f4f4", 2.3, False),
+           _bx(7.2, -2.2, 0.4, 0.4, 0.05, "#e8742a", 2.35, False)]                                  # basketball hoop
+    it += [_bx(4.6, -4.7, 0.9, 0.5, 0.7, "#5a3e28"), _bx(4.6, -4.7, 0.3, 0.12, 1.0, "#d9a05a", 0.7, False)]   # a guitar on a stand
+    it += _shelf(7.4, 2.4, 0.6, 3.2, 1.6, "#5a3e28", ("#4f86e0", "#59b36b", "#d9534f", "#e0b44f"))
+    npcs = [_standing(-4.5, -5.15, 0.0, "#f4f4f4", "#3b3b3b", "#2b2118")] + _npcs(stools, [1, 4, 10, 13])
+    spots = [(-4.5, -2.9, 2.4, "sp_clubjoin", ("clubjoin",)),
+             (0.0, -1.5, 3.6, "sp_clubmeet", ("club_code", "club_sport", "club_music", "club_intl"))]
+    panels = [("n", -4.5, 1.9, 3.4, 0.9, "#c8742a"), ("n", 2.4, 1.3, 2.4, 1.6, "#4f86e0"), ("n", 5.4, 1.3, 2.2, 1.6, "#f08a4b"),
+              ("w", -1.0, 1.3, 2.6, 1.4, "#a65fd0"), ("e", 2.4, 1.3, 2.6, 1.4, "#59b36b")]
+    signs = [("n", -4.5, 2.35, "CLUBS", 12)]
+    return _mk(w, d, "#d8c4a0", "#f6ead6", it, spots, npcs, panels, trim="#a8503a", signs=signs)
+
+
+# ---------- the Gymnasium: four floors, the same size, joined by the stairs in the south-west corner ----------
+GYM_W, GYM_D = 22.0, 16.0
+GYM_STAIRS = (-9.3, 2.4, 1.7)                  # where you take the stairs (the same spot on every floor)
+GYM_TOP = 3                                    # the top floor (0 = 1F, the ground floor)
+GYM_COL = ("#d9534f", "#4f86e0", "#59b36b", "#e0b44f")        # each floor's colour (its sign, the board in the hall)
+GYM_NAMES = ("1F  FITNESS", "2F  TABLE TENNIS", "3F  VOLLEYBALL", "4F  BASKETBALL")   # (on the walls)
+
+
+def _gym_stairs(floor):
+    """The stairwell of a floor: the flight up along the west wall (not on the top floor) and, beside it behind a
+    railing, the opening of the flight down (not on the ground floor).  The flights take turns at x = -10.2 and -8.6,
+    so a floor's opening is right above the flight up of the floor below."""
+    it = []
+    up_x, down_x = (-10.2, -8.6) if floor % 2 == 0 else (-8.6, -10.2)
+    if floor < GYM_TOP:
+        for i in range(8):                                     # up: rising towards the south wall
+            z0 = 3.4 + i * 0.5
+            z1 = GYM_D / 2 if i == 7 else z0 + 0.5
+            it.append(_bx(up_x, (z0 + z1) / 2, 1.4, z1 - z0, 0.42 + i * 0.36, "#a4acb6" if i % 2 else "#98a0aa"))
+    if floor > 0:                                              # down: the steps below, seen through the opening
+        for i in range(8):
+            z0 = 3.4 + i * 0.55
+            it.append(_bx(down_x, z0 + 0.275, 1.4, 0.55, 0.015, "#3a3e46" if i % 2 else "#5a606a", 0.0, False))
+        it.append(_bx(down_x, 3.35, 1.5, 0.07, 1.0, "#3f6a96"))                       # the railing round it
+        it.append(_bx(down_x + 0.75, 5.7, 0.07, 4.6, 1.0, "#3f6a96"))
+        it.append(_bx(down_x - 0.75, 5.7, 0.07, 4.6, 1.0, "#3f6a96"))
+    return it
+
+
+def _gym_floor(floor, base, wall, it, spots, npcs, panels, stages, mirrors=()):
+    """A floor of the Gymnasium: its sport's room, the stairwell, the floor's sign by the stairs - and on the ground
+    floor the entrance hall along the south wall (reception, the board of the floors, a drinks machine, benches)."""
+    signs = [("w", 1.6, 1.85, GYM_NAMES[floor], 10)]
+    panels = [("w", 1.6, 1.45, 2.6, 0.8, GYM_COL[floor])] + list(panels)
+    it, npcs = _gym_stairs(floor) + list(it), list(npcs)
+    if floor == 0:
+        it += _counter(6.5, 5.4, 3.2, 0.9, 1.05, "#3f6a96", "#eef2f6")                                # reception
+        it += [_bx(6.5, 5.75, 0.8, 0.08, 0.45, "#1c1c24", 1.11, False)]
+        it += [_bx(10.5, 3.6, 0.8, 1.0, 1.9, "#d9534f"), _bx(10.08, 3.6, 0.04, 0.8, 1.1, "#f4f4f4", 0.6, False)]   # drinks
+        it += [_bx(3.0, 7.45, 2.4, 0.5, 0.45, "#6a6a72"), _bx(-4.0, 7.45, 2.4, 0.5, 0.45, "#6a6a72")]   # benches
+        npcs.append(_standing(6.5, 6.4, math.pi, "#3f6a96", "#2f3a5a", "#2b2118"))                    # at reception
+        panels += [("s", -4.0, 1.0, 2.6, 1.75, "#2f3a4a"), ("s", 6.5, 2.0, 3.2, 0.62, "#3f6a96")]
+        panels += [("s", -4.0, 1.12 + 0.4 * i, 2.3, 0.3, GYM_COL[i]) for i in range(4)]
+        signs += [("s", -4.0, 1.27 + 0.4 * i, GYM_NAMES[i], 7) for i in range(4)] + [("s", 6.5, 2.31, "GYMNASIUM", 13)]
+    return _mk(GYM_W, GYM_D, base, wall, it, spots, npcs, panels, trim="#3f6a96", door=floor == 0,
+               stairs=GYM_STAIRS, stages=stages, signs=signs, label=f"gym_fl{floor}", mirrors=mirrors)
+
+
+def _gym_fitness(floor):
+    """The fitness room - treadmills along the north wall, a mirror wall with the dumbbells, a weight bench, a squat
+    rack, exercise bikes, lockers and mats."""
+    it = []
+    for x in (-6.0, -3.5, -1.0, 1.5, 4.0):                     # treadmills
+        it += [_bx(x, -6.4, 0.8, 1.9, 0.06, "#2c2c34"), _bx(x, -6.4, 0.55, 1.7, 0.01, "#4a4a52", 0.06, False),
+               _bx(x - 0.35, -7.3, 0.06, 0.06, 1.2, "#555560"), _bx(x + 0.35, -7.3, 0.06, 0.06, 1.2, "#555560"),
+               _bx(x, -7.3, 0.8, 0.3, 0.14, "#1c1c24", 1.1, False)]
+    it += [_bx(10.4, -1.0, 0.6, 4.0, 0.75, "#3a3a44")]                                               # the dumbbells
+    it += [_bx(10.4, -2.7 + 0.45 * i, 0.32, 0.12, 0.12, "#1c1c24", 0.75, False) for i in range(8)]
+    it += [_bx(4.5, 1.8, 0.45, 1.4, 0.45, "#2c2c34")] + [_bx(4.5 + sx * 0.5, 1.2, 0.08, 0.08, 1.2, "#555560") for sx in (-1, 1)]
+    it += [_bx(4.5, 1.2, 1.9, 0.05, 0.05, "#9aa2ac", 1.15, False)] + \
+          [_bx(4.5 + sx * 0.8, 1.2, 0.08, 0.4, 0.4, "#1c1c24", 0.98, False) for sx in (-1, 1)]       # weight bench
+    for sx in (-1, 1):                                                                               # squat rack
+        it += [_bx(sx * 0.6, z, 0.08, 0.08, 2.2, "#555560") for z in (0.4, 1.6)]
+    it += [_bx(0.0, 1.0, 1.9, 0.05, 0.05, "#9aa2ac", 1.4, False)] + \
+          [_bx(sx * 0.85, 1.0, 0.08, 0.45, 0.45, "#d9534f", 1.2, False) for sx in (-1, 1)]
+    for x in (-5.5, -3.5):                                                                           # exercise bikes
+        it += [_bx(x, 5.6, 0.35, 1.1, 0.5, "#3a3a44"), _bx(x, 5.95, 0.3, 0.3, 0.08, "#1c1c24", 0.85, False),
+               _bx(x, 5.15, 0.08, 0.08, 1.0, "#555560"), _bx(x, 5.15, 0.5, 0.06, 0.06, "#1c1c24", 1.0, False)]
+    it += [_bx(-10.6, -4.0, 0.7, 6.0, 2.0, "#6a7a8a")]                                               # lockers
+    it += [_bx(-10.24, -6.6 + 0.75 * i, 0.02, 0.04, 1.9, "#4a5a6a", 0.05, False) for i in range(8)]
+    it += [_rug(-2.6 + 1.1 * i, 3.4, 0.8, 1.8, c)[0] for i, c in enumerate(("#59b36b", "#a65fd0", "#4f86e0"))]   # mats
+    it += [_bx(9.6, 7.5, 0.4, 0.4, 1.2, "#e8f0f4")]                                                 # water
+    npcs = [_standing(-6.0, -6.2, math.pi, "#d9534f", "#2f3a5a", "#111111"), _standing(1.5, -6.2, math.pi, "#59b36b", "#3b3b3b", "#2b2118"),
+            _standing(0.0, 2.3, math.pi, "#e0b44f", "#2f3a5a", "#6b4a2b"), _standing(-9.4, -2.5, -math.pi / 2, "#4f86e0", "#38506b", "#111111")]
+    spots = [(8.9, -1.0, 1.8, "sp_fit", ("gym_fit",))]
+    panels = [("e", -1.0, 0.25, 6.0, 2.5, "#cfe0ea"), ("n", 8.0, 2.0, 2.4, 1.0, "#e0b44f")]          # the mirror wall
+    return _gym_floor(floor, "#3a3f48", "#e6e9ee", it, spots, npcs, panels, {"lift": (8.9, -1.0, -math.pi / 2)},
+                      mirrors=[(GYM_W / 2 - 0.06, 1.5, -1.0, -1, 0, 5.9, 2.42)])
+
+
+def _gym_basketball(floor):
+    """The indoor basketball court, with bleachers, a scoreboard and a rack of balls."""
+    cz, line = -2.4, "#f4f4f4"                                 # the court: x -9 ... 9, z -6.6 ... 1.8 (cz: its middle)
+    it = [_bx(0.0, z, 18.1, 0.1, 0.015, line, 0.0, False) for z in (-6.6, 1.8)]
+    it += [_bx(x, cz, 0.1, 8.3, 0.015, line, 0.0, False) for x in (-9.0, 0.0, 9.0)]
+    it += [_bx(sx * 7.575, cz, 2.75, 2.6, 0.015, "#c0603e", 0.0, False) for sx in (-1, 1)]     # the keys under the hoops
+    for sx in (-1, 1):                                         # a hoop at each end
+        it += [_bx(sx * 10.55, cz, 0.12, 0.12, 3.0, "#555560"), _bx(sx * 10.4, cz, 0.08, 1.3, 0.9, "#f4f4f4", 2.3, False),
+               _bx(sx * 10.2, cz, 0.4, 0.4, 0.05, "#e8742a", 2.35, False)]
+    it += [_bx(0.0, -7.6, 12.0, 0.7, 0.8, "#6a7a90"), _bx(0.0, -7.0, 12.0, 0.5, 0.45, "#8a9ab0")]   # bleachers
+    it += [_bx(10.4, 0.6, 0.6, 1.4, 0.7, "#555560")]                                                  # a rack of balls
+    it += [_bx(10.4, 0.2 + 0.4 * i, 0.3, 0.3, 0.3, "#e8742a", 0.7, False) for i in range(3)]
+    it += [_bx(3.0, 7.45, 2.4, 0.5, 0.45, "#6a6a72")]
+    npcs = [_standing(-3.0, -4.2, 2.2, "#d9534f", "#2f3a5a", "#111111"), _standing(-5.5, -1.0, 1.0, "#e0b44f", "#3b3b3b", "#6b4a2b"),
+            _standing(1.5, 0.2, -2.5, "#4f86e0", "#3b3b3b", "#2b2118"),
+            (-2.5, -7.0, 0.0, NPC_SHIRTS[2], NPC_PANTS[1], HAIRS[3], True), (3.5, -7.0, 0.0, NPC_SHIRTS[5], NPC_PANTS[0], HAIRS[1], True)]
+    spots = [(4.6, cz, 2.6, "sp_bball", ("gym_bball",))]
+    panels = [("n", 0.0, 2.1, 3.2, 1.0, "#1c1c24"), ("n", -0.9, 2.35, 0.8, 0.5, "#e84a3a"), ("n", 0.9, 2.35, 0.8, 0.5, "#e84a3a"),
+              ("n", -7.5, 2.2, 2.0, 0.9, "#d9534f"), ("n", 7.5, 2.2, 2.0, 0.9, "#4f86e0")]          # scoreboard, banners
+    return _gym_floor(floor, "#c99a5e", "#e4e8ee", it, spots, npcs, panels, {"exercise": (5.0, cz, math.pi / 2)})
+
+
+def _gym_volleyball(floor):
+    """The volleyball court (a net across the middle), the teams' benches, the referee's stand, a ball cart."""
+    cz, line = -2.4, "#f4f4f4"                                 # the court: x -8 ... 8, z -6.4 ... 1.6
+    it = [_bx(0.0, z, 16.1, 0.1, 0.015, line, 0.0, False) for z in (-6.4, 1.6)]
+    it += [_bx(x, cz, 0.1, 7.9, 0.015, line, 0.0, False) for x in (-8.0, -2.7, 0.0, 2.7, 8.0)]
+    for x0, x1, col in ((-7.95, -2.75, "#d9803a"), (-2.65, -0.05, "#e8a04a"), (0.05, 2.65, "#e8a04a"), (2.75, 7.95, "#d9803a")):
+        it.append(_bx((x0 + x1) / 2, cz, x1 - x0, 7.9, 0.015, col, 0.0, False))
+    it += [_bx(0.0, z, 0.14, 0.14, 2.5, "#555560") for z in (-7.0, 2.2)]                              # the net
+    it += [_bx(0.0, cz, 0.04, 9.0, 0.82, "#8a929e", 1.48), _bx(0.0, cz, 0.05, 9.0, 0.08, "#f4f4f4", 2.3, False)]
+    it += [_bx(0.0, 2.9, 0.7, 0.7, 1.3, "#5a6a80"), _bx(0.0, 2.9, 0.5, 0.5, 0.08, "#2c2c34", 1.3, False)]   # referee
+    it += [_bx(sx * 4.5, -7.5, 3.2, 0.5, 0.45, "#6a6a72") for sx in (-1, 1)]                         # benches
+    it += [_bx(9.6, 3.6, 1.0, 0.7, 0.7, "#555560")]                                                   # the ball cart
+    it += [_bx(9.3 + 0.3 * i, 3.6, 0.28, 0.28, 0.28, ("#f4f4f4", "#e0c040", "#4f86e0")[i], 0.7, False) for i in range(3)]
+    npcs = [_standing(-6.5, -4.5, 1.3, "#59b36b", "#2f3a5a", "#111111"), _standing(-6.4, 0.6, 1.9, "#59b36b", "#3b3b3b", "#2b2118"),
+            _standing(2.5, -4.0, -1.6, "#d9534f", "#2f3a5a", "#6b4a2b"), _standing(5.5, -1.0, -1.5, "#d9534f", "#3b3b3b", "#111111"),
+            _standing(3.0, 0.5, -1.7, "#d9534f", "#38506b", "#2b2118"),
+            (4.0, -7.5, 0.0, NPC_SHIRTS[4], NPC_PANTS[2], HAIRS[0], True)]
+    spots = [(-4.5, cz, 2.6, "sp_vball", ("gym_vball",))]
+    panels = [("n", -4.5, 2.2, 2.0, 0.9, "#59b36b"), ("n", 4.5, 2.2, 2.0, 0.9, "#d9534f"), ("n", 0.0, 1.9, 1.6, 1.0, "#f4f4f4")]
+    return _gym_floor(floor, "#4a72a8", "#e8ecf2", it, spots, npcs, panels, {"volley": (-4.5, -1.8, math.pi / 2)})
+
+
+def _tt_table(x, z):
+    """A table tennis table, long east-west: its top, the white middle line, the net, the legs."""
+    return [_bx(x, z, 2.7, 1.5, 0.05, "#1f5a8a", 0.71, False), _bx(x, z, 2.7, 0.03, 0.006, "#f4f4f4", 0.76, False),
+            _bx(x, z, 0.03, 1.64, 0.14, "#2c2c34", 0.76, False), _bx(x, z, 0.035, 1.64, 0.02, "#f4f4f4", 0.9, False)] + \
+           [_bx(x + dx, z, 0.1, 1.2, 0.71, "#2c2c34") for dx in (-1.0, 0.0, 1.0)]
+
+
+def _gym_table_tennis(floor):
+    """Table tennis - six tables in two rows, a bench to wait on."""
+    it, npcs = [], []
+    for z in (-5.2, -0.6):
+        for x in (-4.5, 1.5, 7.5):
+            it += _tt_table(x, z)
+    it += [_bx(0.0, -7.5, 4.0, 0.5, 0.45, "#6a6a72"), _bx(3.0, 6.4, 3.0, 0.5, 0.45, "#6a6a72")]
+    for x, z in ((1.5, -0.6), (-4.5, -5.2), (7.5, -5.2), (7.5, -0.6)):          # people playing at four tables
+        npcs += [_standing(x - 1.95, z, math.pi / 2, NPC_SHIRTS[int(x + z) % 8], NPC_PANTS[0], HAIRS[1]),
+                 _standing(x + 1.95, z, -math.pi / 2, NPC_SHIRTS[int(x - z) % 8], NPC_PANTS[2], HAIRS[3])]
+    npcs += [_standing(-2.55, -0.6, -math.pi / 2, "#e07fb0", "#2f3a5a", "#111111"),   # your opponent (at -4.5, -0.6)
+             (-0.5, -7.5, 0.0, NPC_SHIRTS[6], NPC_PANTS[1], HAIRS[2], True)]
+    spots = [(-6.45, -0.6, 1.5, "sp_tt", ("gym_tt",))]
+    panels = [("n", -4.5, 2.0, 2.4, 1.0, "#59b36b"), ("n", 4.5, 2.0, 2.4, 1.0, "#4f86e0")]
+    return _gym_floor(floor, "#a0483e", "#ecebe6", it, spots, npcs, panels, {"pingpong": (-6.45, -0.6, math.pi / 2)})
+
+
+# buildings with several floors (0 = the ground floor, with the door): the Gymnasium, 1F to 4F (data.SPORTS)
+FLOORS = {"gym": [_gym_fitness(0), _gym_table_tennis(1), _gym_volleyball(2), _gym_basketball(3)]}
+
+
+def _interior_hospital():
+    """Hospital: three beds behind curtains (yours is the first), a reception counter, a waiting area."""
+    w, d = 18.0, 12.0
+    it = []
+    for bx in (-6.5, -3.0, 0.5):
+        it += [_bx(bx, -3.0, 1.7, 2.5, 0.5, "#cfd8dc"), _bx(bx, -4.2, 1.8, 0.14, 1.2, "#9aa7ae"),
+               _bx(bx, -3.9, 1.0, 0.5, 0.14, "#f6f6f6", 0.5, False), _bx(bx, -2.4, 1.7, 1.3, 0.1, "#6fb6d9", 0.5, False)]
+    it += [_bx(cx, -3.0, 0.06, 2.9, 1.9, "#a8d4e6", 0.0, False) for cx in (-4.75, -1.25, 2.25)]            # curtains
+    it += _counter(5.0, -4.3, 5.0, 1.0, 1.0, "#e8f0f4", "#ffffff")
+    it += [_bx(6.6, -4.35, 0.5, 0.4, 0.4, "#3a3a46", 1.06, False)]
+    it += [_bx(-5.5, 2.0, 5.0, 0.5, 0.45, "#6a8aa8"), _bx(-5.5, 3.6, 5.0, 0.5, 0.45, "#6a8aa8")]            # waiting chairs
+    it += _rug(0.0, 0.2, 4.0, 2.4, "#9fc4d8")
+    it += _shelf(8.2, 0.5, 0.6, 3.6, 1.9, "#cfd8dc", ("#e8f4f8", "#d9534f", "#6fb6d9"))
+    it += [_bx(7.8, 4.6, 0.7, 0.7, 0.7, "#6a4b30", 0.2), _bx(7.8, 4.6, 0.6, 0.6, 0.8, "#3f8a4a", 0.9, False)]
+    npcs = [_standing(5.0, -5.15, 0.0, "#ffffff", "#9ac6d8", "#2b2118"), _standing(2.4, 1.2, 2.6, "#f4f4f4", "#3b3b3b", "#111111")]
+    spots = [(5.0, -2.8, 3.0, "sp_clinic", ("doctor", "counsel"))]
+    panels = [("n", 5.0, 1.8, 2.0, 1.3, "#f4f4f4"), ("n", 5.0, 1.9, 0.36, 1.1, "#d9534f"), ("n", 5.0, 2.27, 1.1, 0.36, "#d9534f"),
+              ("e", -2.0, 1.3, 2.6, 1.4, "#9ad0c0"), ("w", 2.0, 1.3, 2.6, 1.4, "#e8d9a8")]
+    return _mk(w, d, "#dfe6ea", "#eef4f6", it, spots, npcs, panels, trim="#9ab0b8", bed=(-6.5, -2.7))
+
+
+SALON_SEAT = (0.0, -2.5)                        # your chair at Long ca (you face the mirror on the north wall)
+
+
+def _salon_chair(x, z):
+    """A barber's chair facing north: a steel foot, a thick seat, arm rests, a back with a head rest."""
+    return [_bx(x, z, 0.56, 0.56, 0.06, "#b8bcc4", 0.0, False), _bx(x, z, 0.14, 0.14, 0.34, "#9aa0a8", 0.06, False),
+            _bx(x, z, 0.62, 0.60, 0.14, "#2a2430", 0.36), _bx(x, z + 0.32, 0.56, 0.10, 0.62, "#2a2430", 0.48, False),
+            _bx(x, z + 0.33, 0.30, 0.09, 0.16, "#3a3244", 1.12, False), _bx(x, z - 0.42, 0.4, 0.2, 0.05, "#b8bcc4", 0.12, False)] + \
+           [_bx(x + s * 0.33, z, 0.07, 0.46, 0.06, "#b8bcc4", 0.70, False) for s in (-1, 1)]
+
+
+def _interior_salon():
+    """Long ca, the hair salon: three chairs before a wall of mirrors, two basins, the till, people waiting."""
+    w, d = 12.0, 9.0
+    it, hd = [], d / 2
+    it += [_bx(0.0, -hd + 0.20, 8.8, 0.36, 0.06, "#e9e2ec", 0.86, False), _bx(0.0, -hd + 0.14, 8.8, 0.24, 0.80, "#f4eef6", 0.0)]   # the shelf
+    for i, x in enumerate((-2.9, 0.0, 2.9)):
+        it += _salon_chair(x, SALON_SEAT[1])
+        for k, c in enumerate(("#c8407a", "#4a2a66", "#e6b94a", "#4f9ac0", "#f6f6f6")):                # bottles, a brush, a dryer
+            it.append(_bx(x - 0.75 + 0.13 * k, -hd + 0.22, 0.07, 0.07, 0.16 + 0.03 * (k % 3), c, 0.92, False))
+        it += [_bx(x + 0.62, -hd + 0.26, 0.22, 0.10, 0.10, "#2c2c34", 0.92, False), _bx(x + 0.5, -hd + 0.26, 0.08, 0.08, 0.06, "#c8407a", 0.92, False)]
+        it += [_bx(x + s * 1.08, -hd + 0.06, 0.10, 0.06, 1.6, "#fff6dc", 0.98, False) for s in (-1, 1)]           # lights by the mirrors
+    for z in (-1.2, 0.6):                                                                          # the basins, east
+        it += [_bx(5.55, z, 0.7, 0.9, 0.80, "#f4eef6"), _bx(5.5, z, 0.46, 0.56, 0.06, "#cfe6ee", 0.80, False),
+               _bx(5.8, z, 0.08, 0.08, 0.28, "#b8bcc4", 0.80, False), _bx(4.75, z, 0.8, 0.6, 0.42, "#2a2430")]
+    it += _counter(-4.4, 1.9, 1.0, 2.2, 1.0, "#4a2a66", "#f0e6f4")                                  # the till, west
+    it += [_bx(-4.4, 1.4, 0.4, 0.4, 0.3, "#2c2c34", 1.06, False), _bx(-4.4, 2.5, 0.3, 0.3, 0.22, "#c8407a", 1.06, False)]
+    it += [_bx(3.6, 3.75, 3.0, 0.6, 0.45, "#8a5a9a"), _bx(3.6, 4.1, 3.0, 0.14, 0.5, "#7a4a8a", 0.4, False)]      # a sofa
+    it += [_bx(3.6, 2.6, 1.2, 0.6, 0.36, "#e9e2ec"), _bx(3.4, 2.6, 0.4, 0.28, 0.03, "#c8407a", 0.36, False)]      # magazines
+    it += [_bx(-5.4, -3.6, 0.5, 0.5, 0.5, "#6a4b30"), _bx(-5.4, -3.6, 0.6, 0.6, 0.8, "#3f8a4a", 0.5, False)]      # a plant
+    it += _shelf(-5.7, -0.9, 0.45, 2.4, 1.8, "#e9e2ec", ("#c8407a", "#4a2a66", "#e6b94a", "#4f9ac0"))            # products
+    it += _rug(0.0, 1.6, 3.6, 2.2, "#8a5a9a")
+    npcs = [_standing(0.72, -1.75, math.pi + 0.35, "#26262a", "#26262a", "#b89058"),                       # Long ca
+            _standing(-3.65, -1.85, math.pi - 0.4, "#c8407a", "#2a2a2e", "#6a3f8a"),
+            (-2.9, SALON_SEAT[1], math.pi, "#f2f2ee", "#38506b", "#17151a", True, "nobag"),
+            (3.2, 3.7, math.pi, "#4f86e0", "#3b3b3b", "#2b2118", True, "nobag")]
+    spots = [(0.0, -1.2, 1.7, "sp_salon", ("salon",))]
+    panels = [("e", 3.0, 1.2, 1.2, 1.7, "#c8407a"), ("w", -2.8, 1.2, 1.2, 1.7, "#e6b94a"), ("s", -3.4, 1.2, 2.2, 1.4, "#4a2a66")]
+    signs = [("n", 0.0, 2.72, "Long ca", 22, "#4a2a66"), ("s", -3.4, 2.0, "Long ca", 13, "#ffffff"), ("s", -3.4, 1.55, "10:00 - 21:00", 6, "#f0d890")]
+    return _mk(w, d, "#d9cfe0", "#f2ebf5", it, spots, npcs, panels, trim="#6a4a80", signs=signs, owners=["salon"] * 4,
+               mirrors=[(0.0, 1.62, -hd + 0.05, 0, 1, 8.6, 1.36)])
+
+
+INTERIOR = {
+    "dorm": _interior_dorm(),
+    "xcb": _interior_xcb(),                                  # (McDonald's, 7-Eleven and six stalls: data.SHOPS)
+    "shuimu": _interior_canteen("#b8c4a0", "#e8ecd4", "#5a8a5a"),
+    "fengyun": _interior_canteen("#c4a8a0", "#f0dcd4", "#a84a4a"),
+    "sukiya": _interior_sukiya(),
+    "mkk": _interior_mkk(),
+    "delta": _interior_class(16.0, 12.0, 6),
+    "general": _interior_class(18.0, 12.0, 6),
+    "cs": _interior_class(16.0, 12.0, 6),
+    "library": _interior_library(),
+    "postbank": _interior_office("q4", "#2f7a4a", 3),
+    "chunghwa": _interior_office("q3", "#2f6aa8", 3, "#c4c8cc", "#e8eef4"),
+    "nia": _interior_office("q2", "#3f9d62", 4, "#b8bcb0", "#e8ece4", (16.0, 11.0)),
+    "service1": _interior_office(("ac", "actop"), "#6a7a8a", 2, "#b8bcc4", "#e6e8ec"),      # the dorm office: AC cards, top-ups
+    "bigcity": _interior_bigcity(),
+    "church": _interior_church(),
+    "nanda": _interior_nanda(),
+    "club": _interior_club(),
+    "hospital": _interior_hospital(),
+    "salon": _interior_salon(),
+    "gym": FLOORS["gym"][0],
+}
+
+
+def room_key(key, floor=0):
+    """The key in ROOMS of a floor of a building (the ground floor's is the building's own key)."""
+    return f"{key}@{floor}" if floor else key
+
+
+ROOMS = dict(INTERIOR)                         # every room: the buildings' (ground floor) rooms and the upper floors
+for _k, _fl in FLOORS.items():
+    for _i, _r in enumerate(_fl):
+        ROOMS[room_key(_k, _i)] = _r
+
+
+def int_free(key, x, z, m=0.32):
+    """Can the student stand at local point (x, z) inside the room `key` (a key of ROOMS)?"""
+    r = ROOMS[key]
+    hw, hd = r["w"] / 2 - 0.45, r["d"] / 2 - 0.45
+    if abs(x) > hw or z < -hd:
+        return False
+    if z > hd:
+        if not r["door"] or abs(x) > 1.1 or z > r["d"] / 2 - 0.2:     # only the doorway leads out
+            return False
+    for x0, z0, x1, z1 in r["solids"]:
+        if x0 - m <= x <= x1 + m and z0 - m <= z <= z1 + m:
+            return False
+    return True

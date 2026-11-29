@@ -1,0 +1,213 @@
+"""Path finding on the map grid, polyline helpers and lane offsets for vehicles."""
+
+import math
+from functools import lru_cache
+
+from .world import ARMS, blocked_pt, CARR, CW, FOOT, LANE, NODES, PC, SIDE, WORLD_X, WORLD_Z
+
+
+# ---------- path finding (the pink way to a place, the trips): sidewalks are cheap, lawns dearer, and on foot a road
+# is crossed at a zebra crossing - stepping onto the carriageway anywhere else costs as much as a long detour ----------
+GX0, GZ0 = int(math.floor(WORLD_X[0])) - 2, int(math.floor(WORLD_Z[0])) - 2   # grid origin and size (1 unit cells):
+GN, GM = int(math.ceil(WORLD_X[1])) + 2 - GX0, int(math.ceil(WORLD_Z[1])) + 2 - GZ0   # covers the whole island
+TERR = [[0] * GM for _ in range(GN)]                      # 0 = lawn, 1 = sidewalk / footpath, 2 = carriageway, 3 = zebra
+ZEBRAS = []                                               # the zebra crossings (x0, z0, x1, z1), as traffic.SIGNALS has them
+for _n, (_nx, _nz) in NODES.items():
+    for _arm, (_dx, _dz) in (("N", (0, -1)), ("S", (0, 1)), ("W", (-1, 0)), ("E", (1, 0))):
+        if _arm in ARMS[_n]:
+            _cx, _cz = _nx + _dx * PC, _nz + _dz * PC
+            _hx, _hz = (CW / 2 + 0.3, 1.2) if _arm in ("N", "S") else (1.2, CW / 2 + 0.3)
+            ZEBRAS.append((_cx - _hx, _cz - _hz, _cx + _hx, _cz + _hz))
+for _rects, _val in ((SIDE, 1), (FOOT, 1), (CARR, 2), (ZEBRAS, 3)):
+    for _x0, _z0, _x1, _z1 in _rects:
+        for _i in range(max(0, int(math.floor(_x0 - GX0))), min(GN, int(math.floor(_x1 - GX0)) + 1)):
+            for _j in range(max(0, int(math.floor(_z0 - GZ0))), min(GM, int(math.floor(_z1 - GZ0)) + 1)):
+                if _x0 <= GX0 + _i + 0.5 <= _x1 and _z0 <= GZ0 + _j + 0.5 <= _z1:
+                    TERR[_i][_j] = _val
+
+
+ROAD_TERR = (2, 3)                                        # the kinds of ground that are carriageway (zebras too)
+
+
+def terr_at(x, z):
+    i, j = int(math.floor(x - GX0)), int(math.floor(z - GZ0))
+    return TERR[i][j] if 0 <= i < GN and 0 <= j < GM else 0
+
+
+GRID = [[blocked_pt(GX0 + i + 0.5, GZ0 + j + 0.5, 0.9) for j in range(GM)] for i in range(GN)]
+COSTS = {"walk": (1.6, 1.0, 40.0, 1.0), "bike": (2.6, 1.2, 0.8, 0.8)}     # per cell of lawn, sidewalk, road, zebra
+CURB_WALK, PULL = 2.5, 40                                 # metres a route on foot may go along the edge of a carriageway at a
+#                                                           time; how many cells ahead a straight stretch may reach
+WALK_M = 0.8                                              # a route keeps this far from things (the body's 0.75 m, controls.py)
+_PATHS = {}
+_EXTRA = []                                               # more things in the way (add_blocker)
+
+
+def add_blocker(blocked):
+    """Things the student cannot walk through that blocked_pt does not know: the 3D app's camera guard (low tree
+    crowns, sign posts, traffic-light poles ...).  Routes keep out of them too from now on."""
+    if blocked in _EXTRA:
+        return
+    _EXTRA.append(blocked)
+    for i in range(GN):                                   # (cell centres only: a 2 m sidewalk with a lamp or a tree on it
+        for j in range(GM):                               #  must stay passable, or routes would go round it on the road)
+            if not GRID[i][j] and blocked(GX0 + i + 0.5, GZ0 + j + 0.5):
+                GRID[i][j] = True
+    _PATHS.clear()
+
+
+def _solid(x, z, m):
+    return blocked_pt(x, z, m) or any(b(x, z) for b in _EXTRA)
+
+
+def clear_line(a, b, m=0.5, typed=False, foot=False):
+    """Can one walk straight from a to b?  typed: only over the kinds of ground of its two ends; foot: and over a
+    carriageway only for a few steps along its edge, when both ends are on it (stepping off the curb must not become a
+    short cut across the road)."""
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    n = max(1, int(ln / 0.25))                            # (a pole is thin: look every 25 cm)
+    dx, dz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+    if typed:                                             # (the ground first: it is quickly looked up)
+        ta, tb = terr_at(*a), terr_at(*b)
+        ok = {ta, tb}
+        if foot and not (ta == tb == 2 and ln <= CURB_WALK):
+            ok.discard(2)
+        for i in range(1, n):
+            if terr_at(a[0] + dx * i, a[1] + dz * i) not in ok:
+                return False
+    for i in _spread(n):                                  # (far apart first: what is in the way is found sooner)
+        if _solid(a[0] + dx * i, a[1] + dz * i, m):
+            return False
+    return True
+
+
+@lru_cache(maxsize=None)
+def _spread(n):
+    """1 ... n - 1, in an order that looks all along the line first, then in between."""
+    out, step = [], 1
+    while step < n:
+        step *= 2
+    seen = set()
+    while step >= 1:
+        for i in range(step, n, step):
+            if i not in seen:
+                seen.add(i)
+                out.append(i)
+        step //= 2
+    return tuple(out)
+
+
+def off_road(p):
+    """A corner of a route on foot that lies on the carriageway beside a zebra crossing - the cells are a metre wide, and
+    something on the sidewalk was in the way: moved back over the curb, if there is room to walk there."""
+    def on_carr(x, z):
+        return (any(r[0] - 0.05 < x < r[2] + 0.05 and r[1] - 0.05 < z < r[3] + 0.05 for r in CARR)
+                and not any(r[0] - 0.3 <= x <= r[2] + 0.3 and r[1] <= z <= r[3] or r[0] <= x <= r[2] and r[1] - 0.3 <= z <= r[3] + 0.3
+                            for r in ZEBRAS))
+    if not on_carr(*p):
+        return p
+    for k in range(1, 12):
+        for i in range(16):
+            a = i * math.pi / 8
+            q = (p[0] + math.cos(a) * 0.1 * k, p[1] + math.sin(a) * 0.1 * k)
+            if not on_carr(*q) and not _solid(q[0], q[1], 0.76):
+                return q
+    return p
+
+
+_STEPS = [(dx, dz, 1.4142 if dx and dz else 1.0) for dx in (-1, 0, 1) for dz in (-1, 0, 1) if dx or dz]
+
+
+def find_path(a, b, kind="walk"):
+    """Walkable polyline from point a to point b (world x, z).  kind: 'walk' or 'bike'."""
+    key = (kind, round(a[0] * 2), round(a[1] * 2), round(b[0] * 2), round(b[1] * 2))
+    if key in _PATHS:
+        return _PATHS[key]
+    import heapq
+    a, b = (float(a[0]), float(a[1])), (float(b[0]), float(b[1]))
+    cost = COSTS[kind]
+
+    def cell(p):
+        return (min(GN - 1, max(0, int(math.floor(p[0] - GX0)))), min(GM - 1, max(0, int(math.floor(p[1] - GZ0)))))
+    s_, g_ = cell(a), cell(b)
+    openh, best, prev, found = [(0.0, 0.0, s_)], {s_: 0.0}, {}, False
+    hmin = min(cost)
+    push, pop, gx, gz = heapq.heappush, heapq.heappop, g_[0], g_[1]
+    while openh:
+        _, c, cur = pop(openh)
+        if cur == g_:
+            found = True
+            break
+        if c > best[cur]:
+            continue
+        cx, cz = cur
+        for dx, dz, ln in _STEPS:
+            nx, nz = cx + dx, cz + dz
+            if not (0 <= nx < GN and 0 <= nz < GM) or (GRID[nx][nz] and (nx != gx or nz != gz)):
+                continue
+            if dx and dz and (GRID[nx][cz] or GRID[cx][nz]):
+                continue
+            nc, at = c + ln * cost[TERR[nx][nz]], (nx, nz)
+            if nc < best.get(at, 1e9):
+                best[at] = nc
+                prev[at] = cur
+                push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, at))
+    if not found:
+        res = [a, b]
+    else:
+        cells = [g_]
+        while cells[-1] != s_:
+            cells.append(prev[cells[-1]])
+        cells.reverse()
+        pts = [a] + [(GX0 + i + 0.5, GZ0 + j + 0.5) for i, j in cells[1:-1]] + [b]
+        res, i = [pts[0]], 0                              # string pulling: keep only the corners that are needed
+        while i < len(pts) - 1:
+            j = min(len(pts) - 1, i + PULL)
+            while j > i + 1 and not clear_line(pts[i], pts[j], WALK_M, typed=True, foot=kind == "walk"):
+                j -= 1
+            res.append(pts[j])
+            i = j
+        if kind == "walk":
+            res = [res[0]] + [off_road(p) for p in res[1:-1]] + [res[-1]]
+    _PATHS[key] = res
+    return res
+
+
+def path_len(pts):
+    return sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+
+
+def path_at(pts, s):
+    """Point and heading at distance s along a polyline."""
+    for i in range(len(pts) - 1):
+        l = math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+        if s <= l or i == len(pts) - 2:
+            u = 0.0 if l < 1e-9 else min(1.0, s / l)
+            return ((pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u),
+                    math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]))
+        s -= l
+    return pts[-1], 0.0
+
+
+# ---------- traffic: buses and Ubike riders drive on the right-hand lane ----------
+def lane_path(pts, off=LANE, closed=False):
+    """Offset an axis-aligned polyline to the right-hand lane (x east, z south: right of (dx,dz) is (-dz,dx))."""
+    n = len(pts)
+    segs = n if closed else n - 1
+    dirs = []
+    for i in range(segs):
+        p, q = pts[i], pts[(i + 1) % n]
+        l = math.hypot(q[0] - p[0], q[1] - p[1])
+        dirs.append(((q[0] - p[0]) / l, (q[1] - p[1]) / l))
+    out = []
+    for i, p in enumerate(pts):
+        if closed:
+            d1, d2 = dirs[i - 1], dirs[i]
+        else:
+            d1, d2 = dirs[max(0, i - 1)], dirs[min(segs - 1, i)]
+        n1, n2 = (-d1[1], d1[0]), (-d2[1], d2[0])
+        if abs(n1[0] - n2[0]) + abs(n1[1] - n2[1]) < 1e-6:
+            out.append((p[0] + n1[0] * off, p[1] + n1[1] * off))
+        else:
+            out.append((p[0] + (n1[0] + n2[0]) * off, p[1] + (n1[1] + n2[1]) * off))
+    return out

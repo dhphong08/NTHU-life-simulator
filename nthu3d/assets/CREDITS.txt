@@ -1,0 +1,10 @@
+The people of NTHU Life Simulator 3D (people.bin and the pictures in this folder) are made from the MakeHuman project's
+base mesh, targets, skins, clothes and hair - http://www.makehumancommunity.org - which are released under CC0 1.0
+(public domain): no permission or credit is needed; this note just says where they come from.
+
+    (c) 2001-2021 the MakeHuman team: Data Collection AB, Joel Palmius, Jonas Hauquier and others; released as CC0.
+
+What was done with them for this game: 16 people were put together and dressed, scaled to 1.83 m (eyes at 1.70 m), given
+19 bones and 4 levels of detail; the logos were taken off the shirts and NTHU printed on some; the clothes and the hair
+were made grey, so that the game can colour them (the *_a.jpg pictures say where); the rucksack and the spectacles are new.  The player's clothes
+(me_*: tops, trousers, shoes, a hat) are the same clothes in separate pieces.
