@@ -90,6 +90,59 @@ def parts(steer=0.0, crank=0.0, detail=True):
     return out
 
 
+def plain_parts(col, steer=0.0, crank=0.7, basket=False):
+    """Somebody's own bicycle (the lots before Hsin Dorm), as parts(): a diamond frame in the colour col, black saddle,
+    bars and mudguards, perhaps a basket."""
+    P, out = PAL, []
+    bb, ra, fa = BIKE_BB, BIKE_RA, BIKE_FA
+
+    def tube(p, q, w, c, wb=None):
+        out.append(("tube", p, q, w, wb or w, c))
+
+    def S_(p):                                                 # (what turns with the bars)
+        return steer_xf(p, steer)
+    st_, ht, hb = (0.0, 0.78, -0.28), (0.0, 0.88, 0.37), (0.0, 0.76, 0.40)     # the seat tube's top, the head tube's ends
+    tube(hb, ht, 0.05, col)
+    tube(st_, (0.0, 0.86, 0.36), 0.04, col)                    # top tube, down tube, seat tube
+    tube(bb, (0.0, 0.78, 0.385), 0.045, col)
+    tube(bb, (0.0, 0.82, -0.29), 0.04, col)
+    for sd in (1, -1):                                         # the stays, either side of the rear wheel
+        tube((sd * 0.045, bb[1], bb[2]), (sd * 0.055, ra[1], ra[2]), 0.024, col)
+        tube((sd * 0.035, st_[1], st_[2]), (sd * 0.055, ra[1], ra[2]), 0.02, col)
+        tube(S_((sd * 0.055, 0.75, 0.40)), S_((sd * 0.055, fa[1], fa[2])), 0.026, col)          # the fork's legs
+    tube(S_((0.07, 0.75, 0.40)), S_((-0.07, 0.75, 0.40)), 0.035, col)
+    tube((0.0, 0.82, -0.29), (0.0, 0.93, -0.32), 0.03, P["metal"])                             # seat post, saddle
+    tube((0.0, 0.945, -0.45), (0.0, 0.945, -0.17), 0.22, P["dark"], 0.07)
+    tube(S_(ht), S_((0.0, 1.0, 0.37)), 0.035, P["metal"])                                     # stem, bars, grips
+    tube(S_((0.29, 1.0, 0.33)), S_((-0.29, 1.0, 0.33)), 0.026, P["metal"])
+    for sd in (1, -1):
+        tube(S_((sd * 0.2, 1.0, 0.33)), S_((sd * 0.31, 1.0, 0.33)), 0.04, P["dark"])
+    for hub, a0, a1, f in ((ra, 0.7, 2.9, None), (fa, 0.5, 2.0, S_)):                         # mudguards
+        pts = [(0.0, hub[1] + (BIKE_R + 0.055) * math.sin(a0 + (a1 - a0) * i / 5), hub[2] + (BIKE_R + 0.055) * math.cos(a0 + (a1 - a0) * i / 5))
+               for i in range(6)]
+        pts = [f(p) for p in pts] if f else pts
+        for p, q in zip(pts, pts[1:]):
+            out.append(("flat", p, q, 0.075, 0.014, P["dark"]))
+    if basket:
+        c = S_((0.0, 0.0, 0.58))
+        out.append(("box", (c[0], c[2]), 0.34, 0.24, 0.2, 0.84, steer, P["dark"]))
+    for sd in (1, -1):                                         # cranks and pedals
+        pp = pedal_pos(crank, sd)
+        tube((sd * 0.07, bb[1], bb[2]), pp, 0.03, P["metal"])
+        tube((pp[0], pp[1], pp[2] - 0.05), (pp[0], pp[1], pp[2] + 0.05), 0.09, P["dark"], 0.03)
+    out.append(("wheel", ra, 0.0))
+    out.append(("wheel", S_((0.0, BIKE_R, fa[2])), steer))
+    return out
+
+
+def stand_parts():
+    """A steel stand for the front wheel of a bicycle: a hoop on a base plate (as dock_parts)."""
+    st = (150, 154, 162)
+    return [("box", (0.0, 0.0), 0.34, 0.16, 0.03, 0.0, 0.0, (112, 116, 124)),
+            ("tube", (0.09, 0.0, 0.0), (0.09, 0.56, 0.0), 0.04, 0.04, st), ("tube", (-0.09, 0.0, 0.0), (-0.09, 0.56, 0.0), 0.04, 0.04, st),
+            ("tube", (0.11, 0.56, 0.0), (-0.11, 0.56, 0.0), 0.04, 0.04, st)]
+
+
 def dock_parts():
     """A Ubike dock (the bike stands with its front wheel at it): a base plate, a white post leaning back with a
     yellow panel on its front and a grey top - in dock-local coordinates (x sideways, z away from the bike), as

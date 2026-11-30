@@ -33,7 +33,7 @@ Q0 = (P0[0] + WING_T * _SA, P0[1] - WING_T * _CA)                  # ... and of 
 Q1 = (P1[0] + WING_T * _SA, P1[1] - WING_T * _CA)
 
 # the courtyard's planter: a low oval wall round a ring of grass, open in the middle (the way to the door)
-OVAL, OVAL_R, OVAL_IN = (0.0, 3.7), (4.45, 1.75), (3.5, 0.95)      # its middle, its radii outside and inside
+OVAL, OVAL_R, OVAL_IN = (0.0, 3.85), (4.1, 1.45), (3.15, 0.75)      # its middle, its radii outside and inside
 OVAL_GAP = 2.1                                                    # half as wide as the opening
 TREE = (-3.7, 0.42, 0.62)                                         # a small tree by the entrance (lx, lz, size)
 
@@ -68,9 +68,21 @@ MAIN = [(CX - BACK_HW, FRONT - DEPTH, CX - PASS_HW, FRONT), (CX + PASS_HW, FRONT
 SOLID_R = MAIN + WINGS
 SOLID_C = [W(*TREE[:2]) + (0.3,)]
 LIGHTS = [W(0.0, 1.3), W(0.0, -1.3)]                 # the light of the entrance and of the hall
-LAMPS = [W(-6.2, 5.9), W(6.2, 5.9)]                                # two street lamps before the courtyard
+LAMPS = [W(-3.7, 6.0), W(3.7, 6.0)]                                # two street lamps before the courtyard
 YARD = (CX - 8.0, 34.8, CX + 8.0, FRONT - DEPTH)                   # the paved yard at its back, by the road (x0, z0, x1, z1)
 COURT = (CX - 4.9, FRONT, CX + 4.9, FRONT + 6.2)                   # the middle of the courtyard
+_RX, _RZ = P0[0] + 4.6 * _CA - 2.05 * _SA, P0[1] + 4.6 * _SA + 2.05 * _CA      # the bike lots, one along each wing:
+BIKE_LOTS = [(W(s * _RX, _RZ), s * (math.pi - ANGLE)) for s in (1, -1)]           # (middle, which way the bikes face: the wall)
+LOT_W, LOT_D, BIKES, BIKE_GAP = 5.2, 3.2, 6, 0.64
+
+
+def lot_pt(lot, lx, lz):
+    """A point of a bike lot: lx to the left of its middle (as the bikes face), lz forward, towards the stands."""
+    (x, z), a = lot
+    return x + lx * math.cos(a) + lz * math.sin(a), z - lx * math.sin(a) + lz * math.cos(a)
+
+
+SOLID_C += [lot_pt(_l, 3.6 * (_i / 6 - 0.5) * 0.75, 0.0) + (0.6,) for _l in BIKE_LOTS for _i in range(7)]
 HEDGE = (CX - 15.0, 50.1, CX + 15.0, 50.9, 1.25)                   # a hedge behind the courtyard, at the edge of the map (..., height)
 HALL = (CX - PASS_HW, FRONT - DEPTH, CX + PASS_HW, FRONT)          # the way through the hall
 

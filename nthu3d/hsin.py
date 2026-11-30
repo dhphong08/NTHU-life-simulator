@@ -11,10 +11,12 @@ and the ring, the name 新齋 over the porch, and a tower of windows on either s
 import math
 
 from nthu import hsin as HS
+from nthu.ride import BIKE_FA, BIKE_RA
 from nthu.world import BRICK_WAYS, zone_of
 
 from . import walls
 from .fonts import cjk_font
+from .ubike import plain_parts, SIT, stand_parts
 from .util import f4, hexrgb, mix
 from .walls import lit, PIPE, roof, tile
 
@@ -79,23 +81,6 @@ class Wall(walls.Wall):
 def _bush(b, x, z, r, i=0, y=0.0):
     for k, (dx, dz, s) in enumerate(((0.0, 0.0, 1.0), (0.55, 0.15, 0.75), (-0.5, 0.2, 0.7))):
         b.blob(x + dx * r, y + r * s * 0.7, z + dz * r, r * s, f4(LEAVES[(i + k) % 3]), ry=r * s * 0.85)
-
-
-def _bike(b, x, z, head, col):
-    """A bicycle leaning on the wall, along `head`."""
-    fx, fz = math.sin(head), math.cos(head)
-
-    def P(f, y, sd=0.0):
-        return (x + fx * f + fz * sd, y, z + fz * f - fx * sd)
-    dark = f4(hexrgb("#26262a"))
-    for f in (-0.5, 0.5):
-        b.tyre(P(f, 0.33), (fx, fz), 0.31, 0.045, dark, n=14, m=4)
-    c = f4(hexrgb(col))
-    for p, q in (((-0.5, 0.33), (-0.16, 0.78)), ((-0.5, 0.33), (0.0, 0.32)), ((0.0, 0.32), (-0.18, 0.86)),
-                 ((0.0, 0.32), (0.34, 0.78)), ((-0.16, 0.76), (0.34, 0.8)), ((0.34, 0.95), (0.5, 0.33))):
-        b.obox(P(*p), P(*q), 0.035, 0.035, c)
-    b.obox(P(-0.3, 0.9), P(-0.06, 0.9), 0.12, 0.06, dark)
-    b.obox(P(0.36, 0.97, -0.24), P(0.36, 0.97, 0.24), 0.03, 0.03, dark)
 
 
 def build_hsin(app):
@@ -506,22 +491,32 @@ def _court(app, ch):
     for k, (lx, lz) in enumerate(((1.95, 0.55), (-2.0, 0.5), (-2.75, 0.55))):      # bushes by the entrance
         x, z = W(lx, lz)
         _bush(ch.at(x, z), x, z, 0.36, k)
-    sa, ca = math.sin(HS.ANGLE), math.cos(HS.ANGLE)                 # the bikes along the wings, a low white rack
-    for s in (1, -1):
-        P0, P1, _q0, _q1 = _wing_pts(s)
-        ux, uz = (P1[0] - P0[0]) / HS.WING_L, (P1[1] - P0[1]) / HS.WING_L
-        nx, nz = -s * sa, ca
-        head = math.atan2(nx, nz)
-        for k, (t, col) in enumerate(((2.5, "#2a3a5a"), (3.05, "#7a2a2a"), (3.6, "#3a3a3e"), (5.7, "#2f5a44"), (6.25, "#8a8e94"), (6.85, "#26262a"))):
-            if s < 0 and k in (2, 4):
+    # the bike lots: painted as the Ubike lots are, steel stands, the students' own bicycles in a row
+    cols = ("#2a3f6e", "#8a2a2a", "#3c3c42", "#2f6a4a", "#a2a6ac", "#26262a", "#c8a03a", "#5a3a6a", "#2f6f86")
+    for n, lot in enumerate(HS.BIKE_LOTS):
+        x, z = lot[0]
+        for m, y, col in ((0.0, Y_PAVE2, (232, 190, 52)), (0.2, Y_PAVE2 + 0.01, (110, 112, 120))):
+            hw, hd = HS.LOT_W / 2 - m, HS.LOT_D / 2 - m
+            ch.at(x, z, "ground").ground([HS.lot_pt(lot, a, c) for a, c in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))], y, f4(col))
+        for i in range(HS.BIKES):
+            lx = (i - (HS.BIKES - 1) / 2) * HS.BIKE_GAP
+            b = ch.at(x, z)
+            app.ubike_shapes(b, stand_parts(), *HS.lot_pt(lot, lx, 0.5), lot[1], Y_PAVE2 + 0.01)
+            if (n, i) in ((0, 4), (1, 1), (1, 5)):                  # (a stand or two is free)
                 continue
-            x, z = P0[0] + ux * t + nx * 0.85, P0[1] + uz * t + nz * 0.85
-            _bike(ch.at(x, z), x, z, head + 0.35 * (1 if k % 2 else -0.4) + math.pi, col)
-            app.guard.circle(x, z, 0.4, 0.0, 1.05)
-        for t0, t1 in ((0.2, 3.6), (5.1, 7.6)):
-            a = (P0[0] + ux * t0 + nx * 0.28, 0.12, P0[1] + uz * t0 + nz * 0.28)
-            b = (P0[0] + ux * t1 + nx * 0.28, 0.12, P0[1] + uz * t1 + nz * 0.28)
-            ch.at(a[0], a[2]).obox(a, b, 0.05, 0.05, f4((230, 230, 226)))
+            k = n * HS.BIKES + i
+            shapes = plain_parts(hexrgb(cols[(k * 4 + n) % len(cols)]), (-0.14, 0.08, 0.2, -0.05, 0.12, -0.2)[k % 6], 0.4 + 0.9 * k, k % 4 == 1)
+            px, pz = HS.lot_pt(lot, lx, -0.38 + 0.06 * (k % 3))
+            head, y = lot[1] + 0.03 * ((k * 5) % 3 - 1), Y_PAVE2 + 0.01
+            # (the layer "ground" throws no shadow: the sun's is too coarse for a bicycle - it fell 10 cm beside the wheels,
+            # which looked as if the bikes hung in the air.  Their shadow is painted under them instead.)
+            g = ch.at(x, z, "ground")
+            app.ubike_shapes(g, shapes, px, pz, head, y + SIT - 0.003)
+            cs, sn = math.cos(head), math.sin(head)
+            for lz, rx, rz, dy, col in ((-0.03, 0.15, 0.9, 0.002, (90, 92, 99)), (-0.03, 0.08, 0.84, 0.004, (76, 78, 85)),
+                                        (BIKE_RA[2], 0.036, 0.13, 0.005, (26, 26, 30)), (BIKE_FA[2], 0.036, 0.13, 0.005, (26, 26, 30))):
+                g.ground([(px + a * cs + c * sn, pz - a * sn + c * cs)
+                          for a, c in ((rx * math.cos(t * math.pi / 9), lz + rz * math.sin(t * math.pi / 9)) for t in range(18))], y + dy, f4(col))
     x0, z0, x1, z1, hh = HS.HEDGE
     n = 30
     for i in range(n):                                              # (clipped, but not quite even)
