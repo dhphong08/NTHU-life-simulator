@@ -17,6 +17,7 @@ from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
 from nthu import hsin as HS
+from nthu import service1 as S1
 from nthu import sportsfield as SF
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
@@ -32,6 +33,7 @@ from .coords import U
 from .fonts import cjk_font
 from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
+from .service1 import build_service1
 from .shaders import LAMP_REACH, tile_shader, world_shader
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
 from .util import f4, hexrgb, mix
@@ -61,7 +63,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -347,6 +349,8 @@ class WorldMixin:
             self.build_xcb()
         elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
             build_hsin(self)
+        elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
+            build_service1(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
             self.build_sports_field()
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide

@@ -3,6 +3,7 @@
 import math
 
 from . import hsin as HS
+from . import service1 as S1
 from . import sportsfield as SF
 from .data import SHOPS
 from .trees import TREES as _TREES
@@ -57,7 +58,7 @@ POS = {                                     # centre of every place (x, z)
     "xcb": (-51.0, 11.0),
     "lake": (-3.0, 20.0), "gen4": (12.8, 16.0),
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
-    "dorm": HS.POS, "service1": (-53.0, 40.0), "shuimu": (-42.0, 40.0), "fengyun": (-30.0, 40.0),
+    "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": (-30.0, 40.0),
     "gate": (17.0, 0.0),
     "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
     "bigcity": (24.0, 19.0), "church": (48.0, 19.0),
@@ -66,10 +67,11 @@ POS = {                                     # centre of every place (x, z)
     "hospital": (44.0, 39.5),               # outside the campus, south of the south road (its door opens onto that sidewalk)
 }
 
+# door_x = how far east of the middle of its wall the door is
 # w, d, h in world units; roof = (colour, height) hip roof; win = (columns, floors); flip = door on the north side
 BUILD = {
     "dorm":     dict(w=2 * HS.BACK_HW, d=HS.DEPTH, h=HS.TOP, col="#bd8986", flip=True),   # (its middle block; the rest: nthu/hsin.py)
-    "service1": dict(w=6, d=5, h=4, col="#b9c4d0", win=(3, 1), roof=("#6a7a8a", 1.0), flip=True),
+    "service1": dict(w=S1.WIDTH, d=S1.DEPTH, h=S1.TOP, col="#f1f1ee", flip=True, door_x=S1.DOOR_X - S1.POS[0]),   # (nthu/service1.py)
     "xcb":      dict(w=17, d=6, h=4.8, col="#ecdcb8", roof=("#c8742a", 1.5), win=(8, 1), flip=True),   # (its shop signs:
     #             render_world.build_xcb; the ground floor inside: interiors._interior_xcb)
     "shuimu":   dict(w=8, d=5, h=3.4, col="#ecdcb8", roof=("#c8742a", 1.5), win=(4, 1), flip=True),
@@ -152,7 +154,7 @@ def door(k):
     x, z = POS[k]
     if k == "lake":                                     # (on its north shore, by the main road)
         return (x, z - LAKE_R[1] - 2.8)
-    return (x, z + (-1 if BUILD[k].get("flip") else 1) * (BUILD[k]["d"] / 2 + 1.4))
+    return (x + BUILD[k].get("door_x", 0.0), z + (-1 if BUILD[k].get("flip") else 1) * (BUILD[k]["d"] / 2 + 1.4))
 
 
 def front(k):
@@ -387,6 +389,8 @@ def _solids():
         SOLID_R.append((x - b["w"] / 2, z - b["d"] / 2, x + b["w"] / 2, z + b["d"] / 2))
     SOLID_R.extend(HS.SOLID_R + [HS.HEDGE[:4]])                   # Hsin Dorm: its blocks ... its planter, tree and hedge
     SOLID_C.extend(HS.SOLID_C)
+    SOLID_R.extend(S1.SOLID_R)                                    # Service Center 1: its fins, stair tower, conifers
+    SOLID_C.extend(S1.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
@@ -514,7 +518,7 @@ def build_lamps():
     return out
 
 
-LAMPS = build_lamps() + HS.LAMPS
+LAMPS = build_lamps() + HS.LAMPS + S1.LAMPS
 for _x, _z in LAMPS:
     SOLID_C.append((_x, _z, 0.25))
 
