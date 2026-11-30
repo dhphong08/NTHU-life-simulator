@@ -2,6 +2,7 @@
 
 import math
 
+from . import fengyun as FY
 from . import hsin as HS
 from . import service1 as S1
 from . import sportsfield as SF
@@ -58,7 +59,7 @@ POS = {                                     # centre of every place (x, z)
     "xcb": (-51.0, 11.0),
     "lake": (-3.0, 20.0), "gen4": (12.8, 16.0),
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
-    "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": (-30.0, 40.0),
+    "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": FY.POS,
     "gate": (17.0, 0.0),
     "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
     "bigcity": (24.0, 19.0), "church": (48.0, 19.0),
@@ -75,7 +76,7 @@ BUILD = {
     "xcb":      dict(w=17, d=6, h=4.8, col="#ecdcb8", roof=("#c8742a", 1.5), win=(8, 1), flip=True),   # (its shop signs:
     #             render_world.build_xcb; the ground floor inside: interiors._interior_xcb)
     "shuimu":   dict(w=8, d=5, h=3.4, col="#ecdcb8", roof=("#c8742a", 1.5), win=(4, 1), flip=True),
-    "fengyun":  dict(w=8, d=5, h=3.4, col="#ecdcb8", roof=("#c8742a", 1.5), win=(4, 1), flip=True),
+    "fengyun":  dict(w=FY.WIDTH, d=FY.DEPTH, h=FY.TOP, col="#efeee8", flip=True),      # (its ground floor; the rest: nthu/fengyun.py)
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
     "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
     "general":  dict(w=11, d=6, h=9, col="#c9c0d8", win=(6, 3)),
@@ -103,7 +104,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
-WINGS = {"dorm": HS.WINGS_ROUGH}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
+WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -389,6 +390,8 @@ def _solids():
         SOLID_R.append((x - b["w"] / 2, z - b["d"] / 2, x + b["w"] / 2, z + b["d"] / 2))
     SOLID_R.extend(HS.SOLID_R + [HS.HEDGE[:4]])                   # Hsin Dorm: its blocks ... its planter, tree and hedge
     SOLID_C.extend(HS.SOLID_C)
+    SOLID_R.extend(FY.SOLID_R)                                    # Feng Yun: its piers, tower, wings, drum, columns
+    SOLID_C.extend(FY.SOLID_C)
     SOLID_R.extend(S1.SOLID_R)                                    # Service Center 1: its fins, stair tower, conifers
     SOLID_C.extend(S1.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
@@ -512,8 +515,8 @@ def build_lamps():
         if k in LATE:
             continue
         dx, dz = door(k)
-        for sx in (2.6, -2.6):
-            if k not in ("busstop", "gate", "grass") and ok(dx + sx, dz, 3.0):
+        for sx in (2.6, -2.6):                                   # (not at Feng Yun's, under its raised block)
+            if k not in ("busstop", "gate", "grass", "fengyun") and ok(dx + sx, dz, 3.0):
                 out.append((dx + sx, dz))
     return out
 

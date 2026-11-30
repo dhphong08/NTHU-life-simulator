@@ -174,9 +174,10 @@ void main() {
 }
 """
 
-# Tiled walls and paving (Hsin Dorm), white plaster that stays white in the shade (Service Center 1): the world shader with the joints between the tiles worked out per pixel - which
+# Tiled walls and paving (Hsin Dorm), white plaster that stays white in the shade (Service Center 1; the white
+# square tiles of Feng Yun too): the world shader with the joints between the tiles worked out per pixel - which
 # kind of tile is in the colour's alpha (TILE).  Joints thinner than a pixel fade into their average: no flicker.
-TILE = {"white": 0.1, "cream": 0.2, "pink": 0.4, "red": 0.6, "paving": 0.8}
+TILE = {"white": 0.1, "cream": 0.2, "square": 0.3, "pink": 0.4, "red": 0.6, "paving": 0.8}
 
 _VERT_TILE = _VERT_HEAD + """
 out vec2 v_uv;                    // metres along the wall and up it (on the ground: x, z)
@@ -197,6 +198,7 @@ vec3 tiled(vec3 col, float kind) {
     float grout = 0.012, dark = 0.74;
     if (kind > 0.7) { size = vec2(0.24, 0.12); grout = 0.01; dark = 0.8; }
     else if (kind > 0.5) { size = vec2(0.2, 0.2); grout = 0.016; dark = 0.62; }
+    else if (kind > 0.25 && kind < 0.35) { size = vec2(0.17, 0.17); grout = 0.014; dark = 0.7; col *= 1.3; }
     else if (kind > 0.3) { size = vec2(0.18, 0.07); grout = 0.009; dark = 0.8; }
     vec2 g = v_uv / size, w = max(fwidth(g), vec2(1e-4));
     if (kind > 0.7) {                                     // paving: zigzag stripes of red and grey bricks

@@ -135,3 +135,69 @@ class Wall:
 def roof(ch, pts, y, col, layer="solid"):
     cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
     ch.at(cx, cz, layer).face([(p[0], y, p[1]) for p in pts], col, (0.0, 1.0, 0.0))
+
+
+# ---------------------------------------------------------------------------------------------- walls that are not straight
+def along(pts, step):
+    """The polyline pts cut into pieces about `step` long."""
+    ln = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+    total = sum(ln)
+    n = max(1, int(round(total / step)))
+    out, i, done = [], 0, 0.0
+    for j in range(n + 1):
+        s = total * j / n
+        while i < len(ln) - 1 and s > done + ln[i]:
+            done += ln[i]
+            i += 1
+        t = 0.0 if ln[i] == 0 else min(1.0, (s - done) / ln[i])
+        out.append((pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t))
+    return out
+
+
+def faces(ch, pts, key=0):
+    """(wall, its length) of every piece of a polyline, given from left to right as seen from outside."""
+    for i, (p, q) in enumerate(zip(pts, pts[1:])):
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        ln = math.hypot(dx, dz)
+        if ln > 1e-6:
+            yield Wall(ch, p, (-dz / ln, dx / ln), key * 100 + i), ln
+
+
+def band(ch, pts, y0, y1, col, layer="tile", out=0.0):
+    """A strip of wall along a polyline."""
+    for w, ln in faces(ch, pts):
+        w.quad(0.0, ln, y0, y1, out, col, layer)
+
+
+def glazing(ch, pts, y0, y1, rows=((0.0, 1.0),), tint=(1.0, 1.0, 1.0), key=0, share=40, frame=FRAME, out=0.02, always=None, t=0.03):
+    """Windows along a polyline, one pane a piece and row (rows: from ... to, as shares of the height)."""
+    for i, (w, ln) in enumerate(faces(ch, pts, key)):
+        w.quad(0.0, ln, y0, y1, out - 0.012, f4(frame))
+        on = always if always is not None else lit(key, i // 2, 5) < share
+        tr, tg, tb = (0.5 + c / 2 for c in tint) if on and tint[0] > 0.4 else tint      # (a lit room: hardly tinted)
+        for r, (a, b) in enumerate(rows):
+            k = 0.7 + 0.3 * (lit(key, i, r, 3) % 50) / 50.0
+            w.quad(t / 2, ln - t / 2, y0 + (y1 - y0) * a + t / 2, y0 + (y1 - y0) * b - t / 2, out,
+                   (tr * k, tg * k, tb * k, 1.0), "win_on" if on else "win_off")
+
+
+def shelf(ch, a, b, y, col, up, layer="solid"):
+    """The flat strip between two polylines of as many points."""
+    for p, q, r, s in zip(a, a[1:], b[1:], b):
+        ch.at(p[0], p[1], layer).face([(p[0], y, p[1]), (q[0], y, q[1]), (r[0], y, r[1]), (s[0], y, s[1])], col,
+                                      (0.0, 1.0 if up else -1.0, 0.0))
+
+
+def railing(ch, pts, y, h, col, step=0.6, w=0.03):
+    """A thin railing along a polyline."""
+    for a, b in zip(pts, pts[1:]):
+        m = ch.at(a[0], a[1])
+        m.obox((a[0], y + h, a[1]), (b[0], y + h, b[1]), w, w, col)
+        m.obox((a[0], y + h * 0.55, a[1]), (b[0], y + h * 0.55, b[1]), w * 0.8, w * 0.8, col)
+    for x, z in along(pts, step):
+        ch.at(x, z).obox((x, y - 0.05, z), (x, y + h, z), w, w, col)
+
+
+def arc(cx, cz, rx, rz, a0, a1, n):
+    """n pieces of an ellipse from angle a0 to a1 (0 = east, pi / 2 = south)."""
+    return [(cx + rx * math.cos(a0 + (a1 - a0) * i / n), cz + rz * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]

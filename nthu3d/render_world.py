@@ -16,6 +16,7 @@ from ursina import Color, Entity, Mesh, Text, Vec2, Vec4
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
+from nthu import fengyun as FY
 from nthu import hsin as HS
 from nthu import service1 as S1
 from nthu import sportsfield as SF
@@ -30,6 +31,7 @@ from nthu.world import (
 
 from .camguard import CamGuard
 from .coords import U
+from .fengyun import build_fengyun
 from .fonts import cjk_font
 from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
@@ -63,7 +65,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -351,6 +353,8 @@ class WorldMixin:
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
             build_service1(self)
+        elif key == "fengyun":                                   # Feng Yun (nthu/fengyun.py, fengyun.py)
+            build_fengyun(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
             self.build_sports_field()
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide
@@ -437,6 +441,9 @@ class WorldMixin:
                     b.rod(W(p), W(q), w, wb, f4(col))
                 else:
                     b.obox(W(p), W(q), w, wb, f4(col))
+            elif part[0] == "flat":
+                _k, p, q, w, wb, col = part
+                b.obox(W(p), W(q), w, wb, f4(col))
             elif part[0] == "box":
                 _k, (bx, bz), w, d, h, y0, yaw, col = part
                 c = W((bx, 0.0, bz))
