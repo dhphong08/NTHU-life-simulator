@@ -131,7 +131,7 @@ class InteractMixin:
         if near:
             return self.friend_prompt(near[1])
         if r["door"] and z > r["d"] / 2 - 2.4 and abs(x) < 1.9:
-            return dict(text=tr("p_exit", name=lname(key)), act=self.leave_building, ok=True)
+            return dict(text=tr("p_exit", name=lname(key)), act=self.ask_exit if key in BACK_DOOR else self.leave_building, ok=True)
         if r["stairs"] and math.hypot(x - r["stairs"][0], z - r["stairs"][1]) <= r["stairs"][2]:
             return dict(text=tr("p_stairs"), act=self.open_floors, ok=True)
         best = None

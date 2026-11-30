@@ -92,6 +92,13 @@ S_EXTRA = {
     "fl_line": "Which floor do you want to go to?",
     "fl_here": "{f} (you are here)",
     "in_floor": "{l}, {f}",
+    # --- a building with two doors (Hsin Dorm, XCB): which way out? ---
+    "ex_title": "Leave {name}",
+    "ex_line": "Which door do you go out by?",
+    "ex_dorm_front": "Front door - the courtyard",
+    "ex_dorm_back": "Back door - to XCB and Service Center 1",
+    "ex_xcb_front": "Front door - the main road",
+    "ex_xcb_back": "Back door - to Hsin Dorm",
     "gym_fl0": "1F - Fitness room",
     "gym_fl1": "2F - Table tennis",
     "gym_fl2": "3F - Volleyball court",

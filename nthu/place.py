@@ -15,6 +15,10 @@ from .data import KUNMING_NAME, SHOPS, SHOPS_IN
 from .world import BACK_DOOR, BENCH_LAKE, blocked_pt, BUILD, door, front, PLACE_ZONE, POS, stop_stand, zone_of
 
 
+# the two doors of a building with a BACK_DOOR: (the string key of its name, is it the second one)
+EXITS = {"dorm": (("ex_dorm_front", True), ("ex_dorm_back", False)), "xcb": (("ex_xcb_front", False), ("ex_xcb_back", True))}
+
+
 class LocationMixin:
     def do_travel(self, dest, mode="bus"):
         """The bus ride from a shelter, played out: a few steps to the stop, the ride, getting off."""
@@ -257,7 +261,7 @@ class LocationMixin:
         if not self.cam.fp:
             self.cam.target = [self.walk_pos[0], 0.0, self.walk_pos[1]]
 
-    by_back = False                                           # (you came into this building through its back door)
+    by_back = False                                           # (you go in and out through its second door: BACK_DOOR)
 
     def enter_building(self, key, fade=True, back=False):
         r = INTERIOR[key]
@@ -275,13 +279,22 @@ class LocationMixin:
         if not self.cam.fp:
             self.cam.target = [self.walk_pos[0], 0.0, self.walk_pos[1]]
 
+    def ask_exit(self):
+        """A building with two doors: which one do you go out by?"""
+        def go(back):
+            self.modal, self.by_back = None, back
+            self.leave_building()
+        btns = [(tr(label), (lambda b=back: go(b)), True) for label, back in EXITS[self.inside]]
+        btns.append((tr("btn_cancel"), self.close, True))
+        self.modal = dict(title=tr("ex_title", name=lname(self.inside)), lines=[tr("ex_line")], buttons=btns, esc=True)
+
     def leave_building(self, push=1.8):
         key = self.inside
         if not key:
             return
         fl = front(key)
         dx, dz = door(key)
-        if self.by_back and key in BACK_DOOR:                  # (out again the way you came in)
+        if self.by_back and key in BACK_DOOR:
             fl, (dx, dz) = -fl, BACK_DOOR[key]
         p = (dx, dz + fl * push)
         if blocked_pt(p[0], p[1], 0.4, 0.35):
