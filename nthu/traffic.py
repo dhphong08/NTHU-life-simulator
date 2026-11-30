@@ -6,13 +6,13 @@ from .bus import BUS_CUM, BUS_FULL, BUS_LEN, BUS_STOPS_S, cum_len, path_at_cum
 from .config import (BUS_EVERY, BUS_FIRST, BUS_LAST, LIGHT_AMBER, LIGHT_CLEAR, LIGHT_CYCLE, LIGHT_FLASH, LIGHT_GREEN,
                      LIGHT_WALK)
 from .paths import lane_path, path_at, path_len
-from .world import ARMS, CARR, CW, LANE, NODES, PC, PDOOR, PEDGES, PN, ZEBRA
+from .world import ARMS, BACK_NODES, CARR, CW, LANE, NODES, PC, PDOOR, PEDGES, PN, ZEBRA
 
 
 # ====================== TRAFFIC / WALKERS / INTERACTION HELPERS ======================
 FALL_T = 2.6                                   # seconds somebody lies on the ground after being knocked over
 BUS_N = int(round((BUS_LAST - BUS_FIRST) * 60.0 / BUS_EVERY))          # index of the last departure (first = 0)
-DOOR_NODES = set(PDOOR.values())
+DOOR_NODES = set(PDOOR.values()) | set(BACK_NODES)
 EKIND = {}                                     # (node, node) -> 'walk' | 'cross' | 'foot'
 for _u, _v, _k in PEDGES:
     EKIND[(_u, _v)] = _k

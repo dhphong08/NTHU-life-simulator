@@ -11,7 +11,7 @@ from .i18n import tr
 from .interiors import CHURCH_SEATS, int_free, INTERIOR, ROOMS
 from .sportsfield import SPOTS as FIELD_SPOTS
 from .traffic import BENCH_PR, DOOR_R, KIOSK_R, RACK_R, STOP_R
-from .world import BENCHES, blocked_pt, door, KIOSK, SEATED, SHELTER, stop_stand, UBIKE_RACKS
+from .world import BACK_DOOR, BENCHES, blocked_pt, door, KIOSK, SEATED, SHELTER, stop_stand, UBIKE_RACKS
 
 
 class InteractMixin:
@@ -24,11 +24,10 @@ class InteractMixin:
         c = self.cam
         fx, fz = -math.sin(c.fyaw), -math.cos(c.fyaw)
         cands = []
-        for k in INTERIOR:
-            dx, dz = door(k)
+        for k, (dx, dz), back in [(k, door(k), False) for k in INTERIOR] + [(k, p, True) for k, p in BACK_DOOR.items()]:
             d = math.hypot(x - dx, z - dz)
             if d <= DOOR_R:
-                cands.append((d / DOOR_R * 0.8, self.door_prompt(k)))
+                cands.append((d / DOOR_R * 0.8, self.door_prompt(k, back)))
         for k, (rx, rz) in UBIKE_RACKS.items():
             d = math.hypot(x - rx, z - rz)
             if d <= RACK_R:
@@ -74,13 +73,13 @@ class InteractMixin:
             return dict(text=tr("p_pet_done"), act=lambda: self.tip(tr("p_pet_done")), ok=False)
         return dict(text=tr("p_pet"), act=lambda: self.start_petting(d), ok=True)
 
-    def door_prompt(self, k):
+    def door_prompt(self, k, back=False):
         if self.biking:
             return dict(text=tr("p_bike_in"), act=lambda: self.tip(tr("p_bike_in")), ok=False)
         if door_state(k, self.hour) is False:                  # (XCB: open while its 7-Eleven is - always)
             msg = tr("toast_closed", name=lname(k), t=hours_text(k))
             return dict(text=tr("p_closed", name=lname(k), t=hours_text(k)), act=lambda m=msg: self.tip(m), ok=False)
-        return dict(text=tr("p_enter", name=lname(k)), act=lambda: self.enter_building(k), ok=True)
+        return dict(text=tr("p_enter", name=lname(k)), act=lambda: self.enter_building(k, back=back), ok=True)
 
     def rack_prompt(self):
         if self.biking:

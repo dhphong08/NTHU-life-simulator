@@ -174,8 +174,52 @@ void main() {
 }
 """
 
+# Tiled walls and paving (Hsin Dorm): the world shader with the joints between the tiles worked out per pixel - which
+# kind of tile is in the colour's alpha (TILE).  Joints thinner than a pixel fade into their average: no flicker.
+TILE = {"cream": 0.2, "pink": 0.4, "red": 0.6, "paving": 0.8}
+
+_VERT_TILE = _VERT_HEAD + """
+out vec2 v_uv;                    // metres along the wall and up it (on the ground: x, z)
+
+void main() {
+    vec4 pos = p3d_Vertex;
+    vec3 nrm = p3d_Normal;
+    v_col = p3d_Color;
+    v_uv = abs(nrm.y) > 0.6 ? pos.xz : vec2(dot(pos.xz, vec2(-nrm.z, nrm.x) / max(length(nrm.xz), 1e-3)), pos.y);
+""" + _VERT_TAIL
+
+_FRAG_TILE = _FRAG_HEAD + """
+in vec2 v_uv;
+
+vec3 tiled(vec3 col, float kind) {
+    vec2 size = vec2(0.21, 0.105);                        // (metres: cream tiles)
+    float grout = 0.012, dark = 0.74;
+    if (kind > 0.7) { size = vec2(0.24, 0.12); grout = 0.01; dark = 0.8; }
+    else if (kind > 0.5) { size = vec2(0.2, 0.2); grout = 0.016; dark = 0.62; }
+    else if (kind > 0.3) { size = vec2(0.18, 0.07); grout = 0.009; dark = 0.8; }
+    vec2 g = v_uv / size, w = max(fwidth(g), vec2(1e-4));
+    if (kind > 0.7) {                                     // paving: zigzag stripes of red and grey bricks
+        vec2 c = (floor(g) + 0.5) * size;
+        float zig = step(0.5, fract((c.x + abs(fract(c.y / 1.92) - 0.5) * 1.92) / 1.44));
+        col = mix(col, vec3(0.50, 0.49, 0.46), mix(zig, 0.5, clamp(max(w.x * 0.53, w.y * 0.26) - 0.2, 0.0, 1.0)));
+    }
+    vec2 d = 0.5 - abs(fract(g) - 0.5), lw = vec2(grout * 0.5) / size;
+    vec2 m = mix(clamp((lw - d) / w + 0.5, 0.0, 1.0), 2.0 * lw, clamp(w * 1.4 - 0.4, 0.0, 1.0));
+    return col * mix(1.0, dark, 1.0 - (1.0 - m.x) * (1.0 - m.y));
+}
+
+void main() {
+    vec4 base = vec4(tiled(v_col.rgb, v_col.a) * p3d_ColorScale.rgb, 1.0);
+    float em = 0.0;
+""" + _FRAG_LIGHT + """
+    p3d_FragColor = vec4(mix(c, fog_color, fog), 1.0);
+}
+"""
+
 world_shader = Shader(name="nthu_world_shader", language=Shader.GLSL, vertex=_VERT, fragment=_FRAG,
                       default_input={"emissive": 0.0})
+tile_shader = Shader(name="nthu_tile_shader", language=Shader.GLSL, vertex=_VERT_TILE, fragment=_FRAG_TILE,
+                     default_input={"emissive": 0.0})
 box_shader = Shader(name="nthu_box_shader", language=Shader.GLSL, vertex=_VERT_BOX, fragment=_FRAG_BOX,
                     default_input={"emissive": 0.0})
 

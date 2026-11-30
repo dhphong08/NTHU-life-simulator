@@ -7,8 +7,7 @@ from .config import BUS_FIRST, BUS_LAST
 # (the zone is the area of world.zone_of where the place's door is: the Main Gate - "Outside School" - counts as
 # outside, its bus stop is)
 LOC = {
-    "dorm":     ("Yi Dorm",               (40, 120),  "GF",  "#78a0dc"),
-    "hsin_dorm": ("Hsin Dorm",           (20, 100),  "GF",  "#9ab0d8"),
+    "dorm":     ("Hsin Dorm",             (40, 120),  "GF",  "#78a0dc"),
     "service1": ("Service Center 1", (20, 150), "GF", "#b9c4d0"),
     "xcb":      ("XCB Canteen",           (160, 380), "GF",  "#e6aa5a"),
     # (the counters inside XCB - shops, SHOPS - from left to right as you come in)

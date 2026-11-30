@@ -28,7 +28,7 @@ from nthu.i18n import KEYS, tr
 from nthu.rig import HEIGHT
 from nthu.social import FRIENDS
 from nthu.traffic import sig_state, SIGNALS
-from nthu.world import (BUILD, KIOSK, LAKE_R, PLACE_ZONE, place_maps, POS, SHELTER, UBIKE_RACKS, zone_of, ZONE_LABEL_IDX,
+from nthu.world import (BUILD, KIOSK, LAKE_R, PLACE_ZONE, place_maps, POS, SHELTER, UBIKE_RACKS, WINGS, zone_of, ZONE_LABEL_IDX,
                         ZONE_LABEL_POS, ZONE_STOP)
 
 from . import fonts
@@ -55,6 +55,7 @@ def _occluders():
         x, z = POS[key]
         top = b["h"] + (b["roof"][1] * 0.5 if "roof" in b else 0.0)
         out.append((key, x - b["w"] / 2, x + b["w"] / 2, z - b["d"] / 2, z + b["d"] / 2, top))
+        out += [(key, x0, x1, z0, z1, top) for x0, z0, x1, z1 in WINGS.get(key, ())]
     return out
 
 
@@ -910,6 +911,8 @@ class UiMixin:
             x, z = POS[key]
             h = b["h"] + (b["roof"][1] if "roof" in b else 0)
             lo, hi = (x - b["w"] / 2, 0.0, z - b["d"] / 2), (x + b["w"] / 2, h, z + b["d"] / 2)
+            if lo[0] <= ox <= hi[0] and lo[2] <= oz <= hi[2]:             # (you stand in the hall of Hsin Dorm)
+                continue
             t0, t1 = 0.0, 70.0
             for o_, d_, a_, b_ in ((ox, dx, lo[0], hi[0]), (oy, dy, lo[1], hi[1]), (oz, dz, lo[2], hi[2])):
                 if abs(d_) < 1e-9:

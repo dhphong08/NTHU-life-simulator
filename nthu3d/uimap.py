@@ -13,6 +13,7 @@ import math
 
 from ursina import Entity, Mesh, Text, camera, color
 
+from nthu import hsin as HS
 from nthu import sportsfield as SF
 from nthu.bus import BUS_OUT
 from nthu.data import KUNMING_NAME, LOC, ZONE_NAMES
@@ -22,8 +23,8 @@ from nthu.i18n import tr
 from nthu.paths import find_path, path_len
 from nthu.social import FRIEND_ORDER, friend_loc
 from nthu.world import (
-    BUILD, CARR, clip_rect, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, PLACE_ZONE, POS, SHELTER, stop_stand, UBIKE_RACKS, zone_of, ZONE_BOUNDS,
-    ZONE_COL, ZONE_RECTS, ZONE_STOP, ZONES_ALL,
+    BRICK_WAYS, BUILD, CARR, clip_rect, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, PLACE_ZONE, POS, SHELTER, stop_stand, UBIKE_RACKS, zone_of,
+    ZONE_BOUNDS, ZONE_COL, ZONE_RECTS, ZONE_STOP, ZONES_ALL,
 )
 
 from .ui import FL, FS, NAV_COL, PX, Box, Pill, ShadowText, _c, en
@@ -118,6 +119,8 @@ def _ground_mesh(zone):
         rect(r, mix(hexrgb(ZONE_COL[zk]), (0, 0, 0), 0.45), 0.0)
     for r in CARR:
         rect(r, (112, 114, 124), -0.001)
+    for r in BRICK_WAYS:                                         # (the brick paths between Hsin Dorm and XCB)
+        rect(r, (150, 104, 92), -0.0012)
     for a, b in zip(BUS_OUT, BUS_OUT[1:]):
         seg = _clip_seg(a, b, bounds)
         if not seg:
@@ -153,6 +156,12 @@ class MapMixin:
                 self.map_edges[key] = Entity(parent=self.map_root, model="quad", z=-0.011, color=color.rgb32(16, 18, 26),
                                              enabled=False, ignore=True)
                 self.map_marks[key] = Entity(parent=self.map_root, model="quad", z=-0.0115, scale=MARK_S * PX, ignore=True)
+        self.map_wings = []                      # the splayed wings of Hsin Dorm (nthu/hsin.py), on the big map
+        for s in (1, -1):
+            self.map_wings.append((s, Entity(parent=self.map_root, model="quad", rotation_z=s * math.degrees(HS.ANGLE), enabled=False,
+                                             color=color.rgb32(16, 18, 26), ignore=True),
+                                   Entity(parent=self.map_root, model="quad", rotation_z=s * math.degrees(HS.ANGLE), enabled=False,
+                                          ignore=True)))
         self.map_labels = {}                     # the names on the big map (the lake too: it has no square)
         for key in places + ["kunming"]:        # (Kun Ming Lake: a name on its water, not a place)
             lab = self.map_labels[key] = ShadowText(self.map_root, LABEL_S, col=LABEL_COL, z=-0.0132)
@@ -248,6 +257,13 @@ class MapMixin:
             ed = self.map_edges[key]
             ed.position, ed.scale = (p[0], p[1], -0.011), (mw + 3 * PX, mh + 3 * PX)
             en(ed, full and key != "grass")
+        for s, ed, e in self.map_wings:
+            p = self.map_pt(*HS.W(s * (HS.P0[0] + HS.Q1[0]) / 2, (HS.P0[1] + HS.Q1[1]) / 2))
+            mw, mh = HS.WING_L * sc, HS.WING_T * sc
+            ed.position, ed.scale = (p[0], p[1], -0.011), (mw + 3 * PX, mh + 3 * PX)
+            e.position, e.scale = (p[0], p[1], -0.0115), (mw, mh)
+            en(ed, full and zone == "GF")
+            en(e, full and zone == "GF")
         for (a, b), (rx, rz) in zip(self.map_racks, UBIKE_RACKS.values()):
             p = self.map_pt(rx, rz)
             a.position, b.position = (p[0], p[1], -0.012), (p[0], p[1], -0.013)
@@ -579,6 +595,9 @@ class MapMixin:
             if getattr(e, "_col", None) != col:
                 e._col = col
                 e.color = _c(col)
+                if key == "dorm":
+                    for _s, _ed, wing in self.map_wings:
+                        wing.color = _c(col)
             if self.show_map:                                     # the name: yellow where you are, grey when closed
                 lc = (255, 224, 90) if here else ((172, 178, 190) if closed else LABEL_COL)
                 if self._map_lab_col.get(key) != lc:

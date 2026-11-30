@@ -127,6 +127,8 @@ class SaveMixin:
                 self.fpts = {fid: float(st[k].get(fid, 0.0)) for fid in FRIENDS}
             else:
                 setattr(self, k, _like(getattr(self, k), st[k]))
+        if self.loc not in LOC:                             # (a save from when there was a second dorm)
+            self.loc = "dorm"
         self.check_outfit()
         self.dogs = [dict(x=g["x"], z=g["z"], hx=g["hx"], hz=g["hz"], head=g["head"], st="idle", t=1.0, tx=g["x"], tz=g["z"],
                           ph=0.0, wag=0.0, coat=DOG_COATS[g["coat"] % len(DOG_COATS)], left=g["left"], shy=g["shy"],

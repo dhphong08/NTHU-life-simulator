@@ -352,11 +352,11 @@ class Chunks:
         return bs[0] if len(bs) == 1 else _Fan(bs)
 
     def build(self, parents, shader, layers):
-        """parents: {map: Entity}; layers: {layer: dict(emissive=..., shadows=...)} -> {layer: [Entity, ...]}"""
+        """parents: {map: Entity}; layers: {layer: dict(emissive=..., shadows=..., shader=...)} -> {layer: [Entity, ...]}"""
         out = {name: [] for name in layers}
         for (zn, layer, i, j), b in sorted(self.cells.items()):
-            opts = layers.get(layer, {})
-            ent = b.entity(parents[zn], shader, name=f"{layer}_{zn}_{i}_{j}", **opts)
+            opts = dict(layers.get(layer, {}))
+            ent = b.entity(parents[zn], opts.pop("shader", shader), name=f"{layer}_{zn}_{i}_{j}", **opts)
             if ent is not None:
                 out.setdefault(layer, []).append(ent)
         return out

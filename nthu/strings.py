@@ -7,7 +7,7 @@ S = {
     "intro1": "You are a new international student at NTHU. The semester lasts {n_days} days: Midterm 1 on day {n_mid1}, Midterm 2 on day {n_mid2}, Final on day {n_final}.",
     "intro2": ("Today is a {n_day1}: do your paperwork this weekend - classes start on {n_first_class_wd} (day "
                "{n_first_class}). Get your ARC card (Quest 2) before day {n_arc} or you will be deported!"),
-    "intro3": "Your room has no power yet: buy an AC card ({ac} NTD) at Service Center 1, next to Yi Dorm.",
+    "intro3": "Your room has no power yet: buy an AC card ({ac} NTD) at Service Center 1, next to Hsin Dorm.",
     "intro4": "{k_move} = walk, mouse = look, {k_interact} = enter / use, {k_menu} = menu, {k_map} = map, Esc = Settings.",
     "intro5": 'New here? Press "How to play" below.',
     "btn_start": "Start",
@@ -172,7 +172,7 @@ S = {
     "easy_no": "Easy Card: NO (10 NTD per ride)",
     "a_ac": "Buy an AC card (-{c} NTD, {c} NTD of power on it)",
     "a_ac_top": "Top up your AC card (-{c} NTD; {b} NTD on it now)",
-    "w_ac_need": "No power in your room: buy an AC card ({c} NTD) at Service Center 1, next to Yi Dorm.",
+    "w_ac_need": "No power in your room: buy an AC card ({c} NTD) at Service Center 1, next to Hsin Dorm.",
     "w_ac_empty": "Your AC card is empty ({b} NTD left, a day of power costs {c}): top it up at Service Center 1.",
     "ac_bought": "You bought an AC card with {c} NTD on it. Your dorm room has power now: desk lamp, computer and air conditioner! A day of power costs {r} NTD.",
     "ac_topped": "You topped up your AC card: +{c} NTD, {b} NTD on it now.",

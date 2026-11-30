@@ -16,11 +16,12 @@ from ursina import Color, Entity, Mesh, Text, Vec2, Vec4
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
+from nthu import hsin as HS
 from nthu import sportsfield as SF
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
 from nthu.world import (
-    AMBULANCE, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
+    AMBULANCE, BACK_DOOR, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
     GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, LEAF_TONES, POS, SHARED,
     SHELTER, SHELTER_D, SHELTER_FRONT, SHELTER_SIGN, SHELTER_W, SIDE, SIG_POLE_BACK, SIG_POLE_OUT, SIG_POLES_SKIP,
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
@@ -29,8 +30,9 @@ from nthu.world import (
 from .camguard import CamGuard
 from .coords import U
 from .fonts import cjk_font
+from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
-from .shaders import LAMP_REACH, world_shader
+from .shaders import LAMP_REACH, tile_shader, world_shader
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
 from .util import f4, hexrgb, mix
 
@@ -48,6 +50,8 @@ LAYERS = {                                       # how each kind of merged mesh 
     "win_on": dict(emissive=True, shadows=False),    # windows that light up at night
     "win_off": dict(emissive=True, shadows=False),   # windows that stay dark at night
     "lamp": dict(emissive=True, shadows=False),      # street-lamp heads
+    "tile": dict(shader=tile_shader),                # tiled walls (Hsin Dorm)
+    "paving": dict(shader=tile_shader, shadows=False),   # ... and brick paving
 }
 VEH_COL = {"R": (255, 64, 52), "A": (255, 190, 44), "G": (64, 232, 112)}
 PED_COL = {"S": (255, 70, 56), "W": (70, 236, 120)}
@@ -57,7 +61,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the street lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -341,6 +345,8 @@ class WorldMixin:
         elif key == "xcb":                                      # XCB: McDonald's, 7-Eleven and the canteen's stalls
             box(x, z, b["w"], b["d"], b["h"], col, roof=roof, **kw)
             self.build_xcb()
+        elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
+            build_hsin(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
             self.build_sports_field()
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide
@@ -576,6 +582,26 @@ class WorldMixin:
             words("XCB", 0.0, 2.8, 8, "#ffe9b0", font)
         else:                                                      # (no Chinese font on this computer)
             words("XCB", 0.0, 3.05, 15, "#ffe9b0")
+        self.build_back_door("xcb", "小吃部" if font else "XCB", font)
+
+    def build_back_door(self, key, name, font):
+        """The back door of a building (world.BACK_DOOR): the door, a step, an awning, a small name board."""
+        x, z = POS[key]
+        bx_, bz_ = BACK_DOOR[key]
+        s = 1.0 if bz_ > z else -1.0                               # (towards the outside)
+        wz = z + s * BUILD[key]["d"] / 2
+        box = self._box
+        box(bx_, wz + s * 0.02, DOOR_W + 0.24, 0.06, DOOR_H + 0.12, hexrgb("#d8cdb0"))
+        box(bx_, wz + s * 0.05, DOOR_W, 0.06, DOOR_H, (70, 46, 34))
+        for sx in (-1, 1):                                         # (its glass, lit at night)
+            self._chunks.at(bx_, wz, "win_on").face(
+                [(bx_ + sx * 0.12, 0.5, wz + s * 0.09), (bx_ + sx * 0.8, 0.5, wz + s * 0.09), (bx_ + sx * 0.8, 2.1, wz + s * 0.09),
+                 (bx_ + sx * 0.12, 2.1, wz + s * 0.09)], WHITE, (0.0, 0.0, s))
+        box(bx_, wz + s * 0.45, DOOR_W + 0.8, 0.9, 0.06, hexrgb("#b9b3a6"))
+        box(bx_, wz + s * 0.5, DOOR_W + 1.0, 1.0, 0.1, hexrgb("#c8742a"), y0=DOOR_H + 0.2)
+        box(bx_, wz + s * 0.05, 1.9, 0.1, 0.5, hexrgb("#5a2418"), y0=DOOR_H + 0.36)
+        kw = (font,) if font else ()
+        self.world_text(name, bx_, DOOR_H + 0.61, wz + s * 0.12, 0 if s > 0 else 180, 9, "#ffe9b0", (zone_of(x, z),), *kw)
 
     def build_gate(self):
         """The Main Gate, after the real one (world.GATE_*): a tall white pillar with grooves round it and the

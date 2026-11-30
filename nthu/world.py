@@ -1,10 +1,11 @@
 """The map: buildings, roads, sidewalks, pedestrian graph, collision, lamps, benches and trees."""
 
 import math
-import random
 
+from . import hsin as HS
 from . import sportsfield as SF
 from .data import SHOPS
+from .trees import TREES as _TREES
 
 
 # ====================== WORLD DEFINITION ======================
@@ -52,11 +53,11 @@ POS = {                                     # centre of every place (x, z)
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": (-36.6, -9.0),
     "busstop": (-32.4, -14.3), "gen1": (-12.0, -10.0), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
-    # roof - data.SHOPS), Hsin Dorm, Cheng Kung Lake and, east of it, Gen IV
-    "xcb": (-51.0, 11.0), "hsin_dorm": (-60.0, 20.0),
+    # roof - data.SHOPS), Cheng Kung Lake and, east of it, Gen IV
+    "xcb": (-51.0, 11.0),
     "lake": (-3.0, 20.0), "gen4": (12.8, 16.0),
-    # south of the south road: Yi Dorm (yours), Service Center 1, Shui Mu, Feng Yun
-    "dorm": (-64.0, 40.0), "service1": (-53.0, 40.0), "shuimu": (-42.0, 40.0), "fengyun": (-30.0, 40.0),
+    # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
+    "dorm": HS.POS, "service1": (-53.0, 40.0), "shuimu": (-42.0, 40.0), "fengyun": (-30.0, 40.0),
     "gate": (17.0, 0.0),
     "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
     "bigcity": (24.0, 19.0), "church": (48.0, 19.0),
@@ -67,8 +68,7 @@ POS = {                                     # centre of every place (x, z)
 
 # w, d, h in world units; roof = (colour, height) hip roof; win = (columns, floors); flip = door on the north side
 BUILD = {
-    "dorm":     dict(w=9, d=6, h=10, col="#d8c4a0", win=(5, 4), flip=True),
-    "hsin_dorm": dict(w=8, d=6, h=9, col="#cdd8ea", win=(4, 4)),
+    "dorm":     dict(w=2 * HS.BACK_HW, d=HS.DEPTH, h=HS.TOP, col="#bd8986", flip=True),   # (its middle block; the rest: nthu/hsin.py)
     "service1": dict(w=6, d=5, h=4, col="#b9c4d0", win=(3, 1), roof=("#6a7a8a", 1.0), flip=True),
     "xcb":      dict(w=17, d=6, h=4.8, col="#ecdcb8", roof=("#c8742a", 1.5), win=(8, 1), flip=True),   # (its shop signs:
     #             render_world.build_xcb; the ground floor inside: interiors._interior_xcb)
@@ -101,6 +101,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
+WINGS = {"dorm": HS.WINGS_ROUGH}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -158,6 +159,10 @@ def front(k):
     """+1 if the door faces south, -1 if it faces north."""
     return -1.0 if BUILD.get(SHOPS.get(k, k), {}).get("flip") else 1.0
 
+
+# A second door of a building, on its other side: where you stand in front of it (you go in and come out there too).
+BACK_DOOR = {"xcb": (-57.0, POS["xcb"][1] + BUILD["xcb"]["d"] / 2 + 1.4),      # (towards Hsin Dorm)
+             "dorm": (HS.CX, HS.FRONT + 1.4)}                                  # (its front: the courtyard)
 
 PLACE_ZONE = {k: zone_of(*door(k)) for k in list(POS) + list(SHOPS)}   # the map of every place = where its door is (the
 #                                                     Main Gate: its bus stop, outside; a shop: its building's)
@@ -324,6 +329,29 @@ for _k in POS:
     if _k not in ("busstop", "gate", "lake"):
         FOOT.append((_d[0] - 2.0, _d[1] - 1.0, _d[0] + 2.0, _d[1] + 1.0))             # small paved apron at the door
 FOOT.append(SF.PATH)                         # the Sports Field: on from its way in to the track
+# the brick ways: XCB's back door - the south road, and across to the west road; Hsin Dorm's yard, hall and courtyard
+_x = BACK_DOOR["xcb"][0]
+BRICK_WAYS = [(_x - 1.8, POS["xcb"][1] + BUILD["xcb"]["d"] / 2, _x + 1.8, NODES["S"][1] - HALF),
+              (NODES["S"][0] + HALF, 18.8, _x - 1.8, 21.2)]
+FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT])
+
+
+def _split_walk(x, z):
+    """A new node of the pedestrian graph at (x, z), on the sidewalk edge it lies on -> its index."""
+    i = next(i for i, (u, v, kind) in enumerate(PEDGES) if kind == "walk" and seg_dist_pt((x, z), PN[u], PN[v])[0] < 0.01)
+    u, v, _kind = PEDGES[i]
+    w = len(PN)
+    PN.append((x, z))
+    PEDGES[i] = [u, w, "walk"]
+    PEDGES.append([w, v, "walk"])
+    return w
+
+
+_w = [_split_walk(_x, NODES["S"][1] - PC), _split_walk(NODES["S"][0] + PC, 20.0)]
+_n = len(PN)
+PN.extend([(_x, 20.0), BACK_DOOR["xcb"], BACK_DOOR["dorm"]])
+PEDGES.extend([[_w[0], _n, "foot"], [_w[1], _n, "foot"], [_n, _n + 1, "foot"], [PDOOR["dorm"], _n + 2, "foot"]])
+BACK_NODES = (_n + 1, _n + 2)                # (walkers go in and out there too: traffic.DOOR_NODES)
 PEDGES[:] = [_e for _e in PEDGES if zone_of(*PN[_e[0]]) == zone_of(*PN[_e[1]])]      # walkers stay on their own map
 PADJ = {i: [] for i in range(len(PN))}
 for _u, _v, _kind in PEDGES:
@@ -353,10 +381,12 @@ def _shelter_rects(x, z, flip):
 
 def _solids():
     for k, b in BUILD.items():
-        if k in ("lake", "gate", "busstop", "grass") + LATE:
+        if k in ("lake", "gate", "busstop", "grass", "dorm") + LATE:
             continue
         x, z = POS[k]
         SOLID_R.append((x - b["w"] / 2, z - b["d"] / 2, x + b["w"] / 2, z + b["d"] / 2))
+    SOLID_R.extend(HS.SOLID_R + [HS.HEDGE[:4]])                   # Hsin Dorm: its blocks ... its planter, tree and hedge
+    SOLID_C.extend(HS.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
@@ -484,7 +514,7 @@ def build_lamps():
     return out
 
 
-LAMPS = build_lamps()
+LAMPS = build_lamps() + HS.LAMPS
 for _x, _z in LAMPS:
     SOLID_C.append((_x, _z, 0.25))
 
@@ -546,46 +576,7 @@ ZONE_LABEL_POS = {"gf": (-92.0, 44.0), "out": (20.0, 38.5), "nd": (20.0, -16.0)}
 ZONE_LABEL_IDX = {"gf": 0, "out": 1, "nd": 2}
 
 
-def _near_rect(x, z, r, pad):
-    return r[0] - pad <= x <= r[2] + pad and r[1] - pad <= z <= r[3] + pad
-
-
-def build_trees():
-    rng = random.Random(11)
-    out, tries = [], 0
-    doors = [door(k) for k in POS if k not in LATE]
-    late = [door(k) for k in LATE]
-    keep_out = list(CARR) + list(SIDE) + [r for r in FOOT if not any(r[0] - 0.1 <= x <= r[2] + 0.1 and r[1] - 0.1 <= z <= r[3] + 0.1
-                                                                     for x, z in late)] + list(SOLID_R) + [SF.RECT]    # (no trees on the Sports Field)
-    extras = [(x, z) for x, z in UBIKE_RACKS.values()] + [KIOSK] + [(s[0], s[1]) for s in _SHELTER_PLACED.values()]
-
-    def inside(z, p):
-        return z[0] <= p[0] <= z[2] and z[1] <= p[1] <= z[3]
-    while len(out) < 260 and tries < 20000:                         # (more ground since the Sports Field moved west)
-        tries += 1
-        x, z = rng.uniform(WORLD_X[0] + 2, WORLD_X[1] - 2), rng.uniform(WORLD_Z[0] + 2, WORLD_Z[1] - 2)
-        p = (x, z)
-        in_gf, in_nd, in_out = (inside(ZONE_RECTS[k], p) for k in ("gf", "nd", "out"))
-        if in_out and rng.random() < 0.7:
-            continue
-        if not (in_gf or in_nd or in_out) and rng.random() < 0.5:
-            continue
-        if any(_near_rect(x, z, r, 2.0) for r in keep_out):
-            continue
-        if any(((x - c[0]) / (r[0] + 2.8)) ** 2 + ((z - c[1]) / (r[1] + 2.8)) ** 2 < 1
-               for c, r in ((LAKE_C, LAKE_R), (KUNMING_C, KUNMING_R))):
-            continue
-        if any(math.hypot(x - d[0], z - d[1]) < 3.6 for d in doors) or any(math.hypot(x - e[0], z - e[1]) < 3.6 for e in extras):
-            continue
-        if any(math.hypot(x - l[0], z - l[1]) < 1.8 for l in LAMPS) or any(math.hypot(x - t[0], z - t[1]) < 3.0 for t in out):
-            continue
-        if abs(x - POS["gate"][0]) < 3 and abs(z) < 12:
-            continue
-        out.append((x, z, rng.uniform(0.8, 1.5), "pine" if rng.random() < 0.28 else "leaf", rng.randrange(4)))
-    return out
-
-
-TREES = build_trees()
+TREES = list(_TREES)                         # (x, z, size, kind, tone of green): see trees.py
 for _t in TREES:
     SOLID_C.append((_t[0], _t[1], 0.38 * _t[2]))
 # lamps and trees are placed (around _SHELTER_PLACED): now the Nanda shelter stands where it is today (SHELTER)

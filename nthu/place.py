@@ -12,7 +12,7 @@ from .sim import Sim
 from .travel import route_segments
 from .util import hexrgb
 from .data import KUNMING_NAME, SHOPS, SHOPS_IN
-from .world import BENCH_LAKE, blocked_pt, BUILD, door, front, PLACE_ZONE, POS, stop_stand, zone_of
+from .world import BACK_DOOR, BENCH_LAKE, blocked_pt, BUILD, door, front, PLACE_ZONE, POS, stop_stand, zone_of
 
 
 class LocationMixin:
@@ -257,8 +257,11 @@ class LocationMixin:
         if not self.cam.fp:
             self.cam.target = [self.walk_pos[0], 0.0, self.walk_pos[1]]
 
-    def enter_building(self, key, fade=True):
+    by_back = False                                           # (you came into this building through its back door)
+
+    def enter_building(self, key, fade=True, back=False):
         r = INTERIOR[key]
+        self.by_back = back
         self.inside, self.seated, self.loc, self.start_extra = key, None, key, 0.0
         self.floor = 0
         self.ground_sit = False
@@ -278,6 +281,8 @@ class LocationMixin:
             return
         fl = front(key)
         dx, dz = door(key)
+        if self.by_back and key in BACK_DOOR:                  # (out again the way you came in)
+            fl, (dx, dz) = -fl, BACK_DOOR[key]
         p = (dx, dz + fl * push)
         if blocked_pt(p[0], p[1], 0.4, 0.35):
             p = (dx, dz)
