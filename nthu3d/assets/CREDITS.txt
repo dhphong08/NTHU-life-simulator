@@ -8,3 +8,5 @@ What was done with them for this game: 16 people were put together and dressed, 
 19 bones and 4 levels of detail; the logos were taken off the shirts and NTHU printed on some; the clothes and the hair
 were made grey, so that the game can colour them (the *_a.jpg pictures say where); the rucksack and the spectacles are new.  The player's clothes
 (me_*: tops, trousers, shoes, a hat) are the same clothes in separate pieces.
+
+clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game.

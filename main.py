@@ -22,7 +22,8 @@ The code lives in two packages:
     activities / ride / rig / camera .. the short scenes, the bike and bus rides, posed people, the camera state
   nthu3d/ - everything you see and touch (Ursina)
     app.py ............................ the window and the main loop
-    render_world / render_interior .... the campus and the rooms (merged meshes), sun, sky, shadows
+    render_world / render_interior .... the campus and the rooms (merged meshes), sunlight, shadows
+    sky ............................... the sky: clouds (by the weather), sun, moon and stars
     people / humans ................... who is where and in which pose / their realistic bodies (nthu3d/assets: models
                                         and pictures made from MakeHuman's public-domain data)
     dogs3d / buses / weather / batch .. the dogs' poses, buses, rain, and the boxes, balls, bars and wheels that move

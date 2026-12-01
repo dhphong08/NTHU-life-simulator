@@ -1,4 +1,4 @@
-"""Sun, sky and time of day (port of RenderBaseMixin.setup_light / draw_sky of the pygame version).
+"""Sunlight and time of day (port of RenderBaseMixin.setup_light of the pygame version; the sky itself: sky.py).
 
 The numbers (brightness, tint, sky colours, sun direction) are computed exactly as before; instead of tinting
 every polygon in Python they now go to the world shader (shaders.py) as a few uniforms, and the sun is a real
@@ -8,18 +8,17 @@ Panda3D directional light that casts shadows.
 import math
 
 from panda3d.core import BitMask32, DirectionalLight as PandaSun, Point3
-from ursina import application, Color, Entity, Mesh, Vec2, Vec3, Vec4, camera, scene, window
-from ursina.shaders import unlit_shader
+from ursina import application, Color, Entity, Vec2, Vec3, Vec4, window
 
 from nthu.world import EDGE_W, ISLAND
 
 from .coords import U
 from .meshes import SHADOW_MASK
+from .sky import SUNRISE, SUNSET, moon_at, unit
 from .util import c8, mix, smooth
 
 SHADOWS, SHADOW_RES = True, 2048          # set SHADOWS = False on a very slow computer
 FOG_RANGE = (70.0, 260.0)                 # metres: where the fog starts / where everything is sky colour
-SKY_R = 900.0
 WEATHER_FOG = {"sunny": 0.0, "cloudy": 0.35, "lrain": 0.5, "hrain": 0.7, "wind": 0.2, "typhoon": 0.9}
 INDOOR_TINT, INDOOR_SUN = (1.0, 0.98, 0.92), (0.28, 0.9, 0.33)   # (RenderBaseMixin.indoor_light of the pygame version)
 
@@ -53,40 +52,10 @@ class LightingMixin:
         r.set_shader_input("edge_w", EDGE_W)
         r.set_shader_input("mist", 0.0)
         self.make_sky()
-        self._sun_t, self._sky_t = -1.0, -1.0
+        self._sun_t = -1.0
         self._shadow_due, self._shadow_tick, self._shadow_k = True, 0, 0.0
         self._shadow_pts = {}                                       # map -> shadow_corners(), once the island is built
         self.shown_t, self.wf_s = None, 0.0
-
-    # ---------- sky dome ----------
-    def make_sky(self):
-        rings, segs = 12, 32
-        verts, tris, self._sky_up = [], [], []
-        for i in range(rings + 1):
-            lat = -0.35 + (math.pi / 2 + 0.35) * i / rings          # from a little below the horizon to the zenith
-            for j in range(segs + 1):
-                lon = 2 * math.pi * j / segs
-                verts += (math.cos(lat) * math.cos(lon) * SKY_R, math.sin(lat) * SKY_R, math.cos(lat) * math.sin(lon) * SKY_R)
-                self._sky_up.append(max(0.0, math.sin(lat)))
-        for i in range(rings):
-            for j in range(segs):
-                a, b = i * (segs + 1) + j, (i + 1) * (segs + 1) + j
-                tris += (a, b, a + 1, a + 1, b, b + 1)
-        self._sky_mesh = Mesh(vertices=verts, triangles=tris, colors=[1.0] * (len(self._sky_up) * 4), static=False)
-        self.sky = Entity(parent=scene, model=self._sky_mesh, shader=unlit_shader, double_sided=True, name="sky", ignore=True)
-        self.sky.setBin("sky", 0)                                   # (after everything solid: only where you see it)
-        self.sky.setDepthWrite(False)
-        self.sky.hide(SHADOW_MASK)
-
-    def paint_sky(self):
-        top, bot = self.sky_top, self.sky_bot
-        cols = []
-        for up in self._sky_up:
-            r, g, b = mix(bot, top, up ** 0.6)
-            cols += (r / 255.0, g / 255.0, b / 255.0, 1.0)
-        self._sky_mesh.colors = cols
-        self._sky_mesh.generate()
-        window.color = _c(bot)
 
     # ---------- time of day ----------
     def update_light(self, dt):
@@ -122,14 +91,11 @@ class LightingMixin:
             r.set_shader_input("lamp_k", min(1.0, max(0.0, (0.55 - d) * 2.2)))
             r.set_shader_input("fog_range", Vec2(*FOG_RANGE))
         r.set_shader_input("fog_color", Vec3(*(k / 255.0 for k in self.sky_bot)))
-        sky_due = self.clock_t - self._sky_t > 0.5 or self._sky_t < 0
-        if sky_due:
-            self._sky_t = self.clock_t
-            self.paint_sky()
-        if (self.clock_t - self._sun_t > 0.5 and not sky_due) or self._sun_t < 0:   # (not in the sky's frame)
+        window.color = _c(self.sky_bot)
+        self.paint_sky(dt, h, d, warm)
+        if self.clock_t - self._sun_t > 0.5 or self._sun_t < 0:
             self._sun_t = self.clock_t
-            self.place_sun(h)
-        self.sky.position = camera.world_position
+            self.place_sun(h, d)
 
     def update_shadows(self):
         """The shadow map is drawn only when it is needed: not indoors, not at night (no shadows then), and by day when
@@ -146,20 +112,20 @@ class LightingMixin:
         if buf.is_active() != on:
             buf.set_active(on)
 
-    def place_sun(self, h):
-        """The sun of the pygame version: rises in the east at 06:00, sets in the west at 18:00, a bit to the
-        south; at night it stays low (moonlight).  The light sits 300 m out along that direction, looking at
-        the middle of the island, and its shadow box is fitted around the island."""
+    def place_sun(self, h, d):
+        """The light comes from the sun you see (sky.sun_at; it never gets lower than about 17 degrees), at night from
+        the moon (d: 0 at night .. 1 by day).  The light sits 300 m out along that direction, looking at the middle of
+        the island, and its shadow box is fitted around the island."""
         if self.inside:                                   # indoors: the fixed light of the pygame version, no shadow box
             n = math.sqrt(sum(k * k for k in INDOOR_SUN))
             s = tuple(k / n for k in INDOOR_SUN)
             self.sun_ent.position = U(s[0] * 300.0, s[1] * 300.0, s[2] * 300.0)
             self.sun_ent.look_at(U(0.0, 0.0, 0.0))
             return
-        ang = math.pi * min(1.0, max(0.0, (h - 6.0) / 12.0))
-        sx, sy, sz = math.cos(ang), max(0.28, math.sin(ang)) * 1.15, 0.45
-        n = math.sqrt(sx * sx + sy * sy + sz * sz)
-        self.sun = (sx / n, sy / n, sz / n)
+        ang = math.pi * min(1.0, max(0.0, (h - SUNRISE) / (SUNSET - SUNRISE)))
+        s, m = unit(math.cos(ang), max(0.28, math.sin(ang)) * 1.15, 0.45), moon_at(h)
+        k = smooth(d / 0.2)                               # (from the sun to the moon once there are no shadows any more)
+        self.sun = unit(s[0] * k + m[0] * (1.0 - k), s[1] * k + max(0.28, m[1]) * (1.0 - k), s[2] * k + m[2] * (1.0 - k))
         cx, cz = ISLAND["cx"], ISLAND["cz"]
         self.sun_ent.position = U(cx + self.sun[0] * 300.0, self.sun[1] * 300.0, cz + self.sun[2] * 300.0)
         self.sun_ent.look_at(U(cx, 0.0, cz))

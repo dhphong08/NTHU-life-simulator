@@ -7,7 +7,7 @@ The game's own code runs unchanged underneath, as mixins of App3D:
     nthu.friends3d.FriendViewMixin  where friends stand          nthu.activities.ActMixin ..... the short scenes
     nthu.ride.RideMixin ......... the bus ride, your Ubike's wheels
 and the nthu3d mixins draw it all and read the keyboard and mouse:
-    render_world / render_interior / render_base (the world, rooms, sky)   people / buses / weather (what moves)
+    render_world / render_interior / render_base / sky (the world, rooms, light)   people / buses / weather (what moves)
     ui / uimap / panel (HUD, map, menu)                                    controls (keys and mouse)
     arcade (the computer game of your dorm room - its rules: nthu.sim_arcade)
     mirror (looking at yourself, changing and trying on clothes - its rules: nthu.wardrobe)
@@ -52,6 +52,7 @@ from .render_base import LightingMixin
 from .render_interior import InteriorMixin
 from .render_world import WorldMixin
 from .settings import SettingsMixin
+from .sky import SkyMixin
 from .ui import UiMixin
 from .uimap import MapMixin
 from .weather import WeatherMixin
@@ -83,7 +84,7 @@ def _vsync_ok():
 
 
 class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
-            LightingMixin, NpcMixin, VehicleMixin, DogMixin, FriendViewMixin, ActMixin, RideMixin, InteractMixin,
+            LightingMixin, SkyMixin, NpcMixin, VehicleMixin, DogMixin, FriendViewMixin, ActMixin, RideMixin, InteractMixin,
             LocationMixin, SaveMixin, Sim):
     def __init__(self, window_type="onscreen", size=(1200, 720)):
         # (development_mode=False would force fullscreen behind Settings' back: keep it on and switch its tools off
