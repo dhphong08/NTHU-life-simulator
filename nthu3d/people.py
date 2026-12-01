@@ -31,6 +31,7 @@ from .util import hexrgb
 GOLD = (226, 186, 74)
 TIRE = UB["tire"]
 HEART = (255, 96, 140)
+SOCK = (228, 230, 234)
 SEAT_H = 0.418                                 # the seat people sit on (person(sitting)) when nothing tells its height
 FW = 0.2 * WIDTH_K                             # the posed people's feet, sideways: under their hips (rig.make_pose)
 _TERR_Y = {1: Y_FOOT + 0.005, 2: Y_ROAD + 0.005, 3: Y_ZEBRA}
@@ -164,6 +165,10 @@ def seat_under(key, x, z):
     tops = [it[6] + it[4] for it in ROOMS[key]["items"]
             if it[6] < 0.3 and 0.3 <= it[6] + it[4] <= 0.65 and abs(x - it[0]) <= it[2] / 2 and abs(z - it[1]) <= it[3] / 2]
     return max(tops) if tops else SEAT_H
+
+
+def v_mix(a, b, k):
+    return tuple(p + (q - p) * k for p, q in zip(a, b))
 
 
 def _cross(a, b):
@@ -466,7 +471,7 @@ class PeopleMixin:
     def rig(self, J, lk, x, z, head, y=0.0, glow=0.0, **kw):
         """Somebody in the pose J of one of the game's scenes."""
         self.human(lk, x, z, head, self.humans.pose(lk.sex, J), y=y, glow=glow, mouth=J.get("mouth", 0.0),
-                   blink=1.0 if J.get("eyes", 1.0) < 0.5 else None, **kw)
+                   blink=J["blink"] if J.get("blink") else (1.0 if J.get("eyes", 1.0) < 0.5 else None), **kw)
 
     # ================= bicycles: the Ubike (nthu3d/ubike.py) =================
     def bike(self, x, z, head, s, wheel, crank, steer, lift=0.0, detail=True):
@@ -649,27 +654,51 @@ class PeopleMixin:
         if kind == "bench":                                     # hips a little behind the middle of the seat (at a
             x, z = x - sn * 0.08, z - cs * 0.08                 # table: nthu/activities.find_seat places them)
         J, props = getattr(self, "pose_" + kind)(st, t, u)
+        if "at" in J:                                           # (sitting down on the bed, lying down: beside the stage's place)
+            x, z, head = x + J["at"][0], z + J["at"][1], head + J["at"][2]
+            cs, sn = math.cos(head), math.sin(head)
 
         def LW(p):                                              # local metres -> world
             return (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs)
-        lk = self.my_look(self.outfit, self.me)
         B = self.batch
         sleep = kind == "sleep"
-        self.rig(J, lk, x, z, head, y=0.0 if self.inside or kind == "bench" else ground_y(x, z), near=True, part=1 if sleep else 0,
+        lk = self.my_look(dict(self.outfit, hat="", glasses="", shoes="") if sleep else self.outfit, self.me)   # (nobody sleeps in shoes)
+        self.rig(J, lk, x, z, head, y=0.0 if self.inside or kind == "bench" else ground_y(x, z), near=True,
                  shadow=0.0 if sleep else 1.0, smile=0.5 if kind in ("game", "eat", "estand", "music", "shop", "bench") else 0.15)
-        if sleep:                                               # tucked in: only the head shows, on the pillow
-            breath = math.sin(t * 2.0)
-            top = 0.92 + 0.012 * breath
-            blanket = (84, 120, 190) if st["room"] == "dorm" else (111, 182, 217)
+        if sleep and st["dur"] - 0.02 > t:                      # the feet, in socks
+            tip = J["socks"]
+            fwd = (0.0, -math.sin(tip), math.cos(tip))
+            up = (0.0, math.cos(tip), math.sin(tip))
+            side, f3, u3 = (cs, 0.0, -sn), (fwd[2] * sn, fwd[1], fwd[2] * cs), (up[2] * sn, up[1], up[2] * cs)
+            for leg in ("legL", "legR"):
+                _hip, m, e = J[leg]
+                c = tuple(e[i] + fwd[i] * 0.062 - up[i] * 0.030 for i in range(3))
+                self.round.balls.box3(LW(c), side, u3, f3, 0.092, 0.092, 0.235, SOCK)
+                self.round.rod(LW(v_mix(e, m, -0.10)), LW(v_mix(e, m, 0.22)), 0.082, 0.082, SOCK)
+        self.act_props(props, LW, head)
+        if "doctor" in st:
+            self.act_doctor_there(st, kind, t)
+        if sleep and st["room"] == "hospital":
+            self.sick_room(st, t)
+        mon = st.get("monitor")
+        if mon and kind in ("game", "type", "write"):
+            self.monitor(mon, kind, t)
+        words = (J.get("words") or ACT_WORDS.get(kind, [])) if J.get("asleep", True) else []      # floating words (drawn by the UI)
+        hx, hy, hz = J["head"]
+        for i in range(3 if words else 0):
+            ph = (t * 0.45 + i / 3.0 + a["seed"]) % 1.0
+            wd = words[(int(t * 0.45 + i / 3.0 + a["seed"]) + i) % len(words)]
+            q = LW((hx, 0.0, hz))
+            if kind == "sleep":
+                q = (q[0] + 0.10 + 0.24 * ph, 0.98 + ph * 0.75, q[2] - 0.05 * ph)      # (up from the head on the pillow)
+            else:
+                q = (q[0] + (i - 1) * 0.5 + 0.2 * math.sin(ph * 6 + i), hy + 0.5 + ph * 0.7, q[2] + 0.2 * (1 - i))
+            self.act_words.append((wd, q, (200, 220, 255) if kind == "sleep" else (255, 244, 170), kind == "sleep"))
 
-            def lay(lz0, lz1, w, h, col):                       # a box over the bed, from lz0 to lz1 along it
-                c = LW((0.0, 0.0, (lz0 + lz1) / 2))
-                B.ybox(c[0], c[2], w, lz1 - lz0, h - 0.5, col, 0.5, head)
-            lay(-0.70, 1.00, 1.70, top, blanket)                # the blanket ...
-            lay(-0.62, 0.05, 0.74, top + 0.10 + 0.015 * breath, blanket)   # ... over the chest (it breathes),
-            lay(0.05, 0.80, 0.62, top + 0.06, blanket)          # the legs
-            lay(0.74, 0.94, 0.50, top + 0.12, blanket)          # and the toes
-            lay(-0.81, -0.59, 1.72, top + 0.06, (236, 236, 244))           # the sheet folded over the shoulders
+    def act_props(self, props, LW, head):
+        """What somebody in a scene holds or uses."""
+        B = self.batch
+        cs, sn = math.cos(head), math.sin(head)
         for p in props:
             if p[0] == "box":
                 _k, lx, lz, w, d, h, y0, col = p
@@ -697,20 +726,46 @@ class PeopleMixin:
                 width = math.sqrt(sum(k * k for k in wd))
                 v = tuple(tm[i] - bm[i] for i in range(3))
                 B.obox(bm, tm, width, 0.008, p[2], _cross(v, wd), 1.0)
-        mon = st.get("monitor")
-        if mon and kind in ("game", "type", "write"):
-            self.monitor(mon, kind, t)
-        words = ACT_WORDS.get(kind, [])                         # floating words (drawn by the UI)
-        hx, hy, hz = J["head"]
-        for i in range(3 if words else 0):
-            ph = (t * 0.45 + i / 3.0 + a["seed"]) % 1.0
-            wd = words[(int(t * 0.45 + i / 3.0 + a["seed"]) + i) % len(words)]
-            q = LW((hx, 0.0, hz))
-            if kind == "sleep":
-                q = (q[0] + 0.2 * ph + 0.1 * i, 1.6 + ph * 0.9, q[2] - 0.1 * ph)
-            else:
-                q = (q[0] + (i - 1) * 0.5 + 0.2 * math.sin(ph * 6 + i), hy + 0.5 + ph * 0.7, q[2] + 0.2 * (1 - i))
-            self.act_words.append((wd, q, (200, 220, 255) if kind == "sleep" else (255, 244, 170), kind == "sleep"))
+
+    def act_doctor_there(self, st, kind, t):
+        """Who examines you / listens to you, opposite you."""
+        x, z, head = st["doctor"]
+        J, props = (self.pose_the_doctor if kind == "doctor" else self.pose_the_counsellor)(st, t)
+        lk = self.doctor_look() if kind == "doctor" else self.look_for(("counsellor",), hexrgb("#7a9bb8"), hexrgb("#4a4f5e"), hexrgb("#3a2a20"), ("f_prof",), False)
+        J["mouth"] = self.talking(lk) if J["mouth_talk"] else 0.0
+        self.rig(J, lk, x, z, head, near=True, smile=0.35)
+        cs, sn = math.cos(head), math.sin(head)
+        self.act_props(props, lambda p: (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs), head)
+
+    def doctor_look(self):
+        """The doctor of the hospital: a white coat."""
+        return self.look_for(("doctor",), hexrgb("#f6f7f9"), hexrgb("#5a6f86"), hexrgb("#1c1712"), ("m_suit",), False)
+
+    def sick_room(self, st, t):
+        """Beside your hospital bed: a drip, and the doctor on the round with a clipboard."""
+        x, z = st["pos"]
+        R, B = self.round, self.batch
+        px, pz, steel = x - 1.12, z - 1.0, (176, 182, 190)
+        R.rod((px, 0.03, pz), (px, 1.92, pz), 0.03, 0.03, steel)
+        for i in range(4):
+            a = i * math.pi / 2 + 0.4
+            R.rod((px, 0.05, pz), (px + 0.24 * math.cos(a), 0.03, pz + 0.24 * math.sin(a)), 0.03, 0.03, steel)
+        R.rod((px, 1.90, pz), (px + 0.17, 1.90, pz), 0.02, 0.02, steel)
+        B.ybox(px + 0.15, pz, 0.11, 0.045, 0.20, (214, 232, 240), 1.66, 0.0, 0.15)
+        B.ybox(px + 0.15, pz, 0.09, 0.047, 0.09, (150, 200, 220), 1.67, 0.0, 0.15)
+        R.rod((px + 0.15, 1.55, pz), (px + 0.15, 1.66, pz), 0.022, 0.022, (230, 240, 246))
+        d = (t * 0.9) % 1.0                                     # (a drop)
+        R.ball((px + 0.15, 1.645 - 0.07 * d, pz), 0.010, (190, 225, 240))
+        pts = [(px + 0.15, 1.55, pz), (px + 0.18, 1.20, pz + 0.05), (px + 0.34, 0.93, pz + 0.16), (x - 0.42, 0.68, z - 0.62)]   # the tube
+        for p, q in zip(pts, pts[1:]):
+            R.rod(p, q, 0.010, 0.010, (226, 236, 240))
+        dx, dz, dh = x + 1.26, z - 0.55, -math.pi / 2 - 0.25
+        lk = self.doctor_look()
+        row = self.humans.pose(lk.sex, make_pose(lean=0.05, nod=0.36 + 0.06 * math.sin(t * 1.3), turn=0.12 * math.sin(t * 0.7),
+                                                 arms=(("ik", (0.10, 1.10, 0.28), (0.6, -1.0, -0.3)), ("ik", (-0.07 + 0.02 * math.sin(t * 7.0), 1.15, 0.30), (-0.6, -1.0, -0.2)))))
+        self.human(lk, dx, dz, dh, row, smile=0.3)
+        self.in_hand(dx, dz, dh, (0.04, 1.13, 0.34), 0.22, 0.016, 0.30, (120, 84, 56), 0.5)
+        self.in_hand(dx, dz, dh, (0.04, 1.142, 0.335), 0.19, 0.006, 0.25, (248, 248, 244), 0.5)
 
     def monitor(self, mon, kind, t):
         """The dorm computer's screen (port of draw_monitor): glowing plates just in front of it."""

@@ -2,6 +2,7 @@
 
 import math
 
+from . import eecs as EE
 from . import fengyun as FY
 from . import hsin as HS
 from . import service1 as S1
@@ -49,7 +50,7 @@ POS = {                                     # centre of every place (x, z)
     # from the Main Gate (along the north shore of Cheng Kung Lake) runs east-west: north is up and to the right.
     # Far north: Delta (its footpath runs down between the Gymnasium and EECS).  North of the north road: the Gymnasium,
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
-    "delta": (-58.0, -48.0), "gym": (-66.0, -32.0), "cs": (-52.0, -32.0), "gen3": (-32.0, -32.0), "library": (-8.0, -32.0),
+    "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": (-32.0, -32.0), "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), Gen I, the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": (-36.6, -9.0),
@@ -80,7 +81,7 @@ BUILD = {
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
     "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
     "general":  dict(w=11, d=6, h=9, col="#c9c0d8", win=(6, 3)),
-    "cs":       dict(w=8, d=6, h=11, col="#9fb3c8", win=(4, 5)),
+    "cs":       dict(w=EE.WIDTH, d=EE.DEPTH, h=EE.TOP, col="#f1f1ee"),      # (its wings ...: nthu/eecs.py)
     "gen1":     dict(w=5, d=6, h=8, col="#aebfd6", win=(3, 3)),
     "gen2":     dict(w=9, d=6, h=8, col="#9fb3c8", win=(5, 3), flip=True),          # (its door faces the bus stop)
     "gen3":     dict(w=9, d=6, h=8, col="#b4a8d0", win=(5, 3)),
@@ -104,7 +105,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
-WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
+WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -392,7 +393,8 @@ def _solids():
     SOLID_C.extend(HS.SOLID_C)
     SOLID_R.extend(FY.SOLID_R)                                    # Feng Yun: its piers, tower, wings, drum, columns
     SOLID_C.extend(FY.SOLID_C)
-    SOLID_R.extend(S1.SOLID_R)                                    # Service Center 1: its fins, stair tower, conifers
+    SOLID_R.extend(EE.SOLID_R)                                    # EECS: its wings, the ramp, the planter
+    SOLID_R.extend(S1.SOLID_R)                                    # Service Center 1: its fins, stair tower
     SOLID_C.extend(S1.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
@@ -584,8 +586,15 @@ ZONE_LABEL_IDX = {"gf": 0, "out": 1, "nd": 2}
 
 
 TREES = list(_TREES)                         # (x, z, size, kind, tone of green): see trees.py
+
+
+def tree_solid(t):
+    """The trunk of a tree: (x, z, radius you cannot walk into)."""
+    return (t[0], t[1], (0.32 if t[3] in ("pink", "green") else 0.38) * t[2])
+
+
 for _t in TREES:
-    SOLID_C.append((_t[0], _t[1], 0.38 * _t[2]))
+    SOLID_C.append(tree_solid(_t))
 # lamps and trees are placed (around _SHELTER_PLACED): now the Nanda shelter stands where it is today (SHELTER)
 for _old, _new in zip(_shelter_rects(*_SHELTER_PLACED["nanda"]), _shelter_rects(*SHELTER["nanda"])):
     SOLID_R[SOLID_R.index(_old)] = _new
@@ -596,7 +605,7 @@ for _k in LATE:
     _r = (_x - _b["w"] / 2, _z - _b["d"] / 2, _x + _b["w"] / 2, _z + _b["d"] / 2)
     for _t in [t for t in TREES if _r[0] - 1.7 < t[0] < _r[2] + 1.7 and _r[1] - 1.7 < t[1] < _r[3] + 4.6]:
         TREES.remove(_t)
-        SOLID_C.remove((_t[0], _t[1], 0.38 * _t[2]))
+        SOLID_C.remove(tree_solid(_t))
     for _l in [p for p in LAMPS if (_r[0] - 0.8 < p[0] < _r[2] + 0.8 and _r[1] - 0.8 < p[1] < _r[3] + 0.8)
                or math.hypot(p[0] - _dx, p[1] - _dz) < LAMP_DOOR_GAP or (abs(p[0] - _dx) < 1.3 and _dz - 0.5 < p[1] < _dz + 2.2)]:
         LAMPS.remove(_l)

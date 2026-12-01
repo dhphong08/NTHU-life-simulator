@@ -2,7 +2,7 @@
 
 The west end: a white wall with openings along its folded ends, a curved bay of windows on the three upper floors, the
 blue windows of the office below it with the yellow sign, 義齋 in gold.  The north side, along the road: the entrance up a
-few steps under a canopy, wide windows over it, the rooms' windows with their air conditioners, conifers.  The south
+few steps under a canopy, wide windows over it, the rooms' windows with their air conditioners.  (The pink trees round it: nthu/trees.py.)  The south
 side: the round stair tower, long low windows.  (Walls, windows, air conditioners: walls.py.)
 """
 
@@ -70,11 +70,6 @@ def build_service1(app):
     for x0, z0, x1, z1 in [(X0, Z0, X1, Z1)] + S1.SOLID_R:         # (the camera keeps out of all of it)
         app.guard.box([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0.0, TOP)
     app.guard.circle(*S1.TOWER, 0.0, TOP)
-    for i, (x, z, h) in enumerate(S1.SHRUBS):                       # the conifers: a few dark cones, one in another
-        b = ch.at(x, z)
-        for j, (r, y0, hh) in enumerate(((0.5, 0.05, 0.62), (0.4, 0.3, 0.6), (0.27, 0.55, 0.45))):
-            b.cone(x + 0.06 * ((i + j) % 3 - 1), z + 0.05 * (j - 1), r, y0 * h, hh * h, f4(hexrgb(("#22402c", "#2a4c34", "#1f3a2a")[(i + j) % 3])), n=8)
-        app.guard.circle(x, z, 0.45, 0.0, h)
 
 
 def _railing(ch, pts):

@@ -16,6 +16,7 @@ from ursina import Color, Entity, Mesh, Text, Vec2, Vec4
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
+from nthu import eecs as EE
 from nthu import fengyun as FY
 from nthu import hsin as HS
 from nthu import service1 as S1
@@ -29,8 +30,10 @@ from nthu.world import (
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
 )
 
+from .blossom import blossom_tree
 from .camguard import CamGuard
 from .coords import U
+from .eecs import build_eecs
 from .fengyun import build_fengyun
 from .fonts import cjk_font
 from .hsin import build_hsin
@@ -50,6 +53,7 @@ WIN_REACH = 0.25                                 # a box this close in front of 
 RACK_DOCKS, DOCK_GAP = 5, 0.72                   # docks of a Ubike lot and the metres between them (a bike's bars: 0.66)
 LAYERS = {                                       # how each kind of merged mesh is drawn
     "solid": {},                                 #   lit, casts shadows
+    "trim": dict(shadows=False),                     #   lit, thin things (slats, rails, twigs) whose shadow nobody would see
     "ground": dict(shadows=False),               #   lit, flat on the ground: receives shadows, casts none
     "win_on": dict(emissive=True, shadows=False),    # windows that light up at night
     "win_off": dict(emissive=True, shadows=False),   # windows that stay dark at night
@@ -65,7 +69,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -353,6 +357,8 @@ class WorldMixin:
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
             build_service1(self)
+        elif key == "cs":                                        # EECS (nthu/eecs.py, eecs.py)
+            build_eecs(self)
         elif key == "fengyun":                                   # Feng Yun (nthu/fengyun.py, fengyun.py)
             build_fengyun(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
@@ -383,7 +389,11 @@ class WorldMixin:
     # ---------- props ----------
     def build_props(self):
         ch = self._chunks
+        trees = []
         for x, z, s, kind, tone in TREES:                        # port of draw_tree, now real 3D shapes
+            if kind in ("pink", "green"):
+                trees.append((zone_of(x, z), blossom_tree(self, x, z, s, tone, kind == "green")))
+                continue
             b = ch.at(x, z)
             th = 1.3 * s
             b.prism(x, z, 0.17 * s, 0.0, th + 0.3 * s, f4((92, 64, 40)), n=6, top=False)
@@ -394,6 +404,8 @@ class WorldMixin:
             else:
                 b.blob(x, th + 1.2 * s, z, 1.25 * s, f4(LEAF_TONES[tone]), ry=1.1 * s)
                 self.guard.ellipsoid(x, th + 1.2 * s, z, 1.25 * s, 1.1 * s)
+        for zn, cards in trees:
+            cards.entity(self.zone_roots[zn])
         for x, z in LAMPS:                                       # port of draw_lamp
             self._box(x, z, 0.13, 0.13, 3.4, (70, 72, 80))
             ch.at(x, z, "lamp").blob(x, 3.45, z, 0.26, WHITE)

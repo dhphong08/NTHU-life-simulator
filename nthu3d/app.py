@@ -208,7 +208,7 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
             return
         zn = None if self.inside else zone_of(x, z)
         first, room = None, ((0.25, 0.0), (-0.25, 0.0), (0.0, 0.25), (0.0, -0.25))     # (room: free 0.25 m around too)
-        for i in range(1, 31):
+        for i in range(1, 91):                         # (up to 9 m: a saved game from before a building stood there)
             r = 0.1 * i
             for j in range(24):
                 a = j * math.pi / 12

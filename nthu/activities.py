@@ -4,7 +4,7 @@ import math
 import random
 
 from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, int_free, ROOMS
-from .rig import BODY, HEAD_S, NECK, PEOPLE_K, STAND_HIP, WIDTH_K, make_pose, pose_xform, v_add
+from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, v_add
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
 from .util import smooth
@@ -12,16 +12,16 @@ from .world import BENCH_SEAT_Y, BENCHES
 
 
 # ====================== ACTIVITY SCENES (what you see while studying, eating, sleeping ...) ======================
-ACT_DUR = {"study": 5.2, "game": 4.8, "class": 5.2, "eat": 4.4, "sleep": 5.6, "church": 8.6, "job": 5.4, "q2": 4.0, "q3": 4.0,
+ACT_DUR = {"study": 5.2, "game": 4.8, "class": 5.2, "eat": 4.4, "sleep": 7.4, "church": 8.6, "job": 5.4, "q2": 4.0, "q3": 4.0,
            "q4": 4.0, "q5": 4.4, "big": 5.0, "easy": 3.0, "med": 3.4, "lake": 4.4, "wait": 2.8,
-           "club_code": 5.2, "club_sport": 5.4, "club_music": 5.4, "club_intl": 4.8, "hospital": 7.0, "doctor": 3.4,
-           "counsel": 4.2, "group": 5.2, "office": 4.2, "ac": 3.0, "actop": 3.0,
+           "club_code": 5.2, "club_sport": 5.4, "club_music": 5.4, "club_intl": 4.8, "hospital": 8.4, "doctor": 6.4,
+           "counsel": 6.4, "group": 5.2, "office": 4.2, "ac": 3.0, "actop": 3.0,
            "gym_bball": 5.0, "gym_vball": 5.0, "gym_tt": 5.0, "gym_fit": 5.0, "field_run": 6.0, "field_ball": 5.0}
 ACT_KIND = {"study": "write", "game": "game", "class": "class", "eat": "eat", "sleep": "sleep", "church": "pray", "job": "work",
             "q2": "paper", "q3": "paper", "q4": "paper", "q5": "type", "big": "shop", "easy": "paper", "med": "med",
             "lake": "bench", "wait": "phone",
             "club_code": "type", "club_sport": "exercise", "club_music": "music", "club_intl": "eat", "hospital": "sleep",
-            "doctor": "med", "counsel": "paper", "group": "write", "office": "office", "ac": "paper", "actop": "paper",
+            "doctor": "doctor", "counsel": "counsel", "group": "write", "office": "office", "ac": "paper", "actop": "paper",
             "gym_bball": "exercise", "gym_vball": "volley", "gym_tt": "pingpong", "gym_fit": "lift",
             "field_run": "jog", "field_ball": "football"}
 # camera for each scene: (yaw relative to the way he faces, pitch, distance, aim forward of him, aim height)
@@ -36,6 +36,8 @@ ACT_CAM = {"write": (VIEW_SIDE, 0.5, 5.0, 0.3, 1.0), "game": (VIEW_BACK, 0.42, 4
            "exercise": (VIEW_FRONT + VIEW_SIDE, 0.38, 6.2, 0.3, 1.0), "music": (VIEW_FRONT + VIEW_SIDE, 0.4, 5.4, 0.3, 1.0),
            "volley": (VIEW_FRONT + VIEW_SIDE, 0.34, 6.0, 0.5, 1.2), "pingpong": (VIEW_SIDE + VIEW_BACK, 0.45, 5.2, 1.0, 0.9),
            "lift": (VIEW_FRONT + VIEW_SIDE, 0.36, 5.0, 0.0, 1.0),
+           "sleep": ((0.95, 0.6, 0.3, 0.05, -0.35, -0.7), 0.58, 4.4, -0.42, 0.72),
+           "doctor": (VIEW_SIDE, 0.28, 4.2, 0.42, 1.15), "counsel": (VIEW_SIDE, 0.34, 4.6, 0.8, 0.85),
            "jog": ((1.15,), 0.32, 6.0, 0.8, 1.0), "football": (VIEW_FRONT + VIEW_SIDE, 0.34, 5.6, 0.4, 0.8)}
 # scenes with their own caption (by action tag) instead of the one of their kind
 ACT_TAG_TITLE = {"club_code": "Coding club meeting...",
@@ -74,6 +76,7 @@ ACT_WORDS = {"write": ["E=mc2", "f(x)", "x+y", "A+", "42", "a2+b2"],
              "type": ["tap", "form", "submit"],
              "shop": ["$", "sale!", "-300"],
              "med": ["gulp", "ah", "+"],
+             "counsel": ["...", "I see", "it's okay", "breathe...", "you can do it"],
              "bench": ["~", "ah...", "relax"],
              "phone": ["...", "hmm", "yawn"],
              "exercise": ["swish!", "pass!", "go go!"],
@@ -95,15 +98,25 @@ def sit_legs(zf=0.5):
     return ((("ik", (0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))))
 
 
-def view_blocked(r, cam, tgt, n=24):
-    """Is something of room r - a wall, a post, a shelf (not a table, a stool, a counter top: lower than the line) -
-    between the scene camera at cam and the point it looks at, tgt (x, y, z)?"""
-    for i in range(1, n):
-        u = i / n
-        x, y, z = (cam[k] + (tgt[k] - cam[k]) * u for k in range(3))
-        for it in r["items"]:
-            if it[4] > 0.3 and it[6] <= y <= it[6] + it[4] and abs(x - it[0]) <= it[2] / 2 and abs(z - it[1]) <= it[3] / 2:
-                return True
+def view_blocked(r, cam, tgt):
+    """Is something of room r - a wall, a post, a shelf, a curtain (not a table, a stool, a counter top: lower than the
+    line) - between the scene camera at cam and the point it looks at, tgt (x, y, z)?"""
+    for it in r["items"]:
+        if it[4] <= 0.3:
+            continue
+        u0, u1 = 0.0, 0.97                                      # (the part of the line inside the box: however thin it is)
+        for k, (lo, hi) in enumerate(((it[0] - it[2] / 2, it[0] + it[2] / 2), (it[6], it[6] + it[4]), (it[1] - it[3] / 2, it[1] + it[3] / 2))):
+            d = tgt[k] - cam[k]
+            if abs(d) < 1e-9:
+                if not lo <= cam[k] <= hi:
+                    break
+                continue
+            a, b = (lo - cam[k]) / d, (hi - cam[k]) / d
+            u0, u1 = max(u0, min(a, b)), min(u1, max(a, b))
+            if u0 > u1:
+                break
+        else:
+            return True
     return False
 
 
@@ -111,6 +124,7 @@ def at_mouth(J0):
     return v_add(v_add(J0["head"], J0["hf"], 0.34 * HEAD_S), J0["hu"], -0.16 * HEAD_S)
 
 
+DOCTOR = {"doctor": (0.86, 0.0), "counsel": (1.6, 0.45)}   # how far away who comes to see you is, the seat you both sit on
 JOG_SPEED = 5.0                                 # metres a second the runner of the "laps" scene goes round the track
 NEAR_TABLE = 0.10                               # what is on the table (keyboard, bowl, notes) lies this much nearer the
 #                                                 edge: within reach of these arms (still on the table)
@@ -212,6 +226,11 @@ class ActMixin:
         fixed = ROOMS[key]["stages"].get(kind) if key else None
         if fixed:                                               # the room says where this is done (the Gymnasium)
             st.update(pos=fixed[:2], head=fixed[2], reach=0.6, top_y=1.0)
+            x, z, h = fixed[:3]
+            if kind in DOCTOR:                                  # (who comes to see you, opposite you)
+                d, seat = DOCTOR[kind]
+                ox, oz = x + math.sin(h) * d, z + math.cos(h) * d
+                st.update(doctor=(ox, oz, h + math.pi), seat_h=seat, see=[(px, y, pz) for px, pz in ((x, z), (ox, oz)) for y in (0.3, 0.9, 1.6)])
             return st
         if kind == "jog":                                       # laps of the track: from the point of lane 1 nearest
             s0 = lane_s(*walk)                                  # you, on round it (update_act)
@@ -222,7 +241,8 @@ class ActMixin:
             bed = ROOMS[key]["bed"] if key else None
             if bed is None:                                     # only rooms with a bed (your dorm room, the hospital)
                 return None
-            st.update(pos=bed, head=0.0, abs_yaw=0.95, target=(bed[0], 0.7, bed[1] - 0.3))
+            x, z = bed                                          # (nothing may stand before the pillow, the middle, the foot)
+            st.update(pos=bed, head=0.0, see=[(x + dx, 0.4, z + dz) for dx in (-0.86, 0.86) for dz in (-1.1, -0.2, 0.9)])
             return st
         if kind == "pray":
             if key != "church":
@@ -594,13 +614,153 @@ class ActMixin:
             props.append(("ball", bx_ + px * 0.079, bz_ + pz * 0.079, 0.072, by + 0.11 + py * 0.079 - 0.036, (30, 30, 34)))
         return J, props
 
+    # ---------- at the hospital ----------
+    def pose_doctor(self, st, t, u):
+        """The doctor listens to your chest (breathe in, breathe out ... say ah), then you take your medicine."""
+        dur = st.get("dur", 6.4)
+        med = smooth((t - dur * 0.55) / 0.5)
+        ph = max(0.0, (t - dur * 0.60) / (dur * 0.36))          # the glass: up to the mouth and down again
+        k = smooth(ph * 2.4) * (1.0 - smooth((ph - 0.66) * 3.4))
+        br = math.sin(t * 2.6) * (1.0 - med)                    # deep breaths
+        ah = max(0.0, 1.0 - abs(t - dur * 0.47) / 0.55)
+        lean, nod = -0.03 - 0.035 * br, 0.04 - 0.04 * br - 0.30 * k - 0.12 * ah
+        J0 = make_pose(lean=lean, nod=nod)
+        mouth = at_mouth(J0)
+        rest = (-0.13, 1.02, 0.30)
+        tgt = tuple(r + (m - r) * k for r, m in zip(rest, (mouth[0] - 0.01, mouth[1] - 0.02, mouth[2] + 0.02)))
+        down, hold = (-0.21, 0.86, 0.08), tuple(d + (v - d) * med for d, v in zip((-0.21, 0.86, 0.08), tgt))
+        left = tuple(d + (v - d) * med for d, v in zip((0.21, 0.86, 0.08), (0.15, 1.00, 0.28)))
+        say = ["breathe in...", "breathe out...", "hmm"] if t < dur * 0.36 else (["say ah!", "ahh"] if t < dur * 0.58 else ["take this", "gulp", "get well!"])
+        J = make_pose(lean=lean, nod=nod, mouth=max(ah, 0.5 * max(0.0, br) if not med else 0.0, 0.5 if k > 0.8 else 0.0), eyes=1.0,
+                      arms=(("ik", left, (0.6, -1.0, -0.4)), ("ik", hold, (-0.6, -1.0, -0.4))))
+        J["words"] = say
+        props = []
+        if med > 0.5:
+            tilt = 0.075 * k                                    # a glass of water, a little bottle of pills
+            props = [("bar", (tgt[0], tgt[1] - 0.05, tgt[2] + 0.05), (tgt[0], tgt[1] + 0.05, tgt[2] + 0.05 - tilt), 0.062, (214, 232, 244)),
+                     ("cyl", left[0], left[2] + 0.04, 0.045, 0.065, left[1] - 0.02, (236, 120, 60)),
+                     ("cyl", left[0], left[2] + 0.04, 0.05, 0.02, left[1] + 0.045, (248, 248, 248))]
+        return J, props
+
+    def pose_the_doctor(self, st, t):
+        """Who examines you: the stethoscope on your chest (here, there), then the hands in front again, nodding."""
+        dur = st.get("dur", 6.4)
+        k = smooth((t - 0.3) / 0.5) * (1.0 - smooth((t - dur * 0.40) / 0.5))
+        spot = smooth((t - dur * 0.20) / 0.3)
+        chest = (0.10 - 0.14 * spot, 1.27 - 0.07 * spot, 0.62)
+        rest = (-0.16, 1.06, 0.26)
+        hand = tuple(r + (c - r) * k for r, c in zip(rest, chest))
+        J = make_pose(lean=0.05 + 0.13 * k, nod=0.10 + 0.12 * k + 0.05 * math.sin(t * 3.0) * (1.0 - k), turn=0.0,
+                      arms=(("ik", (0.17, 1.05, 0.26), (0.6, -1.0, -0.4)), ("ik", hand, (-0.7, -0.7, -0.3))), palm=(None, -0.3))
+        J["mouth_talk"] = not (0.2 < k)
+        neck = v_add(J["sh"], J["ax"], 0.02)
+        tube, col = [], (44, 48, 60)                            # the stethoscope: round the neck, down, to the hand
+        a, b = (0.07, neck[1] + 0.01, neck[2] + 0.02), (-0.07, neck[1] + 0.01, neck[2] + 0.02)
+        mid = (0.0, neck[1] - 0.26, neck[2] + 0.17 + 0.05 * k)
+        for p, q in ((a, mid), (b, mid)):
+            m = ((p[0] + q[0]) / 2 + 0.02 * (1 if p[0] > 0 else -1), (p[1] + q[1]) / 2, (p[2] + q[2]) / 2 + 0.055)
+            tube += [("bar", p, m, 0.013, col), ("bar", m, q, 0.013, col)]
+        end = (hand[0], hand[1], hand[2] + 0.03) if k > 0.02 else (0.0, mid[1] - 0.16, mid[2] + 0.02)
+        sag = ((mid[0] + end[0]) / 2, (mid[1] + end[1]) / 2 - 0.05 * k, (mid[2] + end[2]) / 2)
+        tube += [("bar", mid, sag, 0.013, col), ("bar", sag, end, 0.013, col),
+                 ("egg", end[0], end[1], end[2] + 0.015, 0.045, 0.045, 0.02, (190, 194, 204))]
+        return J, tube
+
+    @staticmethod
+    def turn_to_talk(t):
+        """0 listening .. 1 talking: 1.6 seconds each, in turn."""
+        p = t % 3.2
+        return smooth(min(p, 1.6 - p) * 4.0) if p < 1.6 else 0.0
+
+    def pose_counsel(self, st, t, u):
+        """Sitting opposite the counsellor: first bent forward, the hands together, then more and more upright."""
+        ease = smooth((t - 2.6) / 1.6)
+        hy = st["seat_h"] + SIT_HIP
+        talk = self.turn_to_talk(t)                             # (you, then the counsellor)
+        g = math.sin(t * 2.1) * talk
+        lean = 0.34 * (1.0 - ease) + 0.04 + 0.01 * math.sin(t * 1.7)
+        nod = 0.36 * (1.0 - ease) + 0.05 + 0.05 * math.sin(t * 4.2) * (1.0 - talk)
+        z = 0.30 + 0.10 * (1.0 - ease)
+        J = make_pose(hip=(0.0, hy, -0.04), lean=lean, nod=nod, mouth=(0.35 + 0.35 * math.sin(t * 11.0)) * talk, legs=sit_legs(0.47),
+                      arms=(("ik", (0.06 + 0.10 * ease * max(0.0, g), hy + 0.15 + 0.12 * ease * max(0.0, g), z), (0.7, -0.8, -0.2)),
+                            ("ik", (-0.06, hy + 0.15, z), (-0.7, -0.8, -0.2))))
+        return J, []
+
+    def pose_the_counsellor(self, st, t):
+        hy = st["seat_h"] + SIT_HIP
+        talk = self.turn_to_talk(t + 1.6)
+        g = math.sin(t * 2.4) * talk
+        J = make_pose(hip=(0.0, hy, -0.04), lean=0.12 + 0.02 * g, nod=0.10 + 0.05 * math.sin(t * 4.0) * (1.0 - talk), legs=sit_legs(0.45),
+                      arms=(("ik", (0.10, hy + 0.17, 0.30), (0.7, -0.8, -0.2)),
+                            ("ik", (-0.13 - 0.06 * max(0.0, g), hy + 0.19 + 0.12 * max(0.0, g), 0.33), (-0.7, -0.8, -0.2))))
+        J["mouth_talk"] = talk > 0.5
+        return J, [("box", 0.08, 0.35, 0.21, 0.28, 0.018, hy + 0.135, (70, 110, 160)), ("box", 0.08, 0.35, 0.18, 0.24, 0.004, hy + 0.153, (248, 248, 244))]
+
+    # ---------- in bed ----------
+    def bed_times(self, st, t, dur):
+        """Going to bed and getting up: how far (0 .. 1) you have swung your legs onto the bed, lain down, pulled the
+        blanket up, woken up, sat up, and stretch.  In the hospital you lie there from the start."""
+        if st["room"] == "hospital":
+            swing = lie = pull = 1.0
+        else:
+            swing, lie, pull = smooth((t - 0.55) / 1.0), smooth((t - 1.45) / 0.9), smooth((t - 1.75) / 0.85)
+        o = t - (dur - 1.75)
+        return swing, lie, pull, smooth(o / 0.35), smooth((o - 0.15) / 0.75), smooth((o - 0.7) / 0.4) * (1.0 - smooth((o - 1.35) / 0.4))
+
+    def bed_cover(self, st, t, dur):
+        """How the blanket lies (nthu3d/bed.py): its upper edge, whether somebody lies under it, the breath."""
+        _swing, lie, pull, _wake, sit, _stretch = self.bed_times(st, t, dur)
+        edge = 0.58 - 1.44 * pull                               # from the foot of the bed up to the shoulders
+        return (edge + (0.50 * sit if sit else 0.0), max(pull, lie), math.sin(t * 1.9) * (1.0 - sit))
+
     def pose_sleep(self, st, t, u):
-        breath = 0.012 * math.sin(t * 2.0)
-        up = 1.20 - (BODY["torso"] * K + NECK)                  # (the hip where it must be for the head to lie on the pillow)
-        J = make_pose(hip=(0.0, up, 0.0), eyes=0.0, mouth=1.0 if (t % 2.6) > 1.9 else 0.0,
-                      arms=(("fk", 0.15, 0.22, 0.1), ("fk", 0.15, 0.22, 0.1)),
-                      legs=((("ik", (0.2 * KW, up - STAND_HIP + 0.02, 0.0), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, up - STAND_HIP + 0.02, 0.0), (0.0, 0.3, 1.0)))))
-        return pose_xform(J, -math.pi / 2, (0.0, 0.76 + breath, 0.0)), []
+        dur = st.get("dur", 6.0)
+        swing, lie, pull, wake, sit, stretch = self.bed_times(st, t, dur)
+        low = lie * (1.0 - sit)                                 # 0 sitting .. 1 lying
+        TOP = 0.5                                               # (the top of the mattress)
+        lift = smooth(swing * 2.0)                              # (the feet first, then the turn)
+        turn = smooth((swing - 0.15) / 0.85)
+        lean = 0.06 + (-0.26 * turn) - (math.pi / 2 - 0.26) * low - 0.10 * stretch
+        tilt = lean * turn
+        asleep = pull > 0.98 and wake < 0.02
+        yawn = max(0.0, 1.0 - abs(t - 0.45) / 0.4) if st["room"] != "hospital" else 0.0
+        # the head: upright, on the pillow with the chin a little down; asleep it turns slowly to one side
+        p = 0.10 * (1.0 - low) + (-math.pi / 2 + 0.30) * low - 0.22 * stretch - 0.12 * yawn
+        hip = (0.0, TOP + SIT_HIP + 0.01, 0.0)
+        fy = FOOT_Y * K + (TOP + 0.015 - FOOT_Y * K) * lift
+        fz = 0.44 + 0.43 * smooth((swing - 0.35) / 0.65)
+        feet = tuple((sx * (0.2 * KW + 0.01 * low), fy, fz) for sx in (1, -1))
+        bend = (0.0, 0.3 + 0.7 * turn, 1.0 - 0.7 * turn)
+
+        def mixp(a, b, k):
+            return tuple(m + (n - m) * k for m, n in zip(a, b))
+        arms = []
+        for sx in (1, -1):
+            rest = mixp((sx * 0.18, TOP + 0.17, 0.24), (sx * 0.30, TOP + 0.05, -0.24), turn)      # on the lap, then behind you
+            side = (sx * 0.29, TOP + 0.075, 0.02)                                                   # beside you, lying
+            hand = mixp(rest, side, low)
+            if sit:                                             # (sitting up again: on the blanket over the lap)
+                hand = mixp(hand, (sx * 0.17, TOP + 0.22, 0.30), sit)
+            if stretch:
+                hand = mixp(hand, (sx * 0.34, TOP + 1.17, 0.06), stretch)
+            if yawn and sx < 0:
+                hand = mixp(hand, (-0.02, hip[1] + 0.58, 0.21), smooth(yawn * 1.4))
+            arms.append(("ik", hand, (sx * 1.0, -0.4, -0.6 + 0.4 * low)))
+        toes = -1.18 * turn - tilt                              # (lying, the toes point up)
+        J = make_pose(hip=hip, lean=lean, nod=p - 0.45 * lean, arms=tuple(arms), legs=(("ik", feet[0], bend), ("ik", feet[1], bend)), feet=(toes, toes))
+        J["tilt"] = tilt
+        a = 0.34 * low * math.sin(t * 0.55) * (1.0 if asleep else 0.0) if asleep else 0.0
+        if a:                                                   # (the head rolls on the pillow: round the neck)
+            hu, hf = J["hu"], J["hf"]
+            r = (hu[1] * hf[2] - hu[2] * hf[1], hu[2] * hf[0] - hu[0] * hf[2], hu[0] * hf[1] - hu[1] * hf[0])
+            J["hf"] = tuple(f * math.cos(a) + s_ * math.sin(a) for f, s_ in zip(hf, r))
+        J["blink"] = max(smooth((t - 1.9) / 0.5) if st["room"] != "hospital" else 1.0, smooth(yawn * 1.5)) * (1.0 - wake)
+        J["mouth"] = 0.85 * yawn + 0.7 * stretch + (0.22 * max(0.0, math.sin(t * 1.9)) if asleep else 0.0)
+        J["asleep"] = asleep
+        J["socks"] = tilt + toes
+        # where the hips are on the bed and which way you face: from its edge (facing out) to its middle (facing the foot)
+        J["at"] = (0.62 * (1.0 - turn), -0.46 + 0.10 * (1.0 - turn), math.pi / 2 * (1.0 - turn))
+        return J, []
 
     # ---------- running a scene (nthu3d/people.py draws it, nthu3d/ui.py shows its title and progress) ----------
     def start_act(self, tag, fn, place=None):
@@ -624,6 +784,7 @@ class ActMixin:
             self.modal = stash
             return
         c = self.cam
+        stage["dur"] = ACT_DUR.get(tag, 4.0)
         self.act = dict(stage=stage, t=0.0, dur=ACT_DUR.get(tag, 4.0), t0=t0, t1=self.day * 24 + self.hour, stash=stash, snap=snap,
                         cam=(c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow), seed=random.random() * 7.0,
                         tag=tag, days=(day0, self.day),
@@ -643,26 +804,23 @@ class ActMixin:
             st["pos"], st["head"] = (x, z), h
             a.pop("yaw", None)                                  # (the camera keeps beside the runner)
         self.pl_pos, self.pl_head = tuple(st["pos"]), st["head"]
-        if st.get("abs_yaw") is not None:
-            yaw, pitch, dist = st["abs_yaw"], 0.62, 5.2
-            tx, ty, tz = st["target"]
-        else:
-            offs, pitch, dist, off, ty = ACT_CAM[st["kind"]] if st["kind"] in ACT_CAM else ACT_CAM["phone"]
-            tx, tz = st["pos"][0] + math.sin(st["head"]) * off, st["pos"][1] + math.cos(st["head"]) * off
-            if "yaw" not in a:                                  # the angle that keeps the camera inside the room
-                a["yaw"] = st["head"] + offs[0]                 # - and sees you: no wall or post in between
-                if self.inside:
-                    r = ROOMS[self.room]
-                    hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
-                    best = -1e9
-                    for o in offs:
-                        cx_, cz_ = tx + math.sin(st["head"] + o) * hz, tz + math.cos(st["head"] + o) * hz
-                        sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
-                        if view_blocked(r, (cx_, cy_, cz_), (tx, ty, tz)):
-                            sc -= 100.0
-                        if sc > best + 0.3:
-                            best, a["yaw"] = sc, st["head"] + o
-            yaw = a["yaw"]
+        offs, pitch, dist, off, ty = ACT_CAM[st["kind"]] if st["kind"] in ACT_CAM else ACT_CAM["phone"]
+        tx, tz = st["pos"][0] + math.sin(st["head"]) * off, st["pos"][1] + math.cos(st["head"]) * off
+        if "yaw" not in a:                                      # the angle that keeps the camera inside the room
+            a["yaw"] = st["head"] + offs[0]                     # - and sees you: no wall, post or curtain in between
+            if self.inside:
+                r = ROOMS[self.room]
+                hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
+                best = -1e9
+                for o in offs:
+                    cx_, cz_ = tx + math.sin(st["head"] + o) * hz, tz + math.cos(st["head"] + o) * hz
+                    sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
+                    if view_blocked(r, (cx_, cy_, cz_), (tx, ty, tz)):
+                        sc -= 100.0
+                    sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in st.get("see", ()))
+                    if sc > best + 0.3:
+                        best, a["yaw"] = sc, st["head"] + o
+        yaw = a["yaw"]
         c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, dist
         c.target = [tx, ty, tz]
         if a["t"] >= a["dur"]:
@@ -679,6 +837,8 @@ class ActMixin:
         c.target, c.dist_min = list(tgt), 8.0
         self.shown_t = a["t1"]
         st = a["stage"]
+        if st["kind"] == "sleep":                               # (a cut: from the bed to standing beside it)
+            self.fade = max(self.fade, 0.8)
         if st["kind"] == "pray":                                # stand up in the aisle, looking at the altar
             self.seated = None
             self.walk_pos = [st["aisle"][0], st["aisle"][1]]

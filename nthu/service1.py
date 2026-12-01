@@ -15,7 +15,6 @@ GROUND, FLOOR, FLOORS, TOP = 2.9, 1.95, 3, 9.3     # heights: the ground floor, 
 BAY_R = 1.85                                  # the bay: its radius
 DOOR_X = -54.0                                # the middle of the entrance
 TOWER = (-53.6, Z1 + 0.15, 0.9)               # the stair tower (x, z, radius)
-SHRUBS = [(-51.6, Z0 - 0.85, 2.9), (-50.5, Z0 - 0.75, 3.4), (-49.4, Z0 - 0.85, 2.6)]     # conifers on the lawn (x, z, height)
 
 POS = ((X0 + X1) / 2, (Z0 + Z1) / 2)
 WIDTH, DEPTH = X1 - X0, Z1 - Z0
@@ -24,6 +23,7 @@ for _i in range(5):                           # the two fins: triangles, as stri
     _a, _b = FOLD * _i / 5, FOLD * (_i + 1) / 5
     _h = FIN * (1.0 - (_a + _b) / 2 / FOLD)
     SOLID_R += [(X0 + _a, Z0 - _h, X0 + _b, Z0), (X0 + _a, Z1, X0 + _b, Z1 + _h)]
-SOLID_C = [TOWER] + [(_x, _z, 0.45) for _x, _z, _h in SHRUBS]
+SOLID_C = [TOWER]
+NO_BRANCHES = [(DOOR_X - 1.75, Z0 - 1.6, DOOR_X + 1.75, Z0), (X0, Z0 - 0.4, X1, Z0)]     # the entrance's roof, the air conditioners
 LAMPS = [(-50.2, 34.5)]                       # the street lamp in front of it, on the sidewalk
 LIGHTS = [(DOOR_X, Z0 - 0.9)]                 # the light over the entrance

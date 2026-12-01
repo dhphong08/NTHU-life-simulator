@@ -18,6 +18,7 @@ from ursina import Color, Entity, Text, camera
 from nthu.i18n import tr
 from nthu.interiors import IN_H, ROOMS
 
+from .bed import MADE, Blanket, pillow
 from .camguard import CLEAR_IN, CamGuard
 from .coords import U
 from .fonts import cjk_font
@@ -137,6 +138,8 @@ class InteriorMixin:
         for x, z, ww, dd, h, col, y0 in D["solid"]:
             cor = solid.box(x, z, ww, dd, h, f4(col), y0=y0, tcol=f4(mix(col, (110, 110, 118), 0.5)))
             guard.box(cor, y0, y0 + h)
+        for x, z, col in r["beds"]:
+            pillow(solid, x, 0.485, z - 1.17, 0.92, 0.48, 0.17, f4((246, 246, 248)))
         back = MeshBuilder()                                         # (what the mirrors hang on: their camera does not see it)
         for x, z, ww, dd, h, col, y0, _sol in r["behind"]:
             cor = back.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
@@ -150,6 +153,7 @@ class InteriorMixin:
         e = room["behind"] = back.entity(root, world_shader, name="room_behind")
         if e is not None:
             e.hide(MIRROR_MASK)
+        room["blankets"] = [(x, z, Blanket(root, x, z, hexrgb(col))) for x, z, col in r["beds"]]
         room["glass"] = [self.build_glass(root, m) for m in r["mirrors"]]
         signs = [("s", 0.0, 2.74, tr("exit_sign"), 10)] if r["door"] else []
         turn = {"s": 180, "n": 0, "w": -90, "e": 90}                # (the words face into the room)
@@ -232,6 +236,10 @@ class InteriorMixin:
         e = room["behind"]                                       # (looking out of a mirror, your eye is in what it hangs on:
         if e is not None and e.enabled != (not self.mirror):     #  the side of the wardrobe hid half of you)
             e.enabled = not self.mirror
+        st = self.act["stage"] if self.act else None
+        for x, z, e in room["blankets"]:                         # (made, but for the one you sleep in)
+            mine = st and st["kind"] == "sleep" and st["pos"] == (x, z)
+            e.drape(self.bed_cover(st, self.act["t"], self.act["dur"]) if mine else MADE)
         for place, e in room["shutters"]:
             shut = bool(self.shut_why(place))
             if e.enabled != shut:

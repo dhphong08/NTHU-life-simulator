@@ -39,14 +39,16 @@ class MirrorMixin:
             pre = f"me_{me['sex']}_"
             top, tcol = split(outfit["top"])
             bot, bcol = split(outfit["trousers"])
-            extra = [f"{pre}face{me['face']}", f"{pre}hair_{me['hair']}", f"{pre}shoe_{outfit['shoes']}"]
+            extra = [f"{pre}face{me['face']}", f"{pre}hair_{me['hair']}"]
+            if outfit["shoes"]:                        # (none in bed)
+                extra.append(f"{pre}shoe_{outfit['shoes']}")
             if top == "overalls":                      # (they are the trousers too, in the colour of the top)
                 bcol = tcol
             else:
                 extra.append(f"{pre}bot_{bot}")
                 if bot in BARE_LEGS:
                     extra.append(pre + "socks")
-                elif me["sex"] == "f" and bot in ("jeans", "leggings"):   # (they end above the ankle)
+                elif me["sex"] == "f" and bot in ("jeans", "leggings") and outfit["shoes"]:   # (they end above the ankle)
                     extra.append(pre + "anklets")
             if outfit["hat"]:
                 extra.append(pre + "hat")

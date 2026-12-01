@@ -93,10 +93,12 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
-        door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=()):
+        door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
+        beds=()):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
-    bed = (x, z) of the hips of somebody lying in the bed of the room (head towards the north wall), if it has one.
+    bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
+    blanket)]: all the beds (_bed).
     The floors of a building with several (FLOORS) also have: door = False above the ground floor (no way out but the
     stairs), stairs = (x, z, reach) where you take the stairs, label = the string key of the floor's name.
     stages = {scene kind: (x, z, heading)}: where you stand for that scene (activities.build_stage).
@@ -110,17 +112,24 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     behind = more items: what a mirror hangs on, which its own camera - looking out of the glass - must not see."""
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
-                stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind),
+                stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff))
 
 
+BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
+
+
+def _bed(x, frame, sheet, board):
+    """A bed with its head at the north wall: frame, mattress, headboard (the pillow and the blanket: nthu3d/bed.py)."""
+    return [_bx(x, BED_Z - 0.3, 1.7, 2.5, 0.28, frame), _bx(x, BED_Z - 0.3, 1.66, 2.46, 0.22, sheet, 0.28), _bx(x, -4.2, 1.8, 0.14, 1.2, board)]
+
+
 def _interior_dorm():
     w, d = 14.0, 10.0
     it = []
-    it += [_bx(-4.8, -3.0, 1.7, 2.5, 0.5, "#7d9bc8"), _bx(-4.8, -4.2, 1.8, 0.14, 1.2, "#8a6a4a"),
-           _bx(-4.8, -3.9, 1.0, 0.5, 0.14, "#f6f6f6", 0.5, False), _bx(-4.8, -2.4, 1.7, 1.3, 0.1, "#4f6fa8", 0.5, False)]
+    it += _bed(-4.8, "#8a6a4a", "#dfe4ec", "#8a6a4a")
     it += _table(4.8, -4.0, 2.8, 1.0, "#c9a36b", 0.76)
     it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.25, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
            _bx(4.8, -3.6, 0.7, 0.22, 0.03, "#2c2c34", 0.83, False)]
@@ -133,7 +142,7 @@ def _interior_dorm():
     spots = [(-4.8, -1.2, 2.4, "sp_bed", ("sleep",)), (4.8, -2.3, 2.4, "sp_desk", ("study", "game", "q1", "q5")),
              (4.5, 1.2, 1.5, "sp_mirror", ("mirror",))]            # (the mirror on the wardrobe's door)
     panels = [("s", -3.0, 1.1, 2.2, 1.5, "#d9534f"), ("n", 0.5, 1.4, 2.4, 1.1, "#e8d9a8")]
-    return _mk(w, d, "#b79a73", "#e6dcc4", it, spots, [], panels, bed=(-4.8, -2.7), mirrors=mirrors, behind=behind)
+    return _mk(w, d, "#b79a73", "#e6dcc4", it, spots, [], panels, bed=(-4.8, BED_Z), mirrors=mirrors, behind=behind, beds=[(-4.8, BED_Z, "#4f74b4")])
 
 
 def _interior_canteen(floor, wall, counter_col, extra=()):
@@ -705,8 +714,7 @@ def _interior_hospital():
     w, d = 18.0, 12.0
     it = []
     for bx in (-6.5, -3.0, 0.5):
-        it += [_bx(bx, -3.0, 1.7, 2.5, 0.5, "#cfd8dc"), _bx(bx, -4.2, 1.8, 0.14, 1.2, "#9aa7ae"),
-               _bx(bx, -3.9, 1.0, 0.5, 0.14, "#f6f6f6", 0.5, False), _bx(bx, -2.4, 1.7, 1.3, 0.1, "#6fb6d9", 0.5, False)]
+        it += _bed(bx, "#b4bec4", "#eef2f4", "#9aa7ae")
     it += [_bx(cx, -3.0, 0.06, 2.9, 1.9, "#a8d4e6", 0.0, False) for cx in (-4.75, -1.25, 2.25)]            # curtains
     it += _counter(5.0, -4.3, 5.0, 1.0, 1.0, "#e8f0f4", "#ffffff")
     it += [_bx(6.6, -4.35, 0.5, 0.4, 0.4, "#3a3a46", 1.06, False)]
@@ -718,7 +726,8 @@ def _interior_hospital():
     spots = [(5.0, -2.8, 3.0, "sp_clinic", ("doctor", "counsel"))]
     panels = [("n", 5.0, 1.8, 2.0, 1.3, "#f4f4f4"), ("n", 5.0, 1.9, 0.36, 1.1, "#d9534f"), ("n", 5.0, 2.27, 1.1, 0.36, "#d9534f"),
               ("e", -2.0, 1.3, 2.6, 1.4, "#9ad0c0"), ("w", 2.0, 1.3, 2.6, 1.4, "#e8d9a8")]
-    return _mk(w, d, "#dfe6ea", "#eef4f6", it, spots, npcs, panels, trim="#9ab0b8", bed=(-6.5, -2.7))
+    return _mk(w, d, "#dfe6ea", "#eef4f6", it, spots, npcs, panels, trim="#9ab0b8", bed=(-6.5, BED_Z), beds=[(bx, BED_Z, "#6fb6d9") for bx in (-6.5, -3.0, 0.5)],
+               stages={"doctor": (3.75, -2.5, math.pi / 2), "counsel": (-5.5, 2.0, 0.0)})
 
 
 SALON_SEAT = (0.0, -2.5)                        # your chair at Long ca (you face the mirror on the north wall)

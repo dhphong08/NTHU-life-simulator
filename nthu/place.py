@@ -191,8 +191,9 @@ class LocationMixin:
         if self.inviter:
             self.inviter = None
         self.enter_building("dorm", fade=True)
-        self.walk_pos = [-2.0, 1.2]
+        self.walk_pos = [INTERIOR["dorm"]["bed"][0] + 1.5, INTERIOR["dorm"]["bed"][1] + 0.3]      # beside your bed, your back to it
         self.pl_pos = tuple(self.walk_pos)
+        self.cam.fyaw = -math.pi / 2
 
     def scene(self, tag, fn):
         self.start_act(tag, fn)
@@ -204,7 +205,7 @@ class LocationMixin:
         self.inviter = None
         self.enter_building("hospital", fade=True)
         bed = INTERIOR["hospital"]["bed"]
-        self.walk_pos = [bed[0], bed[1] + 1.9]                # when you wake up you stand beside your bed
+        self.walk_pos = [bed[0], bed[1] + 1.9]                # when you wake up you stand at the foot of your bed
         self.pl_pos = tuple(self.walk_pos)
         self.start_act("hospital", stay)
 

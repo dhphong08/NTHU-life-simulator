@@ -9,4 +9,5 @@ What was done with them for this game: 16 people were put together and dressed, 
 were made grey, so that the game can colour them (the *_a.jpg pictures say where); the rucksack and the spectacles are new.  The player's clothes
 (me_*: tops, trousers, shoes, a hat) are the same clothes in separate pieces.
 
-clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game.
+clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game; blossom.png (the flowers and leaves of the
+trees: nthu3d/blossom.py) was drawn by a program for it.
