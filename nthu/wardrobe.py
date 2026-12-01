@@ -1,6 +1,6 @@
 """You: what you look like, what you wear, what is in your wardrobe - and the places where you see to it.
 
-`me` is what you look like (man or woman, one of six faces, the colour of the skin, the hair and its colour): chosen when a
+`me` is what you look like (man or woman, the shape of the face, the colour of the skin, the hair and its colour): chosen when a
 new game starts (open_creator), the hair also at Long ca, the hair salon on the Outside School map.  `outfit` is what you
 wear (a top, trousers, shoes, and a hat and glasses or none), `wardrobe` what you own; UNIQLO (in Big City) sells more.
 
@@ -14,17 +14,25 @@ the state `mirror`; the dialog beside it is made here, nthu3d/mirror.py shows yo
 import random
 
 from .i18n import tr
+from .rig import SIZE
 
 # ---------- what you look like ----------
 SEXES = ("m", "f")
-N_FACES = 6
+FACES = {"m": {"triangle": "Triangle", "oval": "Oval", "round": "Round", "long": "Long", "diamond": "Diamond", "square": "Square", "heart": "Heart"},
+         "f": {"round": "Round", "oval": "Oval", "triangle": "Triangle", "square": "Square", "rectangle": "Rectangle", "diamond": "Diamond"}}
 SKIN_TONES = (("asian", "Light"), ("cauc", "Fair"), ("brown", "Brown"), ("dark", "Dark"))
-HAIR_STYLES = {"short02": "Side fringe", "short01": "Textured crop", "short03": "Long fringe", "short04": "Slicked back", "bob01": "Short bob",
-               "bob02": "Long bob", "long01": "Long, straight", "ponytail01": "Ponytail", "braid01": "Braid"}
+HAIR = {"m": {"slick": "Slicked back", "bun": "Man bun", "fringe": "Side fringe", "part": "Side part", "pomp": "Pompadour", "buzz": "Buzz cut"},
+        "f": {"wavy": "Long waves", "wispy": "Wispy bangs", "half": "Half up", "layers": "Short layers", "sleek": "Long, sleek", "curls": "Short curls"}}
+# (what was there before 2026-12: in a save)
+OLD_FACE = {0: "oval", 1: "round", 2: "triangle", 3: "square", 4: "oval", 5: "oval"}
+OLD_HAIR = {"m": {"short01": "pomp", "short02": "fringe", "short03": "fringe", "short04": "slick", "bob01": "fringe", "bob02": "fringe", "long01": "bun",
+                  "ponytail01": "bun", "braid01": "bun"},
+            "f": {"short01": "curls", "short02": "layers", "short03": "layers", "short04": "sleek", "bob01": "layers", "bob02": "layers", "long01": "sleek",
+                  "ponytail01": "half", "braid01": "half"}}
 HAIR_COLORS = (("Black", "#17151a"), ("Dark brown", "#2b2118"), ("Brown", "#4a3324"), ("Chestnut", "#6b4a2b"), ("Blond", "#b89058"),
                ("Grey", "#8a8a8e"), ("Red", "#8a2f22"), ("Blue", "#2f4f8a"), ("Purple", "#6a3f8a"), ("Pink", "#c0668a"))
-START_ME = {"sex": "m", "face": 0, "skin": "asian", "hair": "short02", "hair_col": "#2b2118"}
-START_HAIR = {"m": "short02", "f": "bob01"}
+START_ME = {"sex": "m", "face": "oval", "skin": "asian", "hair": "fringe", "hair_col": "#2b2118"}
+START_HAIR = {"m": "fringe", "f": "wavy"}
 CUT_COST, DYE_COST, SALON_HOURS, SALON_STRESS = 350, 900, 1.0, -6      # at Long ca
 
 # ---------- clothes ----------
@@ -147,11 +155,13 @@ class WardrobeMixin:
         m = self.me = {**START_ME, **{k: v for k, v in self.me.items() if k in START_ME}}
         if m["sex"] not in SEXES:
             m["sex"] = "m"
-        if not (isinstance(m["face"], int) and 0 <= m["face"] < N_FACES):
-            m["face"] = 0
+        m["face"] = OLD_FACE.get(m["face"], m["face"])
+        if m["face"] not in FACES[m["sex"]]:
+            m["face"] = "oval"
         if m["skin"] not in [t for t, _n in SKIN_TONES]:
             m["skin"] = "asian"
-        if m["hair"] not in HAIR_STYLES:
+        m["hair"] = OLD_HAIR[m["sex"]].get(m["hair"], m["hair"])
+        if m["hair"] not in HAIR[m["sex"]]:
             m["hair"] = START_HAIR[m["sex"]]
         for k in KINDS:
             own = [p for p in self.wardrobe.get(k, []) if p and known(k, p, m["sex"])]
@@ -160,6 +170,11 @@ class WardrobeMixin:
             self.wardrobe[k] = own
             if not known(k, self.outfit.get(k, ""), m["sex"]) or (self.outfit.get(k) and self.outfit[k] not in own):
                 self.outfit[k] = START_OUTFIT[k]
+
+    @property
+    def me_k(self):
+        """How big you are (1 = a man: nthu/rig.py)."""
+        return SIZE[self.me["sex"]]
 
     def owns(self, kind, pid):
         return not pid or pid in self.wardrobe[kind]
@@ -205,20 +220,21 @@ class WardrobeMixin:
         lk = self.mirror["look"]
         if "sex" in kw and kw["sex"] != lk["sex"]:
             kw.setdefault("hair", START_HAIR[kw["sex"]])
+            kw.setdefault("face", lk["face"] if lk["face"] in FACES[kw["sex"]] else "oval")
         lk.update(kw)
         self.mirror_page()
 
     def look_random(self):
         sex = random.choice(SEXES)
-        self.look_set(sex=sex, face=random.randrange(N_FACES), skin=random.choice(SKIN_TONES)[0], hair=random.choice(list(HAIR_STYLES)),
+        self.look_set(sex=sex, face=random.choice(list(FACES[sex])), skin=random.choice(SKIN_TONES)[0], hair=random.choice(list(HAIR[sex])),
                       hair_col=random.choice(HAIR_COLORS[:6])[1])
 
     def page_create(self):
         lk, p = self.mirror["look"], Page()
         p.choice(tr("me_sex"), [("m", tr("me_m")), ("f", tr("me_f"))], lk["sex"], lambda v: self.look_set(sex=v), 2)
-        p.choice(tr("me_face"), [(i, str(i + 1)) for i in range(N_FACES)], lk["face"], lambda v: self.look_set(face=v), 6)
+        p.choice(tr("me_face"), list(FACES[lk["sex"]].items()), lk["face"], lambda v: self.look_set(face=v), 4 if lk["sex"] == "m" else 3)
         p.choice(tr("me_skin"), list(SKIN_TONES), lk["skin"], lambda v: self.look_set(skin=v), 4)
-        p.choice(tr("me_hair"), list(HAIR_STYLES.items()), lk["hair"], lambda v: self.look_set(hair=v), 3)
+        p.choice(tr("me_hair"), list(HAIR[lk["sex"]].items()), lk["hair"], lambda v: self.look_set(hair=v), 3)
         p.swatches(tr("me_hair_col", c=color_name(lk["hair_col"], HAIR_COLORS).lower()), HAIR_COLORS, lk["hair_col"],
                    lambda c: self.look_set(hair_col=c))
         p.row(None, [(tr("me_random"), self.look_random, True), (tr("me_ok"), self.close_mirror, True)], 2)
@@ -231,7 +247,7 @@ class WardrobeMixin:
 
     def page_salon(self):
         lk, p = self.mirror["look"], Page()
-        p.choice(tr("sl_style", c=CUT_COST), list(HAIR_STYLES.items()), lk["hair"], lambda v: self.look_set(hair=v), 3)
+        p.choice(tr("sl_style", c=CUT_COST), list(HAIR[lk["sex"]].items()), lk["hair"], lambda v: self.look_set(hair=v), 3)
         p.swatches(tr("sl_colour", c=DYE_COST, n=color_name(lk["hair_col"], HAIR_COLORS).lower()), HAIR_COLORS, lk["hair_col"],
                    lambda c: self.look_set(hair_col=c))
         total = self.salon_total()

@@ -25,17 +25,18 @@ from nthu.data import LOC, OPEN_HOURS, SHOPS_IN, STALLS, WEATHER, ZONES
 from nthu.friends3d import TIER_COL
 from nthu.helpers import day_text, fmt, hours_text, lname, open_state, shop_name, slot_name
 from nthu.i18n import KEYS, tr
-from nthu.rig import HEIGHT
+from nthu.rig import HEIGHT, SIZE
 from nthu.social import FRIENDS
 from nthu.traffic import sig_state, SIGNALS
 from nthu.world import (BUILD, KIOSK, LAKE_R, PLACE_ZONE, place_maps, POS, SHELTER, UBIKE_RACKS, WINGS, zone_of, ZONE_LABEL_IDX,
                         ZONE_LABEL_POS, ZONE_STOP)
 
 from . import fonts
+from .people import FRIEND_LOOKS
 from .util import hexrgb
 
 PX = 1.0 / 720.0
-FRIEND_TAG_Y = HEIGHT - 0.09                             # a friend's name tag, just over the head (rig.HEIGHT tall)
+FRIEND_TAG_Y = {f: HEIGHT * SIZE[lk[0]] - 0.09 for f, lk in FRIEND_LOOKS.items()}   # a friend's name tag, just over the head
 FS, FM, FL, FXL, FT = 0.72, 0.82, 1.0, 1.5, 0.70       # the pygame fonts (13, 15, 19, 28 px, tags 12 px bold)
 TITLE_S, LINE_S, BTN_S = 1.0, 0.82, 0.78
 PANEL_W = 383                                           # the menu panel covers the right 383 px of the layout
@@ -854,7 +855,7 @@ class UiMixin:
             self.friend_tags.append(Pill(camera.ui, FT, edge=True, ptr=True, radius=6, pad=(7, 3)))
         n = 0
         for f in people:
-            p = self.proj(f["x"], FRIEND_TAG_Y, f["z"])
+            p = self.proj(f["x"], FRIEND_TAG_Y[f["fid"]], f["z"])
             if not p or p[2] > 15 or not (self.L <= p[0] <= self.hud_r and self.B_ <= p[1] <= self.T - 12 * PX):
                 continue
             fid = f["fid"]

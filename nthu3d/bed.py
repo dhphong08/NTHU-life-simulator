@@ -9,17 +9,17 @@ Bed-local metres: x across, y up, z towards the foot; the origin is where the be
 import math
 
 from panda3d.core import OmniBoundingVolume
-from ursina import Entity, Mesh, Shader, Vec3
+from ursina import Entity, Mesh, Shader, Vec3, Vec4
 
 from .coords import U
 from .meshes import SHADOW_MASK
 from .shaders import _FRAG_HEAD, _FRAG_LIGHT, _VERT_HEAD, _VERT_TAIL
 
-MADE = (-0.36, 0.0, 0.0)                       # a made bed: (its upper edge, somebody lies in it 0 .. 1, the breath)
+MADE = (-0.36, 0.0, 0.0, 1.0)                  # a made bed: (its upper edge, somebody lies in it 0 .. 1, the breath, how big they are)
 NX, NZ = 40, 56                                # the mesh: squares across / along
 
 _VERT = _VERT_HEAD + """
-uniform vec3 cover;               // the upper edge (z), somebody lies in it, the breath (-1 .. 1)
+uniform vec4 cover;               // the upper edge (z), somebody lies in it, the breath (-1 .. 1), how big they are
 out vec2 v_uv;
 
 const float TOP = 0.5, HALF_W = 0.80, FOOT = 0.93, RAD = 0.055, HANG = 0.20;
@@ -30,6 +30,7 @@ float ridge(float x, float w, float h) {                   // a soft ridge, w wi
 }
 
 float body(float x, float z) {                             // how far somebody lying on the back lifts it
+    z = -0.95 + (z + 0.95) / cover.w;                       // (somebody smaller: from the shoulders down to the feet)
     float chest = smoothstep(-1.15, -0.95, z) * (1.0 - smoothstep(-0.50, -0.20, z));
     float belly = smoothstep(-0.80, -0.55, z) * (1.0 - smoothstep(-0.30, 0.15, z));
     float legs = smoothstep(-0.70, -0.45, z) * (1.0 - smoothstep(0.46, 0.66, z));
@@ -126,7 +127,7 @@ class Blanket(Entity):
     def drape(self, cover):
         if cover != self.now:
             self.now = cover
-            self.set_shader_input("cover", Vec3(*cover))
+            self.set_shader_input("cover", Vec4(*cover))
 
 
 def pillow(b, x, y, z, w, d, h, col, nu=28, nv=12):

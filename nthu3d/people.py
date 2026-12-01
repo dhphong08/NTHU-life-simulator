@@ -11,11 +11,11 @@ rest of the world.  The behaviour (where they walk, how they are posed) is the g
 import math
 import zlib
 
-from nthu.activities import ACT_WORDS
+from nthu.activities import ACT_WORDS, WORLD_PROPS
 from nthu.interiors import ROOMS
 from nthu.ride import (BIKE_R, BUS_DOOR_Z, BUS_PAX, BUS_STANDERS, CAB_DZ, CAB_X, DOOR_GAP, STAIRS, STRAP_Z, FLOOR_Y,
                        HEAD_Y as DOOR_TOP, UPPER_FLOOR, UPPER_PAX, bus_xf, clampf, ride_pose)
-from nthu.rig import FOOT_Y, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, pose_xform
+from nthu.rig import FOOT_Y, PEOPLE_K, SIT_HIP, SIZE, STAND_HIP, WIDTH_K, make_pose, pose_xform, resize, resizer
 from nthu.social import FRIENDS
 from nthu.traffic import FALL_T
 from nthu.paths import terr_at
@@ -63,20 +63,21 @@ BAGS = ((201, 76, 60), (52, 72, 110), (48, 48, 54), (92, 104, 72), (60, 107, 201
 
 # ---------- the loops (u = 0 ... 1 once round): humans.loop() works them out once ----------
 TAU = 6.2831853
-STRIDE = 1.75                                  # metres of one round of the walk (two steps): nthu.npcs.WALK_PHASE
+STRIDE = 1.75                                  # metres of one round of a man's walk (two steps): nthu.npcs.WALK_PHASE
+STRIDE_F = 1.42                                # ... of a woman's (shorter steps, and more of them)
 STANCE = 0.46                                  # how long a foot is on the ground
 
 
-def walk_foot(u):
+def walk_foot(u, stride=STRIDE, lift=1.0):
     """(forward, up, toes down) of a foot u of the way round the walk: 0 = it touches the ground in front."""
-    a = STRIDE * STANCE * 0.5
+    a = stride * STANCE * 0.5
     if u < STANCE:
         k = u / STANCE
         pitch = -0.28 * (1.0 - k / 0.2) if k < 0.2 else (0.75 * ((k - 0.6) / 0.4) ** 1.5 if k > 0.6 else 0.0)
         return a - 2.0 * a * k, max(0.0, 0.14 * math.sin(max(0.0, pitch))), pitch
     k = (u - STANCE) / (1.0 - STANCE)
     s = k * k * (3.0 - 2.0 * k)
-    return -a + 2.0 * a * s, 0.095 * (1.0 - k) + 0.13 * math.sin(math.pi * k) * (1.0 - 0.45 * k), 0.75 - 1.03 * min(1.0, k * 1.15)
+    return -a + 2.0 * a * s, 0.095 * (1.0 - k) + 0.13 * lift * math.sin(math.pi * k) * (1.0 - 0.45 * k), 0.75 - 1.03 * min(1.0, k * 1.15)
 
 
 def pose_walk(u, book=False):
@@ -93,12 +94,45 @@ def pose_walk(u, book=False):
                      arms=arms, legs=tuple(legs), feet=tuple(feet), twist=-0.10 * c)
 
 
+def pose_walk_f(u):
+    """A woman's walk: one foot before the other, the hips swing and tip from side to side, the arms close to the body,
+    the elbows softly bent, the back straight.  (Made for a man's size, like every pose: rig.resize.)"""
+    s, c = math.sin(TAU * u), math.cos(TAU * u)                    # (c: the left foot in front: +1, s: the weight on the left)
+    legs, feet = [], []
+    for k, side in ((0.0, 1), (0.5, -1)):
+        z, y, p = walk_foot((u + k) % 1.0, STRIDE_F / SIZE["f"], 0.85)
+        legs.append(("ik", (side * 0.040, FOOT_Y * PEOPLE_K + y, z), (side * 0.05, 0.3, 1.0)))
+        feet.append(p)
+    arms = (("fk", -0.40 * c + 0.02, 0.15 - 0.02 * s, 0.30 - 0.16 * c), ("fk", 0.40 * c + 0.02, 0.15 + 0.02 * s, 0.30 + 0.16 * c))
+    return make_pose(hip=(0.026 * s, 0.915 + 0.020 * math.cos(2.0 * TAU * (u - 0.21)), 0.0), lean=0.030, nod=-0.015 + 0.010 * math.cos(2.0 * TAU * u),
+                     arms=arms, legs=tuple(legs), feet=tuple(feet), twist=-0.19 * c, roll=0.085 * s)
+
+
+def pose_idle_f(u):
+    """A woman standing about: the feet close together, the weight on one leg, the other knee soft."""
+    s, b = math.sin(TAU * u), math.sin(2.0 * TAU * u)
+    return make_pose(hip=(0.022 + 0.010 * s, STAND_HIP - 0.006, 0.0), lean=0.004 + 0.010 * b, nod=0.02 + 0.015 * math.sin(TAU * u + 1.0), turn=0.10 * math.sin(TAU * u + 2.0),
+                     arms=(("fk", 0.03 + 0.015 * b, 0.10, 0.24), ("fk", 0.05 - 0.015 * b, 0.10, 0.30)), roll=0.035 + 0.012 * s,
+                     legs=(("ik", (0.062, FOOT_Y * PEOPLE_K, -0.01), (0.1, 0.3, 1.0)), ("ik", (-0.070, FOOT_Y * PEOPLE_K, 0.07), (0.15, 0.3, 1.0))))
+
+
+WALK = {"m": pose_walk, "f": pose_walk_f}
+
+
+def walk_round(sex, phase):
+    """How far round the walk (1 = two steps) somebody is who has gone phase / nthu.npcs.WALK_PHASE metres."""
+    return phase / TAU * (STRIDE / STRIDE_F if sex == "f" else 1.0)
+
+
 def pose_idle(u):
     """Standing about: breathing, the weight a little from one leg to the other."""
     s, b = math.sin(TAU * u), math.sin(2.0 * TAU * u)
     return make_pose(hip=(0.014 * s, STAND_HIP - 0.003, 0.0), lean=0.008 + 0.010 * b, nod=0.02 + 0.015 * math.sin(TAU * u + 1.0), turn=0.10 * math.sin(TAU * u + 2.0),
                      arms=(("fk", 0.05 + 0.015 * b, 0.075, 0.22), ("fk", 0.02 - 0.015 * b, 0.075, 0.18)),
                      legs=(("ik", (0.12, FOOT_Y * PEOPLE_K, 0.02), (0.0, 0.3, 1.0)), ("ik", (-0.11, FOOT_Y * PEOPLE_K, -0.02), (0.0, 0.3, 1.0))))
+
+
+IDLE = {"m": pose_idle, "f": pose_idle_f}
 
 
 def pose_rest(u):
@@ -121,8 +155,8 @@ def pose_cut(u):
     """A hairdresser at work behind the chair: the hands at the head of whoever sits there."""
     s, b = math.sin(TAU * u), math.sin(2.0 * TAU * u)
     return make_pose(hip=(0.012 * s, STAND_HIP - 0.006, 0.0), lean=0.10 + 0.012 * b, nod=0.34 + 0.03 * s, turn=0.06 * s,
-                     arms=(("ik", (0.10 + 0.02 * s, 1.30 + 0.02 * b, 0.42), (0.7, -0.8, -0.2)),
-                           ("ik", (-0.06 - 0.03 * s, 1.33 + 0.03 * s, 0.44), (-0.7, -0.8, -0.2))), palm=(0.2, 0.2))
+                     arms=(("at", (0.10 + 0.02 * s, 1.30 + 0.02 * b, 0.42), (0.7, -0.8, -0.2)),
+                           ("at", (-0.06 - 0.03 * s, 1.33 + 0.03 * s, 0.44), (-0.7, -0.8, -0.2))), palm=(0.2, 0.2))
 
 
 def pose_wave(u):
@@ -402,8 +436,8 @@ class PeopleMixin:
     def walker(self, n, key, x, z):
         """A pedestrian: walking, waiting at a crossing, knocked over, getting up."""
         lk = self.look_for(key, n["shirt"], n["pants"], n["hair"], STUDENTS, True)
-        walk = self.frame_of("walk", lk, 48, pose_walk, n["phase"] / TAU)
-        idle, _b, _m = self.looped("idle", lk, 40, pose_idle, 5.0)
+        walk = self.frame_of("walk", lk, 48, WALK[lk.sex], walk_round(lk.sex, n["phase"]))
+        idle, _b, _m = self.looped("idle", lk, 40, IDLE[lk.sex], 5.0)
         gy = ground_y(x, z)                                        # (up and down the curbs, not in a jump)
         y = n["gy"] = gy if abs(gy - n.get("gy", gy)) < 0.004 else n["gy"] + (gy - n["gy"]) * min(1.0, self.dt * 9.0)
         moved = n["phase"] != n.get("seen_ph")                     # (a little blend from walking to standing and back)
@@ -418,28 +452,30 @@ class PeopleMixin:
             else:
                 self.human(lk, x, z, n["head"], idle, down, 0.4 * k, y=y, blink=1.0, smile=0.0)
             return
-        self.human(lk, x, z, n["head"], walk, idle, 1.0 - w, y=y, gaze=self.gaze(key, x, z, n["head"], far=3.4))
+        self.human(lk, x, z, n["head"], walk, idle, 1.0 - w, y=y, gaze=self.gaze(key, x, z, n["head"], 1.66 * SIZE[lk.sex], far=3.4))
 
     def stander(self, lk, x, z, head, y=0.0, glow=0.0, smile=0.12, kind=None, mouth=0.0, key=None):
         """Somebody standing about (kind 0: idle, 1: the weight on one leg, 2: looking at a phone, 3: cutting hair)."""
         kind = (0, 1, 0, 2, 1)[lk.seed % 5] if kind is None else kind
-        name, fn, per = (("idle", pose_idle, 5.0), ("rest", pose_rest, 8.0), ("phone", pose_phone, 6.0), ("cut", pose_cut, 2.6))[kind]
-        g = self.gaze(key, x, z, head, 1.66 + y) if key and kind != 3 else (0.0, 0.0)
+        name, fn, per = (("idle", IDLE[lk.sex], 5.0), ("rest", pose_rest, 8.0), ("phone", pose_phone, 6.0), ("cut", pose_cut, 2.6))[kind]
+        sz = SIZE[lk.sex]
+        g = self.gaze(key, x, z, head, 1.66 * sz + y) if key and kind != 3 else (0.0, 0.0)
         if kind == 2 and (g[0] or g[1]):                           # (up from the phone)
             g = (g[0], g[1] - 0.42 * min(1.0, abs(g[0]) + abs(g[1])))
         self.human(lk, x, z, head, *self.looped(name, lk, 40, fn, per), y=y, glow=glow, smile=smile + (0.25 if g[0] or g[1] else 0.0), mouth=mouth,
                    gaze=g)
         if kind == 2:
-            self.in_hand(x, z, head, (-0.05, 1.235 + y, 0.335), 0.075, 0.012, 0.15, (30, 34, 44), 0.6)
+            self.in_hand(x, z, head, (-0.05 * sz, 1.235 * sz + y, 0.335 * sz), 0.075, 0.012, 0.15, (30, 34, 44), 0.6)
 
     def sitter(self, lk, x, z, head, seat, kind, y=0.0, glow=0.0, key=None):
         k = ("sit", round(seat, 2), kind)
-        g = self.gaze(key, x, z, head, seat + 0.82, 3.2) if key else (0.0, 0.0)
+        sz = SIZE[lk.sex]
+        g = self.gaze(key, x, z, head, seat + 0.82 * sz, 3.2) if key else (0.0, 0.0)
         if kind == 1 and (g[0] or g[1]):
             g = (g[0], g[1] - 0.40 * min(1.0, abs(g[0]) + abs(g[1])))
         self.human(lk, x, z, head, *self.looped(k, lk, 32, pose_seated(round(seat, 2), kind), 6.0, k), y=y, glow=glow, gaze=g)
         if kind == 1:
-            self.in_hand(x, z, head, (-0.02, seat + SIT_HIP + 0.315, 0.30), 0.075, 0.012, 0.15, (30, 34, 44), 0.8)
+            self.in_hand(x, z, head, (-0.02, seat + (SIT_HIP + 0.315) * sz, -0.06 + 0.36 * sz), 0.075, 0.012, 0.15, (30, 34, 44), 0.8)
 
     def in_hand(self, x, z, head, p, w, d, h, col, tilt=0.0):
         """A little box in somebody's hands, at p (sideways, up, forward), its top leaning forward by tilt."""
@@ -597,7 +633,8 @@ class PeopleMixin:
         J = make_pose(hip=(0.0, 0.0, 0.0), arms=(("ik", (0.2, 0.5, 0.4), (0.9, -0.8, -0.2)), ("ik", (-0.2, 0.5, 0.4), (-0.9, -0.8, -0.2))))
         J = pose_xform(J, c.fpitch, (0.0, 0.0, 0.0))
         cp, sp = math.cos(c.fpitch), math.sin(c.fpitch)
-        oy, oz = -0.765, 0.02                                                          # from the eye to the hip
+        oy, oz = -0.765 * self.me_k, 0.02                                              # from the eye to the hip
+        J["sized"] = True                                                              # (the hands and the knees are where they are)
         hip = (0.0, oy * cp - oz * sp, oy * sp + oz * cp)
         for k in ("hip", "sh", "head"):
             J[k] = tuple(a + b for a, b in zip(J[k], hip))
@@ -654,6 +691,9 @@ class PeopleMixin:
         if kind == "bench":                                     # hips a little behind the middle of the seat (at a
             x, z = x - sn * 0.08, z - cs * 0.08                 # table: nthu/activities.find_seat places them)
         J, props = getattr(self, "pose_" + kind)(st, t, u)
+        k, fit = self.me_k, None                                # (for your size: what you hold comes nearer, too)
+        if k != 1.0:
+            fit, J = None if kind in WORLD_PROPS else resizer(J, k), resize(J, k)
         if "at" in J:                                           # (sitting down on the bed, lying down: beside the stage's place)
             x, z, head = x + J["at"][0], z + J["at"][1], head + J["at"][2]
             cs, sn = math.cos(head), math.sin(head)
@@ -675,7 +715,7 @@ class PeopleMixin:
                 c = tuple(e[i] + fwd[i] * 0.062 - up[i] * 0.030 for i in range(3))
                 self.round.balls.box3(LW(c), side, u3, f3, 0.092, 0.092, 0.235, SOCK)
                 self.round.rod(LW(v_mix(e, m, -0.10)), LW(v_mix(e, m, 0.22)), 0.082, 0.082, SOCK)
-        self.act_props(props, LW, head)
+        self.act_props(props, (lambda p: LW(fit(p))) if fit else LW, head)
         if "doctor" in st:
             self.act_doctor_there(st, kind, t)
         if sleep and st["room"] == "hospital":
@@ -735,7 +775,12 @@ class PeopleMixin:
         J["mouth"] = self.talking(lk) if J["mouth_talk"] else 0.0
         self.rig(J, lk, x, z, head, near=True, smile=0.35)
         cs, sn = math.cos(head), math.sin(head)
-        self.act_props(props, lambda p: (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs), head)
+        fit = resizer(J, SIZE[lk.sex])
+
+        def LW(p):
+            p = fit(p) if SIZE[lk.sex] != 1.0 else p
+            return (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs)
+        self.act_props(props, LW, head)
 
     def doctor_look(self):
         """The doctor of the hospital: a white coat."""
@@ -871,7 +916,7 @@ class PeopleMixin:
             legs = (("ik", (FW, FLOOR_Y + 0.04 * K, 0.0), (0, 0.3, 1.0)), ("ik", (-FW, FLOOR_Y + 0.04 * K, 0.0), (0, 0.3, 1.0)))
             if kind == "rail":                                   # holding the nearest strap
                 sz = min(STRAP_Z, key=lambda z: abs(z + CAB_DZ - pz)) + CAB_DZ
-                arms = (("ik", (0.62 - px, 2.12, sz - pz), (0.4, 0.0, -0.5)), ("fk", 0.08, 0.1, 0.12))
+                arms = (("at", (0.62 - px, 2.12, sz - pz), (0.4, 0.0, -0.5)), ("fk", 0.08, 0.1, 0.12))
                 J = make_pose(hip=hip, lean=0.04, nod=-0.1, arms=arms, legs=legs)
             else:
                 arms = (("ik", (0.10 * K, hip[1] + 0.50 * K, 0.38 * K), (0.5, -0.4, -0.2)),

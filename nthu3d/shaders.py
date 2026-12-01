@@ -236,7 +236,7 @@ def shape_shader(name, verts):
 # A skinned person: `inst` row = who and where (7 texels, humans.Humans.add), `poses` / `dyn` row = the pose (2 texels a
 # bone: quaternion, joint; a negative row number means `dyn`), `rest` = the joints of the model at rest.
 _VERT_PEOPLE = _VERT_HEAD.replace("in vec4 p3d_Color;", """in vec2 p3d_MultiTexCoord0;
-in vec2 mat;                      // layer of `layers`, what it is (SLOT)
+in vec2 mat;                      // layer of `layers`, what it is (SLOT; stubble: 11 + 0.9 x how dense)
 in vec4 bidx;
 in vec4 bwgt;
 in vec3 mblink;
@@ -252,6 +252,8 @@ out vec3 v_uv;
 flat out int v_slot;
 flat out vec3 v_tint;
 flat out vec3 v_hair;
+out float v_dense;
+out vec3 v_fur;
 """) + """
 vec4 bone(int row, int x) {
     return row < 0 ? texelFetch(dyn, ivec2(x, -1 - row), 0) : texelFetch(poses, ivec2(x, row), 0);
@@ -296,11 +298,15 @@ void main() {
     vec4 c7 = texelFetch(inst, ivec2(7, i), 0);           // the head's turn: sideways, down
     g_neck = vec4(0.0, sin(c7.r * 0.2), 0.0, cos(c7.r * 0.2));
     g_head = qmul(vec4(0.0, sin(c7.r * 0.5), 0.0, cos(c7.r * 0.5)), vec4(sin(c7.g * 0.5), 0.0, 0.0, cos(c7.g * 0.5)));
-    int slot = int(mat.y + 0.5);
+    int slot = int(mat.y + 0.01);
+    v_dense = (mat.y - float(slot)) / 0.9;
     vec3 v = p3d_Vertex.xyz + mblink * c3.a + mmouth * c4.a + msmile * c5.b;
-    if (slot == 3 && c6.a > 0.5) {                        // (hair under a hat: pressed flat)
-        vec3 mid = vec3(0.0, 1.72, 0.055);
-        v -= (v - mid) * 0.25 * clamp((p3d_Vertex.y - 1.728) / 0.03, 0.0, 1.0);
+    if ((slot == 3 || slot == 11) && c6.a > 0.5) {        // (hair under a hat: pressed flat)
+        float sz = rest[4].y / 1.657;                      // (how big the body is)
+        vec3 mid = vec3(0.0, 1.72, 0.055) * sz;
+        float hy = p3d_Vertex.y / sz;
+        v -= (v - mid) * (slot == 3 ? 0.25 * clamp((hy - 1.728) / 0.03, 0.0, 1.0) + 0.20 * clamp((hy - 1.745) / 0.02, 0.0, 1.0)
+                                    : 0.03 * clamp((hy - 1.74) / 0.02, 0.0, 1.0));
     }
     vec3 p, m, p2, m2;
     skin(int(floor(b.r + 0.5)), v, p3d_Normal, p, m);
@@ -315,7 +321,7 @@ void main() {
         if (c5.a > 1.5) {                                   // 2: arms and thighs (your own, on a bike)
             keep = (j >= 6 && j <= 8) || (j >= 10 && j <= 13) || j == 16;
             bool left = p3d_Vertex.x > 0.0;
-            to = (j == 14 || j == 15) ? 14 : ((j == 17 || j == 18) ? 17 : (p3d_Vertex.y > 1.02 ? (left ? 6 : 10) : (left ? 13 : 16)));
+            to = (j == 14 || j == 15) ? 14 : ((j == 17 || j == 18) ? 17 : (p3d_Vertex.y > 0.615 * rest[4].y ? (left ? 6 : 10) : (left ? 13 : 16)));
         }
         if (!keep)
             p = bone(int(floor(b.r + 0.5)), to * 2 + 1).xyz;
@@ -333,6 +339,10 @@ void main() {
         float q = code - 4.0 * layer;
         uv += vec2(mod(q, 2.0) * 0.5, 0.5 - floor(q / 2.0) * 0.5);
     }
+    if (slot == 11) {                                       // (short hair on the head's own skin: where in the dots' picture)
+        v_fur = vec3(vec2(p3d_Vertex.x * 0.6 + p3d_Vertex.z, p3d_Vertex.y + p3d_Vertex.x * 0.12) * vec2(11.8, 23.3), layer);
+        layer = c5.r;
+    }
     v_uv = vec3(uv, layer);
     v_slot = slot;
     v_tint = slot == 1 ? c2.rgb : (slot == 2 ? c3.rgb : (slot == 8 ? c6.rgb : c4.rgb));
@@ -346,6 +356,8 @@ in vec3 v_uv;
 flat in int v_slot;
 flat in vec3 v_tint;
 flat in vec3 v_hair;
+in float v_dense;
+in vec3 v_fur;
 
 void main() {
     vec4 t = texture(layers, v_uv);
@@ -361,7 +373,15 @@ void main() {
         if (alpha < 0.05) discard;
         vec3 hc = mix(v_tint, vec3(dot(v_tint, vec3(0.3, 0.59, 0.11))), 0.15);
         base.rgb = (hc * 0.88 + 0.012) * clamp(t.rgb / 0.45, 0.30, 1.22);
-        wrap = 0.25; gloss = 0.10; power = 16.0;
+        wrap = 0.25; gloss = 0.15; power = 18.0;
+    } else if (v_slot == 11) {                             // short hair: dots on the skin, as many as it is dense (far away: a tint)
+        float px = max(length(dFdx(v_fur.xy)), length(dFdy(v_fur.xy))) * 400.0;
+        vec2 q = abs(mod(v_fur.xy + 1.0, 2.0) - 1.0);
+        vec4 d = texture(layers, vec3(0.506 + q.x * 0.488, 0.006 + q.y * 0.238, v_fur.z));
+        float dots = mix(clamp((d.a - (1.0 - v_dense)) / 0.20 + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.08, v_dense), v_dense, clamp(px * 0.30 - 0.25, 0.0, 1.0));
+        vec3 hc = (mix(v_tint, vec3(dot(v_tint, vec3(0.3, 0.59, 0.11))), 0.15) * 0.88 + 0.012) * clamp(d.rgb / 0.45, 0.30, 1.22);
+        base.rgb = mix(t.rgb, hc, dots);
+        wrap = 0.30; gloss = 0.07 - 0.04 * dots; power = 14.0;
     } else if (v_slot == 7) {                              // eyebrows, lashes
         alpha = clamp((t.a - 0.30) / max(fwidth(t.a), 0.22) + 0.5, 0.0, 1.0);
         if (alpha < 0.12) discard;                          // (fine hairs: soft edges)

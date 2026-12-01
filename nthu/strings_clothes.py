@@ -40,7 +40,7 @@ S_CLOTHES = {
     "me_sex": "You are",
     "me_m": "A man",
     "me_f": "A woman",
-    "me_face": "Face",
+    "me_face": "Shape of the face",
     "me_skin": "Skin",
     "me_hair": "Hair",
     "me_hair_col": "Hair colour: {c}",

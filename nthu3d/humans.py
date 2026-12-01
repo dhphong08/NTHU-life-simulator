@@ -27,7 +27,7 @@ from panda3d.core import (Filename, Geom, GeomEnums, GeomNode, GeomTriangles, Ge
                           SamplerState, Texture, TransparencyAttrib)
 from ursina import Entity
 
-from nthu.rig import limb_ik
+from nthu.rig import SIZE, limb_ik, resize
 
 from .meshes import MAIN_MASK, SHADOW_MASK
 from .shaders import blob_shader, people_shader, people_hair_shader
@@ -177,7 +177,7 @@ class Skeleton:
         hip, ax, tilt = P["hip"], P["ax"], P.get("tilt", 0.0)
         lean = math.atan2(ax[2], ax[1]) - tilt
         lean = (lean + math.pi) % (2.0 * math.pi) - math.pi
-        tw = P.get("twist", 0.0)
+        tw, ro = P.get("twist", 0.0), P.get("roll", 0.0)
         base = q_axis(1.0, 0.0, 0.0, tilt)
         q_pel = q_mul(base, q_axis(1.0, 0.0, 0.0, lean * P.get("pelvis", 0.6)))
         q_spi = q_mul(base, q_axis(1.0, 0.0, 0.0, lean))
@@ -185,6 +185,9 @@ class Skeleton:
         if tw:
             q_pel = q_mul(q_pel, q_axis(0.0, 1.0, 0.0, tw))
             q_che = q_mul(q_che, q_axis(0.0, 1.0, 0.0, -tw))
+        if ro:                                                     # (the hips tip, the chest the other way a little)
+            q_pel = q_mul(q_pel, q_axis(0.0, 0.0, 1.0, ro))
+            q_che = q_mul(q_che, q_axis(0.0, 0.0, 1.0, -0.35 * ro))
         p_spi = _add(hip, q_rot(q_pel, off["spine"]))
         p_che = _add(p_spi, q_rot(q_spi, off["chest"]))
         p_nec = _add(p_che, q_rot(q_che, off["neck"]))
@@ -273,7 +276,7 @@ class Humans:
         self.skel = {}
         for sex, J in info["skel"].items():
             sk = self.skel[sex[0]] = DogSkeleton(J) if sex == "dog" else Skeleton(J)
-            sk.bones = self.bones
+            sk.bones, sk.size = self.bones, SIZE.get(sex[0], 1.0)
         self._load_textures(info)
         self.root = Entity(parent=parent, name="humans", ignore=True)
         self.root.hide(SHADOW_MASK)
@@ -418,7 +421,7 @@ class Humans:
             row = self.loops[k] = self.pose_rows
             sk = self.skel[sex]
             for i in range(n):
-                self._row(sk.solve(fn(i / n)), self.pose_data)
+                self._row(sk.solve(resize(fn(i / n), sk.size)), self.pose_data)
             self.pose_rows += n
             self._dirty = True
         return row
@@ -427,9 +430,10 @@ class Humans:
         """A row for a pose of this frame only (a negative number).  change(bones, skeleton): alters the bones."""
         if self.dyn_n >= MAX_DYN:
             return -MAX_DYN
-        bones = self.skel[sex].solve(P)
+        sk = self.skel[sex]
+        bones = sk.solve(resize(P, sk.size))
         if change:
-            change(bones, self.skel[sex])
+            change(bones, sk)
         self._row(bones, self.dyn_data)
         self.dyn_n += 1
         return -self.dyn_n

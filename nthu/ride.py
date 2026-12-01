@@ -18,6 +18,7 @@ BIKE_BB = (0.0, 0.30, -0.10)                   # crank axle (bike-local: x sidew
 BIKE_CL = 0.16                                 # crank length
 BIKE_HEADZ = 0.40                              # where the steering axis crosses the frame
 BIKE_HIP = (0.0, 0.98, -0.30)                  # the rider's hips (on the saddle)
+BIKE_EYE = 1.85                                # ... and eyes
 BIKE_RA, BIKE_FA = (0.0, BIKE_R, -0.58), (0.0, BIKE_R, 0.52)
 GEAR = 2.3                                     # wheel turns per crank turn
 
@@ -51,10 +52,10 @@ def ride_pose(crank, steer, down=False, lean=0.38):
     legs = []
     for side in (1, -1):
         pp = pedal_pos(crank, side)
-        legs.append(("ik", (pp[0], pp[1] + 0.10, pp[2] - 0.12), (0.0, 0.3, 1.0)))
+        legs.append(("at", (pp[0], pp[1] + 0.10, pp[2] - 0.12), (0.0, 0.3, 1.0)))
     if down:
-        legs[0] = ("ik", (0.22, 0.12, -0.22), (0.0, 0.3, 1.0))
-    arms = (("ik", gl, (0.8, -0.6, -0.3)), ("ik", gr, (-0.8, -0.6, -0.3)))
+        legs[0] = ("at", (0.22, 0.12, -0.22), (0.0, 0.3, 1.0))
+    arms = (("at", gl, (0.8, -0.6, -0.3)), ("at", gr, (-0.8, -0.6, -0.3)))
     hip = (0.012 * math.sin(crank), BIKE_HIP[1] - 0.3 * (1.0 - PEOPLE_K), BIKE_HIP[2])   # (people are small: rig.PEOPLE_K)
     return make_pose(hip=hip, lean=lean, nod=-0.2, turn=steer * 0.8, arms=arms, legs=tuple(legs))
 
@@ -106,6 +107,12 @@ WAY_DOWN = [(0.0, UP_SEAT[0], UP_SEAT[1], UP_SIT, (UP_SEAT[0], UP_SEAT[1] + 10.0
             (2.2, -0.32, _cab(-1.45), BUS_EYE, None),
             (2.75, -0.32, _cab(1.3), BUS_EYE, None),                    # up the aisle
             (3.1, -0.95, BUS_DOOR_Z, BUS_EYE, (-1.8, BUS_DOOR_Z))]       # at the door
+
+
+def lower_eye(eye, k):
+    """The height of the eyes on the bus (made for a man) for somebody k times as big, standing or sitting."""
+    up = clampf((eye - BUS_EYE) / (UP_STAND - BUS_EYE), 0.0, 1.0)
+    return eye - (1.0 - k) * (EYE_H + (SEATED_EYE - EYE_H) * up)
 
 
 def way_at(keys, s, W):
@@ -309,7 +316,7 @@ class RideMixin:
         old = self.bus_vis
         if old and (info["inside"] != old["inside"] or info["upper"] != old.get("upper")):
             self.fade = max(self.fade, 0.5 if info["inside"] != old["inside"] else 0.35)   # a blink at the door / stairs
-        info["c"], info["h"], info["eye"] = c, h, eye
+        info["c"], info["h"], info["eye"] = c, h, lower_eye(eye, self.me_k)
         info["frac"] = clampf((t - pre) / drive, 0.0, 1.0)
         self.bus_vis = info
         self.pl_pos = (pos[0], pos[1])

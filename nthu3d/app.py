@@ -32,7 +32,7 @@ from nthu.interiors import CHURCH_PEW_Y, int_free
 from nthu.npcs import NpcMixin
 from nthu.paths import add_blocker, path_at
 from nthu.place import LocationMixin
-from nthu.ride import RideMixin
+from nthu.ride import BIKE_EYE, RideMixin
 from nthu.rig import SEATED_EYE
 from nthu.savegame import SaveMixin
 from nthu.sim import Sim
@@ -314,20 +314,21 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
             self.pl_head = c.fyaw + math.pi
         bike_on = (bool(self.anim) and mode == "ubike") or (self.biking and not self.anim and not self.inside and not self.act)
         self.track_bike(dt, bike_on)
+        k = self.me_k                                           # (a woman's eyes are lower)
         if self.bus_vis:
             base = self.bus_vis["eye"]
         elif self.anim:
-            base = {"ubike": 1.85}.get(mode, EYE_H)
+            base = BIKE_EYE - SEATED_EYE * (1.0 - k) if mode == "ubike" else EYE_H * k
         elif self.fall_t > 0:
             base = 0.42
         elif self.seated is not None:                           # (on a pew or a lake bench: as big as everybody)
-            base = (CHURCH_PEW_Y if isinstance(self.seated, tuple) else BENCH_SEAT_Y) + SEATED_EYE
+            base = (CHURCH_PEW_Y if isinstance(self.seated, tuple) else BENCH_SEAT_Y) + SEATED_EYE * k
         elif self.ground_sit:
-            base = SIT_EYE
+            base = SIT_EYE * k
         elif self.biking:
-            base = 1.85
+            base = BIKE_EYE - SEATED_EYE * (1.0 - k)
         else:
-            base = EYE_H
+            base = EYE_H * k
         if self.bus_vis:
             self.eye_h = base
         else:

@@ -4,7 +4,7 @@ import math
 import random
 
 from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, int_free, ROOMS
-from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, v_add
+from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
 from .util import smooth
@@ -92,6 +92,8 @@ ACT_WORDS = {"write": ["E=mc2", "f(x)", "x+y", "A+", "42", "a2+b2"],
 K = PEOPLE_K                                    # (how big people are: what is held in the hands, or near the body,
 #                                                 is placed for that size; tables, counters and seats are not)
 KW = WIDTH_K                                    # (... and how wide: where the feet go sideways, under the hips)
+WORLD_PROPS = {"write", "game", "type", "class", "eat", "work", "paper", "pingpong"}   # (what is used lies on a table: it
+#                                                 does not come nearer to a smaller body, like what is in the hands)
 
 
 def sit_legs(zf=0.5):
@@ -173,7 +175,8 @@ class ActMixin:
         _d, sx, sz, (d, nx, nz, tp) = best
         head = math.atan2(nx - sx, nz - sz)
         reach = max(0.35, d)
-        shift = max(-0.08, min(0.2, reach - 0.30))             # (people are small: they sit up to the front of the
+        small = 1.0 - self.me_k
+        shift = max(-0.08, min(0.2 + 0.5 * small, reach - 0.30 + 1.3 * small))     # (people are small: they sit up to the front of the
         sx, sz = sx + math.sin(head) * shift, sz + math.cos(head) * shift      # chair, near the table, to reach it)
         return dict(pos=(sx, sz), head=head, reach=reach - shift, top_y=tp[6] + tp[4], seat_h=0.5)
 
@@ -298,7 +301,9 @@ class ActMixin:
                     pos = (n[0] + math.sin(h) * 2.0, n[1] + math.cos(h) * 2.0)
                     head = h + math.pi
                 reach, top = self.counter_ahead(key, pos, head)
-                st.update(pos=pos, head=head, reach=reach, top_y=top)
+                step = min(1.0 - self.me_k, max(0.0, reach - 0.34))      # (a smaller person stands nearer to it)
+                pos = (pos[0] + math.sin(head) * step, pos[1] + math.cos(head) * step)
+                st.update(pos=pos, head=head, reach=reach - step, top_y=top)
                 return st
         pos, head = walk, self.player_facing()
         if key:
@@ -311,13 +316,18 @@ class ActMixin:
         return st
 
     # ---------- the poses ----------
+    @property
+    def stoop(self):
+        """How much farther somebody smaller bends over a table, to reach what lies on it."""
+        return 2.0 * (1.0 - self.me_k)
+
     def pose_write(self, st, t, u):
         R, TY = st["reach"], st["top_y"]
-        lean, nod = 0.46 + 0.03 * math.sin(t * 0.9), 0.62 + 0.1 * math.sin(t * 0.6)
+        lean, nod = 0.46 + 0.03 * math.sin(t * 0.9) + self.stoop, 0.62 + 0.1 * math.sin(t * 0.6)
         wr = (-0.12 + 0.09 * math.sin(t * 6.0), TY + 0.09, R + 0.30 + 0.04 * math.cos(t * 8.0))
         lh = (0.30, TY + 0.09, R + 0.26)
         J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod,
-                      arms=(("ik", lh, (0.5, -1.0, -0.3)), ("ik", wr, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+                      arms=(("at", lh, (0.5, -1.0, -0.3)), ("at", wr, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
         pencil = ("bar", (wr[0], wr[1] - 0.04, wr[2] + 0.03), (wr[0] + 0.02, TY + 0.035, wr[2] + 0.16), 0.014, (240, 200, 50))
         props = [("box", 0.0, R + 0.34, 0.46, 0.34, 0.03, TY, (240, 238, 226)),
                  ("box", -0.55, R + 0.30, 0.26, 0.2, 0.1, TY, (200, 90, 70)), ("box", -0.55, R + 0.30, 0.24, 0.18, 0.1, TY + 0.1, (70, 110, 190)),
@@ -328,26 +338,27 @@ class ActMixin:
         R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
         win = u > 0.86
         hit = 0.014 * math.sin(t * 19.0)
+        mx = -0.42 * self.me_k ** 3                             # (where the mouse is: within reach of shorter arms)
         if win:                                                 # victory!
             w = 0.5 + 0.5 * math.sin(t * 9.0)
             J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=-0.12, nod=-0.25, mouth=1.0,
                           arms=(("fk", 2.7 + 0.3 * w, 0.4, 0.2), ("fk", 2.7 + 0.3 * (1 - w), 0.4, 0.2)), legs=sit_legs(0.5))
         else:
-            lean, nod = 0.34 + 0.05 * math.sin(t * 2.7), 0.12 + 0.07 * math.sin(t * 3.1)
+            lean, nod = 0.34 + 0.05 * math.sin(t * 2.7) + self.stoop, 0.12 + 0.07 * math.sin(t * 3.1)
             lh = (0.22, TY + 0.09 + hit, R + 0.30)
-            rh = (-0.42 + 0.05 * math.sin(t * 2.3), TY + 0.09, R + 0.34 + 0.05 * math.cos(t * 2.9))
+            rh = (mx + 0.05 * math.sin(t * 2.3), TY + 0.09, R + 0.34 + 0.05 * math.cos(t * 2.9))
             J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod, mouth=0.5 + 0.5 * math.sin(t * 4.0),
-                          arms=(("ik", lh, (0.5, -1.0, -0.3)), ("ik", rh, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+                          arms=(("at", lh, (0.5, -1.0, -0.3)), ("at", rh, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
         props = [("box", 0.12, R + 0.32, 0.46, 0.15, 0.025, TY, (40, 40, 48)),          # keyboard
-                 ("egg", -0.42, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
+                 ("egg", mx, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
         return J, props
 
     def pose_type(self, st, t, u):
         R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
         hit = 0.012 * math.sin(t * 17.0)
-        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.34, nod=0.28 + 0.05 * math.sin(t * 1.3),
-                      arms=(("ik", (0.2, TY + 0.09 + hit, R + 0.34), (0.5, -1.0, -0.3)),
-                            ("ik", (-0.2, TY + 0.09 - hit, R + 0.34), (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.34 + self.stoop, nod=0.28 + 0.05 * math.sin(t * 1.3),
+                      arms=(("at", (0.2, TY + 0.09 + hit, R + 0.34), (0.5, -1.0, -0.3)),
+                            ("at", (-0.2, TY + 0.09 - hit, R + 0.34), (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
         props = []
         if not st.get("monitor"):                               # a laptop on the table
             props += [("box", 0.0, R + 0.38, 0.5, 0.34, 0.03, TY, (150, 154, 164)),
@@ -362,10 +373,10 @@ class ActMixin:
         hand = 2.0 < ph < 2.9                                   # now and then he raises his hand
         look = 1.2 < ph < 3.0
         wr = (-0.1 + 0.08 * math.sin(t * 6.0), TY + 0.09, R + 0.28)
-        right = ("fk", 2.9, 0.12, 0.15 + 0.2 * math.sin(t * 8.0)) if hand else ("ik", wr, (-0.5, -1.0, -0.3))
-        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.2 if look else 0.4, nod=-0.05 if look else 0.55,
+        right = ("fk", 2.9, 0.12, 0.15 + 0.2 * math.sin(t * 8.0)) if hand else ("at", wr, (-0.5, -1.0, -0.3))
+        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=(0.2 if look else 0.4) + self.stoop, nod=-0.05 if look else 0.55,
                       turn=0.25 * math.sin(t * 0.9) if look else 0.0,
-                      arms=(("ik", (0.28, TY + 0.09, R + 0.24), (0.5, -1.0, -0.3)), right), legs=sit_legs(0.5))
+                      arms=(("at", (0.28, TY + 0.09, R + 0.24), (0.5, -1.0, -0.3)), right), legs=sit_legs(0.5))
         props = [("box", 0.0, R + 0.30, 0.4, 0.3, 0.03, TY, (240, 238, 226))]
         return J, props
 
@@ -373,15 +384,15 @@ class ActMixin:
         R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
         cyc = (t * 0.9) % 1.0                                   # 0 = spoon in the bowl, 0.5 = at the mouth
         k = smooth(min(cyc, 1.0 - cyc) * 2.0)
-        lean = 0.30 - 0.12 * k
+        lean = 0.30 - 0.12 * k + self.stoop
         J0 = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k)
         bowl = (0.08, TY + 0.14, R + 0.34)
-        mouth = at_mouth(J0)
+        mouth = at_mouth(resize(J0, self.me_k))
         tgt = (bowl[0] + (mouth[0] - bowl[0]) * k, bowl[1] + (mouth[1] - bowl[1]) * k, bowl[2] + (mouth[2] - bowl[2]) * k)
         full = u > 0.9
         J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k, mouth=(1.0 if 0.35 < k < 0.8 else 0.0),
                       eyes=0.0 if full else 1.0,
-                      arms=(("ik", (0.3, TY + 0.1, R + 0.22), (0.5, -1.0, -0.3)), ("ik", tgt, (-0.5, -1.0, -0.2))), legs=sit_legs(0.5))
+                      arms=(("at", (0.3, TY + 0.1, R + 0.22), (0.5, -1.0, -0.3)), ("at", tgt, (-0.5, -1.0, -0.2))), legs=sit_legs(0.5))
         props = [("box", 0.0, R + 0.34, 0.5, 0.34, 0.025, TY, (190, 70, 60)),
                  ("cyl", 0.08, R + 0.34, 0.13, 0.03, TY + 0.025, (236, 236, 230)), ("egg", 0.08, TY + 0.075, R + 0.34, 0.23, 0.10, 0.23, (245, 245, 240)),
                  ("cyl", 0.08, R + 0.34, 0.19, 0.012, TY + 0.112, (222, 160, 70)),                        # the bowl, the spoon
@@ -430,9 +441,10 @@ class ActMixin:
         R, TY = st["reach"], st["top_y"]
         sl = (t * 0.55) % 1.0                                   # goods slide along the counter, he scans them
         sx = 0.8 - 1.6 * sl
-        J = make_pose(lean=0.12, nod=0.3 + 0.1 * math.sin(t * 3.0), mouth=0.0,
-                      arms=(("ik", (0.25, TY + 0.1, R + 0.12), (0.5, -1.0, -0.3)),
-                            ("ik", (sx * 0.5 - 0.05, TY + 0.1, R + 0.15 + 0.03 * math.sin(t * 9.0)), (-0.5, -1.0, -0.3))))
+        k = self.me_k ** 2                                      # (shorter arms)
+        J = make_pose(lean=0.12 + self.stoop, nod=0.3 + 0.1 * math.sin(t * 3.0), mouth=0.0,
+                      arms=(("at", (0.25 * k, TY + 0.1, R + 0.12), (0.5, -1.0, -0.3)),
+                            ("at", (sx * 0.5 * k - 0.05, TY + 0.1, R + 0.15 * k + 0.03 * math.sin(t * 9.0)), (-0.5, -1.0, -0.3))))
         cols = [(220, 70, 60), (70, 130, 210), (230, 190, 60), (80, 170, 100)]
         props = [("box", sx + i * 0.45, R + 0.12, 0.2, 0.16, 0.2, TY, cols[(i + int(t * 0.55)) % 4])
                  for i in range(3) if -0.8 < sx + i * 0.45 < 0.8]
@@ -443,9 +455,9 @@ class ActMixin:
         R, TY = st["reach"], st["top_y"]
         ph = (t / 1.8) % 1.0
         ext = math.sin(min(ph, 1.0) * math.pi)                  # hand the form over, take it back
-        hand = (0.05, TY + 0.14, R * 0.3 + 0.45 * ext + 0.1)
-        J = make_pose(lean=0.1 + 0.08 * ext, nod=0.15, mouth=0.0,
-                      arms=(("ik", (0.25, TY + 0.1, R + 0.1), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.3))))
+        hand = (0.05, TY + 0.14, R * 0.3 + (0.45 * ext + 0.1) * self.me_k ** 2)
+        J = make_pose(lean=0.1 + 0.08 * ext + self.stoop, nod=0.15, mouth=0.0,
+                      arms=(("at", (0.25, TY + 0.1, R + 0.1), (0.5, -1.0, -0.3)), ("at", hand, (-0.5, -1.0, -0.3))))
         props = [("box", hand[0], hand[2] + 0.06, 0.26, 0.2, 0.01, hand[1] + 0.0, (246, 246, 240)),
                  ("box", -0.35, R + 0.1, 0.2, 0.16, 0.012, TY, (246, 246, 240))]
         if 0.78 < ph < 0.9:
@@ -560,7 +572,7 @@ class ActMixin:
         swing = max(0.0, 1.0 - tri * 5.0)                       # the stroke, as the ball comes back
         hand = (-0.30 * K + 0.22 * K * swing, 0.95, 0.30 * K + 0.18 * K * swing)
         J = make_pose(hip=(0.0, STAND_HIP - 0.05, 0.0), lean=0.22, nod=0.25, turn=-0.25 + 0.3 * swing,
-                      arms=(("ik", kk(0.22, 1.0, 0.3), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.2))),
+                      arms=(("ik", kk(0.22, 1.0, 0.3), (0.5, -1.0, -0.3)), ("at", hand, (-0.5, -1.0, -0.2))),
                       legs=((("ik", kf(0.26, 0.04, 0.12), (0.0, 0.3, 1.0))), (("ik", kf(-0.26, 0.04, -0.08), (0.0, 0.3, 1.0)))))
         bx, bz, by = hand[0] * (1.0 - tri), hand[2] + 0.1 + (3.3 - hand[2]) * tri, 0.86 + 0.3 * math.sin(tri * math.pi)
         py = hand[1] + 0.09
@@ -647,11 +659,11 @@ class ActMixin:
         dur = st.get("dur", 6.4)
         k = smooth((t - 0.3) / 0.5) * (1.0 - smooth((t - dur * 0.40) / 0.5))
         spot = smooth((t - dur * 0.20) / 0.3)
-        chest = (0.10 - 0.14 * spot, 1.27 - 0.07 * spot, 0.62)
+        chest = (0.10 - 0.14 * spot, (1.27 - 0.07 * spot) * self.me_k, 0.62)
         rest = (-0.16, 1.06, 0.26)
         hand = tuple(r + (c - r) * k for r, c in zip(rest, chest))
         J = make_pose(lean=0.05 + 0.13 * k, nod=0.10 + 0.12 * k + 0.05 * math.sin(t * 3.0) * (1.0 - k), turn=0.0,
-                      arms=(("ik", (0.17, 1.05, 0.26), (0.6, -1.0, -0.4)), ("ik", hand, (-0.7, -0.7, -0.3))), palm=(None, -0.3))
+                      arms=(("ik", (0.17, 1.05, 0.26), (0.6, -1.0, -0.4)), ("at", hand, (-0.7, -0.7, -0.3))), palm=(None, -0.3))
         J["mouth_talk"] = not (0.2 < k)
         neck = v_add(J["sh"], J["ax"], 0.02)
         tube, col = [], (44, 48, 60)                            # the stethoscope: round the neck, down, to the hand
@@ -708,10 +720,10 @@ class ActMixin:
         return swing, lie, pull, smooth(o / 0.35), smooth((o - 0.15) / 0.75), smooth((o - 0.7) / 0.4) * (1.0 - smooth((o - 1.35) / 0.4))
 
     def bed_cover(self, st, t, dur):
-        """How the blanket lies (nthu3d/bed.py): its upper edge, whether somebody lies under it, the breath."""
+        """How the blanket lies (nthu3d/bed.py): its upper edge, whether somebody lies under it, the breath, how big you are."""
         _swing, lie, pull, _wake, sit, _stretch = self.bed_times(st, t, dur)
         edge = 0.58 - 1.44 * pull                               # from the foot of the bed up to the shoulders
-        return (edge + (0.50 * sit if sit else 0.0), max(pull, lie), math.sin(t * 1.9) * (1.0 - sit))
+        return (edge + (0.50 * sit if sit else 0.0), max(pull, lie), math.sin(t * 1.9) * (1.0 - sit), self.me_k)
 
     def pose_sleep(self, st, t, u):
         dur = st.get("dur", 6.0)
@@ -759,7 +771,7 @@ class ActMixin:
         J["asleep"] = asleep
         J["socks"] = tilt + toes
         # where the hips are on the bed and which way you face: from its edge (facing out) to its middle (facing the foot)
-        J["at"] = (0.62 * (1.0 - turn), -0.46 + 0.10 * (1.0 - turn), math.pi / 2 * (1.0 - turn))
+        J["at"] = (0.62 * (1.0 - turn), -0.46 + 0.10 * (1.0 - turn) - 0.72 * (1.0 - self.me_k) * turn, math.pi / 2 * (1.0 - turn))
         return J, []
 
     # ---------- running a scene (nthu3d/people.py draws it, nthu3d/ui.py shows its title and progress) ----------

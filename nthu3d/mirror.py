@@ -15,6 +15,7 @@ from panda3d.core import (BitMask32, Camera as PandaCamera, CullFaceAttrib, Plan
 from ursina import application, camera, held_keys, mouse, window
 
 from nthu.interiors import ROOMS, SALON_SEAT
+from nthu.rig import SIZE as BODY_SIZE
 from nthu.wardrobe import BARE_LEGS, HAT_COLORS, rgb, split
 
 from .coords import U, cam_rotation, hfov
@@ -39,7 +40,7 @@ class MirrorMixin:
             pre = f"me_{me['sex']}_"
             top, tcol = split(outfit["top"])
             bot, bcol = split(outfit["trousers"])
-            extra = [f"{pre}face{me['face']}", f"{pre}hair_{me['hair']}"]
+            extra = [f"{pre}face_{me['face']}_{me['skin']}", f"{pre}hair_{me['hair']}"]
             if outfit["shoes"]:                        # (none in bed)
                 extra.append(f"{pre}shoe_{outfit['shoes']}")
             if top == "overalls":                      # (they are the trousers too, in the colour of the top)
@@ -97,7 +98,8 @@ class MirrorMixin:
         sit = m["place"] == "salon"
         far = 1.78 if sit else VIEW_FAR
         dist = far + (VIEW_NEAR - far) * k
-        y, pitch = (1.12 + 0.22 * k, 0.05 * (1.0 - k)) if sit else (1.22 + 0.42 * k, 0.085 * (1.0 - k))
+        sz = BODY_SIZE[m["look"]["sex"]]
+        y, pitch = (1.12 + 0.22 * k - 0.8 * (1.0 - sz), 0.05 * (1.0 - k)) if sit else ((1.22 + 0.42 * k) * sz, 0.085 * (1.0 - k))
         fx, fz = math.sin(head), math.cos(head)
         vfov = 40.0
         half = math.tan(math.radians(vfov / 2)) * dist * window.aspect_ratio       # (half the screen's width, at you)
@@ -112,7 +114,7 @@ class MirrorMixin:
         camera.fov = hfov(vfov, window.aspect_ratio)
 
     def draw_mirror(self):
-        from .people import pose_idle, pose_seated
+        from .people import IDLE, pose_seated
         m = self.mirror
         _room, x, z, head = MIRRORS[m["place"]]
         lk = self.my_look(m["try_on"], m["look"])
@@ -120,7 +122,7 @@ class MirrorMixin:
             key = ("sit", 0.5, 0)
             loop = self.looped(key, lk, 32, pose_seated(0.5, 0), 6.0, key)
         else:
-            loop = self.looped("idle", lk, 40, pose_idle, 5.0)
+            loop = self.looped("idle", lk, 40, IDLE[lk.sex], 5.0)
         self.human(lk, x, z, head + m["spin"], *loop, smile=0.55, near=True)
 
     # ================= the glass =================
@@ -206,12 +208,12 @@ class MirrorMixin:
         """You, for the mirror to show."""
         if not getattr(self, "_mirror_now", None) or not self.cam.fp:
             return
-        from .people import TAU, pose_idle, pose_walk
+        from .people import IDLE, WALK, walk_round
         lk = self.my_look(self.outfit, self.me)
         x, z = self.pl_pos
         head = self.cam.fyaw + math.pi
         if self.moving and self.seated is None:
-            loop = (self.frame_of("walk", lk, 48, pose_walk, self.pl_phase / TAU * 0.5),)
+            loop = (self.frame_of("walk", lk, 48, WALK[lk.sex], walk_round(lk.sex, self.pl_phase * 0.5)),)
         else:
-            loop = self.looped("idle", lk, 40, pose_idle, 5.0)
+            loop = self.looped("idle", lk, 40, IDLE[lk.sex], 5.0)
         self.human(lk, x, z, head, *loop, smile=0.3, near=True, gaze=(0.0, max(-0.5, min(0.6, self.cam.fpitch))), y=self.jump_y)

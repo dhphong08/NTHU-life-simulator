@@ -49,13 +49,15 @@ def limb_ik(root, target, l1, l2, bend):
     return (root, mid, v_add(root, dn, dc))
 
 
-# Everybody's size (the player too): HEIGHT tall, the eyes at EYE (the first-person camera: camera.EYE_H).  BODY = the
+# A man's size (the player too): HEIGHT tall, the eyes at EYE (the first-person camera: camera.EYE_H).  BODY = the
 # lengths of the bones at size 1, people are PEOPLE_K big: the proportions of the body models (nthu3d/humans.py - a real
 # body: the hip joints at 0.945 m, the shoulders at 1.44 m, 39 cm apart, one person well within one bus seat).  The head
 # is HEAD_S big (its eyes 0.03 x HEAD_S above its middle) on a neck NECK long.  The world (seats, desks, bikes) keeps its
-# size, so a pose's hip and its ("ik", target) points stay where they are given.
+# size, so a pose's hip and its ("ik", target) points stay where they are given.  Women are SIZE["f"] as big (1.70 m, the
+# eyes at 1.58 m): every pose is made for a man, resize() fits it to a smaller body.
 BODY = dict(torso=0.6215, uarm=0.292, farm=0.389, thigh=0.4868, shin=0.5001)      # (farm: from the elbow to the palm)
 HEIGHT, EYE = 1.83, 1.70
+SIZE = {"m": 1.0, "f": 1.70 / 1.83}              # (the models of nthu3d/assets/people.bin are this big)
 PEOPLE_K = 0.893                               # lengths: the top of the torso at 1.50 m
 WIDTH_K = 0.55                                 # widths
 SHOULDER_W, SHOULDER_D = 0.353, 0.063          # the shoulder joints: sideways (x WIDTH_K) / below the top of the torso (x PEOPLE_K)
@@ -69,11 +71,12 @@ SIT_HIP = 0.11                                 # the hip of somebody sitting: th
 SEATED_EYE = SIT_HIP + BODY["torso"] * PEOPLE_K + NECK + 0.03 * HEAD_S    # the eyes of somebody sitting, above the seat
 
 def make_pose(hip=None, lean=0.0, nod=0.0, turn=0.0, arms=None, legs=None, eyes=1.0, mouth=0.0, size=PEOPLE_K, feet=(0.0, 0.0),
-              twist=0.0, palm=(None, None)):
+              twist=0.0, palm=(None, None), roll=0.0):
     """Joints of a person in local space (x sideways, y up, z forward).  arms / legs: (left, right) where each side is
-    ("fk", pitch, roll, flex) or ("ik", target, bend).  size: how big the body is (its limbs, torso, shoulders, head;
-    the joints are where they are - hip None = standing on the ground).  feet: how much the (left, right) foot points
-    down; twist: the hips turn this way, the shoulders the other; palm: how far a hand turns its palm down (None: as it
+    ("fk", pitch, roll, flex) or ("ik", target, bend) - or ("at", target, bend): the target is a thing of the world (a
+    table, a handlebar), it stays there for a smaller body too.  size: how big the body is (its limbs, torso, shoulders,
+    head; the joints are where they are - hip None = standing on the ground).  feet: how much the (left, right) foot points
+    down; twist: the hips turn this way, the shoulders the other; roll: the right hip sinks; palm: how far a hand turns its palm down (None: as it
     comes).  nthu3d/humans.py bends the body model into it."""
     k = size
     kw, kn = WIDTH_K * k / PEOPLE_K, k / PEOPLE_K
@@ -85,7 +88,7 @@ def make_pose(hip=None, lean=0.0, nod=0.0, turn=0.0, arms=None, legs=None, eyes=
     hf = v_add((f0[0] * math.cos(p), 0.0, f0[2] * math.cos(p)), (0.0, -1.0, 0.0), math.sin(p))
     hu = v_add((0.0, math.cos(p), 0.0), f0, math.sin(p))
     J = dict(hip=hip, sh=sh, ax=ax, hf=hf, hu=hu, head=v_add(sh, hu, NECK * kn), eyes=eyes, mouth=mouth,
-             feet=feet, twist=twist, palm=palm)
+             feet=feet, twist=twist, palm=palm, roll=roll)
     up = (ANKLE - FOOT_Y * PEOPLE_K) * kn                           # (from a foot's target to its ankle)
 
     def limb(spec, root, l1, l2, side, dy=0.0):
@@ -95,11 +98,45 @@ def make_pose(hip=None, lean=0.0, nod=0.0, turn=0.0, arms=None, legs=None, eyes=
     arms = arms or (("fk", 0.08, 0.10, 0.12), ("fk", 0.08, 0.10, 0.12))
     legs = legs or ((("ik", (0.2 * kw, FOOT_Y * k, 0.0), (0.0, 0.3, 1.0))), (("ik", (-0.2 * kw, FOOT_Y * k, 0.0), (0.0, 0.3, 1.0))))
     J["fk"] = (arms[0][0] == "fk", arms[1][0] == "fk")
+    J["fixed"] = tuple(spec[0] == "at" for spec in (*arms, *legs))
     for name, side, spec in (("armL", 1.0, arms[0]), ("armR", -1.0, arms[1])):
         J[name] = limb(spec, v_add(sh, (side * SHOULDER_W * kw, -SHOULDER_D * k, 0.0)), BODY["uarm"] * k, BODY["farm"] * k, side)
     for name, side, spec in (("legL", 1.0, legs[0]), ("legR", -1.0, legs[1])):
         J[name] = limb(spec, (hip[0] + side * 0.2 * kw, hip[1], hip[2]), BODY["thigh"] * k, BODY["shin"] * k, side, up)
+    low = min(J["legL"][2][1], J["legR"][2][1])                     # standing on the ground (at this height), or sitting (None)
+    J["ground"] = low - ANKLE * kn if hip[1] - low > 0.88 * (STAND_HIP - ANKLE) * kn else None
     return J
+
+
+def resizer(J, k):
+    """-> f(point): where a point near the body in pose J (its hand, what it holds) is for a body k times as big: nearer to
+    the ground it stands on, or to the hips on their seat."""
+    if J["ground"] is not None:
+        g = J["ground"]
+        return lambda p: (p[0] * k, g + (p[1] - g) * k, p[2] * k)
+    hx, hy, hz = J["hip"]
+    y0 = hy - SIT_HIP * (1.0 - k)
+    return lambda p: (hx + (p[0] - hx) * k, y0 + (p[1] - hy) * k, hz + (p[2] - hz) * k)
+
+
+def resize(J, k):
+    """The pose J for a body k times as big (what it was made for, if k is 1 or it has been done)."""
+    if k == 1.0 or J.get("sized"):
+        return J
+    f, fixed = resizer(J, k), J["fixed"]
+    out = dict(J, sized=True)
+    for n in ("hip", "sh", "head"):
+        out[n] = f(J[n])
+    for i, n in enumerate(("armL", "armR", "legL", "legR")):
+        a, b, e = J[n]
+        if fixed[i]:
+            end = (e[0], e[1] - (ANKLE * (1.0 - k) if i > 1 else 0.0), e[2])
+        elif i > 1 and J["ground"] is None:                         # (sitting: the feet stay on the ground, or where they lie)
+            end = (f(e)[0], e[1] - ANKLE * (1.0 - k), f(e)[2])
+        else:
+            end = f(e)
+        out[n] = (f(a), f(b), end)
+    return out
 
 def pose_xform(J, a, off):
     """Turn a pose about the sideways axis by angle a (-pi/2 = lying on the back) and move it by off."""

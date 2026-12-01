@@ -4,10 +4,13 @@ base mesh, targets, skins, clothes and hair - http://www.makehumancommunity.org 
 
     (c) 2001-2021 the MakeHuman team: Data Collection AB, Joel Palmius, Jonas Hauquier and others; released as CC0.
 
-What was done with them for this game: 16 people were put together and dressed, scaled to 1.83 m (eyes at 1.70 m), given
+What was done with them for this game: 16 people were put together and dressed, scaled to 1.83 m (women 1.70 m), given
 19 bones and 4 levels of detail; the logos were taken off the shirts and NTHU printed on some; the clothes and the hair
 were made grey, so that the game can colour them (the *_a.jpg pictures say where); the rucksack and the spectacles are new.  The player's clothes
 (me_*: tops, trousers, shoes, a hat) are the same clothes in separate pieces.
+
+The player's hairstyles (me_*_hair_* and hair_new.jpg) were drawn by a program for this game; the shapes of the
+player's face are MakeHuman's targets.
 
 clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game; blossom.png (the flowers and leaves of the
 trees: nthu3d/blossom.py) was drawn by a program for it.
