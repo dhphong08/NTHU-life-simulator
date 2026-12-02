@@ -34,7 +34,8 @@ from .meshes import MAIN_MASK, SHADOW_MASK
 from .shaders import blob_shader, people_shader, people_hair_shader
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-LOD_DIST = (4.5, 13.0, 30.0)                   # metres: how far each level of detail is used (the last one beyond)
+LOD_DIST = (4.5, 8.0, 18.0)                    # metres: how far each level of detail is used (the last one beyond; the
+                                               #  middle and far ones nearer than before: a crowd draws a fifth faster)
 HAIR_DIST = (2.2, 4.8)                         # ... of somebody's face (the first) and hair (beyond LOD_DIST[1] face and
                                                #  hair are one simple piece)
 MAX_PEOPLE, MAX_DYN = 256, 96                  # people drawn / poses worked out in one frame
@@ -480,6 +481,10 @@ class Humans:
         if look.far:                                                # (somebody else's head)
             if lv > 1:
                 self._put(look.far, lv - 2, rec)
+                if lv == 2:                                         # (glasses: still seen at that distance)
+                    for e in look.extra:
+                        if e.endswith("_glasses"):
+                            self._put(e, 0, rec)
             else:
                 hd = min(1, lv) if near else 0 if d2 < HAIR_DIST[0] ** 2 else 1 if d2 < HAIR_DIST[1] ** 2 else 2
                 for e in look.extra:

@@ -89,7 +89,7 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
     def __init__(self, window_type="onscreen", size=(1200, 720)):
         # (development_mode=False would force fullscreen behind Settings' back: keep it on and switch its tools off
         #  below; the game goes fullscreen below through set_display_mode, so Settings -> Window can undo it)
-        loadPrcFileData("", "framebuffer-multisample 1\nmultisamples 4")        # (smooth edges: 4 samples a pixel)
+        loadPrcFileData("", "framebuffer-multisample 1\nmultisamples 2")        # (smooth edges: 2 samples a pixel)
         self.ursina = Ursina(title="NTHU Life Simulator 3D", borderless=False, size=size, vsync=_vsync_ok(),
                              window_type=window_type, development_mode=True)
         self.onscreen = window_type == "onscreen"

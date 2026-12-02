@@ -270,7 +270,8 @@ vec4 qmul(vec4 a, vec4 b) {
 
 vec4 g_head, g_neck;                                       // (how the head and the neck are turned: to look at you)
 
-void skin(int row, vec3 v, vec3 n, out vec3 p, out vec3 m) {
+void skin(int row, int row2, float t, vec3 v, vec3 n, out vec3 p, out vec3 m) {
+    // (between two poses: each bone is blended first, so the body is worked out once instead of twice)
     p = vec3(0.0);
     m = vec3(0.0);
     for (int i = 0; i < 4; i++) {
@@ -278,9 +279,15 @@ void skin(int row, vec3 v, vec3 n, out vec3 p, out vec3 m) {
         if (w > 0.0) {
             int b = int(bidx[i] + 0.5);
             vec4 q = bone(row, b * 2);
+            vec3 o = bone(row, b * 2 + 1).xyz;
+            if (t > 0.001) {
+                vec4 q2 = bone(row2, b * 2);
+                q = normalize(mix(q, dot(q, q2) < 0.0 ? -q2 : q2, t));
+                o = mix(o, bone(row2, b * 2 + 1).xyz, t);
+            }
             if (b == 4) q = qmul(q, g_head);
             else if (b == 3) q = qmul(q, g_neck);
-            p += w * (turn(q, v - rest[b].xyz) + bone(row, b * 2 + 1).xyz);
+            p += w * (turn(q, v - rest[b].xyz) + o);
             m += w * turn(q, n);
         }
     }
@@ -308,13 +315,8 @@ void main() {
         v -= (v - mid) * (slot == 3 ? 0.25 * clamp((hy - 1.728) / 0.03, 0.0, 1.0) + 0.20 * clamp((hy - 1.745) / 0.02, 0.0, 1.0)
                                     : 0.03 * clamp((hy - 1.74) / 0.02, 0.0, 1.0));
     }
-    vec3 p, m, p2, m2;
-    skin(int(floor(b.r + 0.5)), v, p3d_Normal, p, m);
-    if (b.b > 0.001) {
-        skin(int(floor(b.g + 0.5)), v, p3d_Normal, p2, m2);
-        p = mix(p, p2, b.b);
-        m = mix(m, m2, b.b);
-    }
+    vec3 p, m;
+    skin(int(floor(b.r + 0.5)), int(floor(b.g + 0.5)), b.b, v, p3d_Normal, p, m);
     if (c5.a > 0.5) {                                       // only a part of the body: the rest shrinks into a joint
         int j = int(bidx.x + 0.5), to = 3;
         bool keep = j == 3 || j == 4;                       // 1: the head (tucked in)
