@@ -18,6 +18,7 @@ from nthu.ride import (BIKE_R, BUS_DOOR_Z, BUS_PAX, BUS_STANDERS, CAB_DZ, CAB_X,
 from nthu.rig import FOOT_Y, PEOPLE_K, SIT_HIP, SIZE, STAND_HIP, WIDTH_K, make_pose, pose_xform, resize, resizer
 from nthu.social import FRIENDS
 from nthu.traffic import FALL_T
+from nthu.wardrobe import FACES, HAIR
 from nthu.paths import terr_at
 from nthu.world import BENCH_SEAT_Y, BENCHES, CURB, SEATED, SIDE, zone_of
 
@@ -59,6 +60,11 @@ FRIEND_LOOKS = dict(mei="f_tee", kenji="m_plain", linh="f_long", arjun="m_stripe
                     prof_wu="m_elder")
 SKINS = dict(m_jacket="m_cauc", m_stripe="m_brown", m_suit="m_asian_mid", m_elder="m_asian_old", m_work="m_asian_mid", f_skirt="f_cauc",
              f_prof="f_asian_mid", f_braid="f_dark")               # (the others: young East Asian)
+# their heads: a face and a hairstyle each, the same ones as yours (nthu/wardrobe.py), and perhaps glasses
+OLDER_FACES = dict(m_asian_mid=("square", "oval", "round"), m_asian_old=("oval", "square"), f_asian_mid=("oval", "round", "rectangle"))
+OLDER_HAIR = dict(m=("part", "slick", "buzz", "fringe"), f=("layers", "curls", "half"))
+FRIEND_HEADS = dict(mei=("round", "wispy", False), kenji=("oval", "fringe", False), linh=("triangle", "sleek", True), arjun=("diamond", "pomp", False),
+                    sofia=("oval", "wavy", False), prof_chen=("square", "part", True), prof_lin=("oval", "layers", True), prof_wu=("oval", "slick", False))
 BAGS = ((201, 76, 60), (52, 72, 110), (48, 48, 54), (92, 104, 72), (60, 107, 201), (150, 110, 70))
 
 # ---------- the loops (u = 0 ... 1 once round): humans.loop() works them out once ----------
@@ -388,7 +394,22 @@ class PeopleMixin:
                 if max(abs(p - q) for p, q in zip(b, shirt)) < 40:  # (not the colour of the shirt)
                     b = BAGS[((seed >> 5) + 1) % len(BAGS)]
             lk = self._looks[key] = Look(who, skin, shirt, pants, hair, b, (seed >> 9) & 1023)
+            self.give_head(lk, SKINS.get(who, who[0] + "_asian"), zlib.crc32(repr((shirt, "head", key)).encode()), FRIEND_HEADS.get(key[1]) if key[0] == "friend" else None)
         return lk
+
+    @staticmethod
+    def give_head(lk, skin, seed, head=None):
+        """A face and a hairstyle (head: which ones, with or without glasses) for somebody with this skin."""
+        x = lk.sex
+        older = skin.endswith(("_mid", "_old"))
+        if head is None:
+            faces, cuts = OLDER_FACES[skin] if older else tuple(FACES[x]), OLDER_HAIR[x] if older else tuple(HAIR[x])
+            head = faces[seed % len(faces)], cuts[(seed >> 8) % len(cuts)], (seed >> 16) % (2 if older else 4) == 0
+            if skin.endswith("_old"):
+                lk.hair = (150, 150, 152)
+        face, cut, glasses = head
+        lk.extra = (f"p_{x}_face_{face}_{skin[skin.rindex('_') + 1:]}", f"p_{x}_hair_{cut}") + ((f"p_{x}_glasses",) if glasses else ())
+        lk.far = f"far_{x}_{cut}"
 
     def gaze(self, key, x, z, head, y=1.66, far=4.2):
         """How far somebody's head is turned (sideways, down) to look at you, eased: when you are near and not behind."""

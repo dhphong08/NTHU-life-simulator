@@ -379,6 +379,7 @@ void main() {
         vec2 q = abs(mod(v_fur.xy + 1.0, 2.0) - 1.0);
         vec4 d = texture(layers, vec3(0.506 + q.x * 0.488, 0.006 + q.y * 0.238, v_fur.z));
         float dots = mix(clamp((d.a - (1.0 - v_dense)) / 0.20 + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.08, v_dense), v_dense, clamp(px * 0.30 - 0.25, 0.0, 1.0));
+        dots = mix(dots, 1.0, smoothstep(0.975, 1.0, v_dense));            // (under long hair: no skin between the dots)
         vec3 hc = (mix(v_tint, vec3(dot(v_tint, vec3(0.3, 0.59, 0.11))), 0.15) * 0.88 + 0.012) * clamp(d.rgb / 0.45, 0.30, 1.22);
         base.rgb = mix(t.rgb, hc, dots);
         wrap = 0.30; gloss = 0.07 - 0.04 * dots; power = 14.0;

@@ -1,9 +1,10 @@
 """The people's bodies: realistic, skinned models drawn by the graphics card (who stands where, in which pose: people.py).
 
-assets/people.bin holds a few dressed people (VARIANTS: a man in a T-shirt, a woman with a ponytail ...), each a mesh in
-4 levels of detail with 19 bones; assets/*.jpg are the pictures on them (skins, clothes, hair ...).  The models and the
-pictures are made from MakeHuman's CC0 (public domain) data: assets/CREDITS.txt.  The colours of the shirt, the trousers,
-the hair and the bag, and the skin, are chosen for each person (Look), so the few models make a varied crowd.
+assets/people.bin holds a few dressed bodies without heads (VARIANTS: a man in a T-shirt, a woman in a skirt ...), the faces
+and the hairstyles - meshes in up to 4 levels of detail with 19 bones; assets/*.jpg are the pictures on them (skins,
+clothes, hair ...).  They are made from MakeHuman's CC0 (public domain) data: assets/CREDITS.txt.  Which body, face and
+hair somebody has, the skin and the colours of the shirt, the trousers, the hair and the bag are chosen for each person
+(Look), so the few models make a varied crowd.
 
 Like the boxes of batch.py, nothing is built in Python while you play:
     * every pose is a row of a float texture: 2 texels per bone (its turn as a quaternion, where its joint is),
@@ -34,6 +35,8 @@ from .shaders import blob_shader, people_shader, people_hair_shader
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 LOD_DIST = (4.5, 13.0, 30.0)                   # metres: how far each level of detail is used (the last one beyond)
+HAIR_DIST = (2.2, 4.8)                         # ... of somebody's face (the first) and hair (beyond LOD_DIST[1] face and
+                                               #  hair are one simple piece)
 MAX_PEOPLE, MAX_DYN = 256, 96                  # people drawn / poses worked out in one frame
 MAX_ROWS = 3072                                # rows of all the loops together
 FLOATS = 27                                    # of a vertex (see _format)
@@ -113,19 +116,20 @@ def _cross(a, b):
 
 
 def worn(name):
-    """Is this model something somebody wears (a bag, your shoes ...), not a body?"""
-    return name.startswith("bag_") or (name.startswith("me_") and "_top_" not in name)
+    """Is this model something somebody wears (a bag, a face, your shoes ...), not a body?"""
+    return name.startswith(("bag_", "p_", "far_")) or (name.startswith("me_") and "_top_" not in name)
 
 
 class Look:
     """What somebody looks like: which model, which skin, the colours of the clothes and the hair (0..255)."""
-    __slots__ = ("who", "sex", "skin", "shirt", "pants", "hair", "bag", "seed", "extra", "accent", "hat")
+    __slots__ = ("who", "sex", "skin", "shirt", "pants", "hair", "bag", "seed", "extra", "accent", "hat", "far")
 
     def __init__(self, who, skin, shirt, pants, hair, bag=None, seed=0):
         self.who, self.sex, self.skin = who, (who[3] if who.startswith("me_") else who[0]), skin
         self.shirt, self.pants, self.hair, self.bag, self.seed = shirt, pants, hair, bag, seed
         self.hat = False
         self.extra, self.accent = (), None       # more models worn with it (you: head, trousers, shoes ...), a hat's colour
+        self.far = None                          # the others (extra: face, hair, perhaps glasses): the head from far away
 
 
 class DogSkeleton:
@@ -290,6 +294,7 @@ class Humans:
             t.set_minfilter(SamplerState.FT_nearest)
             t.set_magfilter(SamplerState.FT_nearest)
         self.pose_data, self.pose_rows, self._dirty = array("f"), 0, True
+        self._shown = set()                                         # (the models drawn in the last frame)
         self.loops = {}
         r = self.root
         r.set_shader_input("inst", self.inst)
@@ -339,11 +344,12 @@ class Humans:
             rest = PTA_LVecBase4f.empty_array(len(self.bones))
             for i, b in enumerate(self.bones):
                 rest[i] = LVecBase4f(*e["rest"][b], 0.0)
+            both = name.startswith("me_") and ("_face_" in name or "_hair_" in name or name.endswith("_glasses"))
             for lv, (o, n, h) in enumerate(e["lods"]):              # (h: hard ones first, then the see-through hair, brows)
                 idx = array("H")
                 idx.frombytes(bytes(blob[o:o + n * 2]))
                 hard, hair = idx[:h], idx[h:]
-                nps = []
+                mine, others = [], []                               # (faces, hair: yours, only in full detail - and theirs)
                 for part, sh in ((hard, people_shader), (hair, people_hair_shader)):
                     if not part:
                         continue
@@ -352,22 +358,26 @@ class Humans:
                     prim.modify_vertices().modify_handle().copy_data_from(part)
                     geom = Geom(vd)
                     geom.add_primitive(prim)
-                    node = GeomNode(f"{name}_{lv}")
-                    node.add_geom(geom)
-                    node.set_bounds(OmniBoundingVolume())
-                    node.set_final(True)
-                    np = self.root.attach_new_node(node)
-                    np.set_shader(sh)
-                    np.set_shader_input("emissive", 0.0)
-                    np.set_shader_input("rest", rest)
-                    np.set_transparency(TransparencyAttrib.M_none)
-                    if sh is people_hair_shader:                   # (seen from both sides, soft edges)
-                        np.set_two_sided(True)
-                        np.set_transparency(TransparencyAttrib.M_multisample)
-                    np.set_instance_count(1)
-                    np.stash()
-                    nps.append(np)
-                self.nodes[name, lv] = [nps, 0, -1]
+                    for nps in ((mine,) if not both else (mine, others) if lv == 0 else (others,)):
+                        node = GeomNode(f"{name}_{lv}")
+                        node.add_geom(geom)
+                        node.set_bounds(OmniBoundingVolume())
+                        node.set_final(True)
+                        np = self.root.attach_new_node(node)
+                        np.set_shader(sh)
+                        np.set_shader_input("emissive", 0.0)
+                        np.set_shader_input("rest", rest)
+                        np.set_transparency(TransparencyAttrib.M_none)
+                        if sh is people_hair_shader:               # (seen from both sides, soft edges)
+                            np.set_two_sided(True)
+                            np.set_transparency(TransparencyAttrib.M_multisample)
+                        np.set_instance_count(1)
+                        np.stash()
+                        nps.append(np)
+                if mine:
+                    self.nodes[name, lv] = [mine, 0, -1]
+                if others:
+                    self.nodes["p" + name[2:], lv] = [others, 0, -1]
 
     def _build_blob(self):
         """The soft shadow under everybody's feet."""
@@ -467,17 +477,27 @@ class Humans:
                b[2] * _K, b[1] * _K, b[0] * _K, 1.0 if look.hat else 0.0, 0.0, gaze[1], gaze[0], 0.0)
         self.n += 1
         self.lists.setdefault((look.who, lv), []).append(rec)
-        if look.extra:                                              # (in bed: your head, without the hat and the glasses;
+        if look.far:                                                # (somebody else's head)
+            if lv > 1:
+                self._put(look.far, lv - 2, rec)
+            else:
+                hd = min(1, lv) if near else 0 if d2 < HAIR_DIST[0] ** 2 else 1 if d2 < HAIR_DIST[1] ** 2 else 2
+                for e in look.extra:
+                    self._put(e, hd if "_hair_" in e else 0 if e.endswith("_glasses") else min(hd, 1), rec)
+        elif look.extra:                                            # (in bed: your head, without the hat and the glasses;
             ex = look.extra
             if part:
                 ex = [e for e in ex if (("_face" in e or "_hair_" in e) if part == 1 else "_bot_" in e)]
             for e in ex:                                            #  on a bike: your thighs in their trousers)
-                if self.n < MAX_PEOPLE:
-                    self.n += 1
-                    self.lists.setdefault((e, lv), []).append(rec)
-        if look.bag and bag and self.n < MAX_PEOPLE:
+                self._put(e, lv, rec)
+        if look.bag and bag:
+            self._put("bag_" + look.who, lv, rec)
+
+    def _put(self, name, lv, rec):
+        """One more model at somebody's place."""
+        if self.n < MAX_PEOPLE:
             self.n += 1
-            self.lists.setdefault(("bag_" + look.who, lv), []).append(rec)
+            self.lists.setdefault((name, lv), []).append(rec)
 
     def flush(self):
         data, at = array("f"), 0
@@ -501,11 +521,12 @@ class Humans:
                         np.set_shader_input("inst_base", float(at))
                 nd[1], nd[2] = n, at
             at += n
-        for k, nd in self.nodes.items():
-            if nd[1] and k not in self.lists:
-                for np in nd[0]:
-                    np.stash()
-                nd[1] = 0
+        for k in self._shown - self.lists.keys():
+            nd = self.nodes[k]
+            for np in nd[0]:
+                np.stash()
+            nd[1] = 0
+        self._shown = set(self.lists)
         if people != self._blob_n:
             if people and not self._blob_n:
                 self.blob.unstash()
