@@ -12,5 +12,5 @@ separate pieces.  Everybody's face (me_*_face_*) is made from MakeHuman's target
 
 The hairstyles (me_*_hair_*, far_* and hair_new.jpg) were drawn by a program for this game.
 
-clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game; blossom.png (the flowers and leaves of the
-trees: nthu3d/blossom.py) was drawn by a program for it.
+clouds.jpg (the clouds of the sky: nthu3d/sky.py) is noise computed for this game; pine.png (the sprays of needles of the
+trees: nthu3d/trees.py) was drawn by a program for it.

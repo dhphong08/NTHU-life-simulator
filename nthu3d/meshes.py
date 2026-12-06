@@ -351,6 +351,20 @@ class Chunks:
             bs.append(b)
         return bs[0] if len(bs) == 1 else _Fan(bs)
 
+    def near(self, x, z, layer="solid"):
+        """Like at(), but into the nearest cell next to (x, z) on its map that already has `layer` (each mesh more is a
+        draw call more: the trees' wood joins what stands near them); the cell of (x, z) if none of those has it."""
+        i, j, zn = int(math.floor(x / self.SIZE)), int(math.floor(z / self.SIZE)), self.zone_of(x, z)
+        best = None
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                key = (zn, layer, i + di, j + dj)
+                if key in self.cells:
+                    d = ((i + di + 0.5) * self.SIZE - x) ** 2 + ((j + dj + 0.5) * self.SIZE - z) ** 2
+                    if best is None or d < best[0]:
+                        best = (d, key)
+        return self.cells[best[1]] if best else self.at(x, z, layer)
+
     def build(self, parents, shader, layers):
         """parents: {map: Entity}; layers: {layer: dict(emissive=..., shadows=..., shader=...)} -> {layer: [Entity, ...]}"""
         out = {name: [] for name in layers}

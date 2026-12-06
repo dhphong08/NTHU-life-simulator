@@ -585,12 +585,12 @@ ZONE_LABEL_POS = {"gf": (-92.0, 44.0), "out": (20.0, 38.5), "nd": (20.0, -16.0)}
 ZONE_LABEL_IDX = {"gf": 0, "out": 1, "nd": 2}
 
 
-TREES = list(_TREES)                         # (x, z, size, kind, tone of green): see trees.py
+TREES = list(_TREES)                         # (x, z, size, shape): see trees.py
 
 
 def tree_solid(t):
     """The trunk of a tree: (x, z, radius you cannot walk into)."""
-    return (t[0], t[1], (0.32 if t[3] in ("pink", "green") else 0.38) * t[2])
+    return (t[0], t[1], 0.32 * t[2])
 
 
 for _t in TREES:
@@ -662,7 +662,6 @@ def clip_rect(r, c):
     x0, z0, x1, z1 = max(r[0], c[0]), max(r[1], c[1]), min(r[2], c[2]), min(r[3], c[3])
     return (x0, z0, x1, z1) if x1 - x0 > 1e-6 and z1 - z0 > 1e-6 else None
 
-LEAF_TONES = [(58, 132, 66), (72, 146, 74), (50, 116, 72), (88, 154, 72)]
 NPC_SHIRTS = ["#e05a4f", "#4f86e0", "#e0b44f", "#59b36b", "#a65fd0", "#e07fb0", "#3fb5b5", "#d9d9d9"]
 NPC_PANTS = ["#2f3a5a", "#3b3b3b", "#5a4630", "#38506b"]
 HAIRS = ["#2b2118", "#3b2a1c", "#111111", "#6b4a2b", "#1c1c28"]

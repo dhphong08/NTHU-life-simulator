@@ -12,7 +12,7 @@ EDGE_W metres past its edges, where the world shader fades them into the mist.
 import math
 from array import array
 
-from ursina import Color, Entity, Mesh, Text, Vec2, Vec4
+from ursina import Color, Entity, Mesh, Text, Vec2, Vec4, camera
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
@@ -25,12 +25,11 @@ from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
 from nthu.world import (
     AMBULANCE, BACK_DOOR, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
-    GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, LEAF_TONES, POS, SHARED,
+    GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, POS, SHARED,
     SHELTER, SHELTER_D, SHELTER_FRONT, SHELTER_SIGN, SHELTER_W, SIDE, SIG_POLE_BACK, SIG_POLE_OUT, SIG_POLES_SKIP,
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
 )
 
-from .blossom import blossom_tree
 from .camguard import CamGuard
 from .coords import U
 from .eecs import build_eecs
@@ -40,6 +39,7 @@ from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
 from .shaders import LAMP_REACH, tile_shader, world_shader
+from .trees import build_trees
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
 from .util import f4, hexrgb, mix
 
@@ -53,7 +53,7 @@ WIN_REACH = 0.25                                 # a box this close in front of 
 RACK_DOCKS, DOCK_GAP = 5, 0.72                   # docks of a Ubike lot and the metres between them (a bike's bars: 0.66)
 LAYERS = {                                       # how each kind of merged mesh is drawn
     "solid": {},                                 #   lit, casts shadows
-    "trim": dict(shadows=False),                     #   lit, thin things (slats, rails, twigs) whose shadow nobody would see
+    "trim": dict(shadows=False),                     #   lit, thin things (slats, rails, branches) whose shadow nobody would see
     "ground": dict(shadows=False),               #   lit, flat on the ground: receives shadows, casts none
     "win_on": dict(emissive=True, shadows=False),    # windows that light up at night
     "win_off": dict(emissive=True, shadows=False),   # windows that stay dark at night
@@ -389,23 +389,7 @@ class WorldMixin:
     # ---------- props ----------
     def build_props(self):
         ch = self._chunks
-        trees = []
-        for x, z, s, kind, tone in TREES:                        # port of draw_tree, now real 3D shapes
-            if kind in ("pink", "green"):
-                trees.append((zone_of(x, z), blossom_tree(self, x, z, s, tone, kind == "green")))
-                continue
-            b = ch.at(x, z)
-            th = 1.3 * s
-            b.prism(x, z, 0.17 * s, 0.0, th + 0.3 * s, f4((92, 64, 40)), n=6, top=False)
-            self.guard.circle(x, z, 0.17 * s, 0.0, th + 0.3 * s)
-            if kind == "pine":
-                b.cone(x, z, 1.2 * s, th, 3.4 * s, f4((44, 110, 72)), n=9)
-                self.guard.cone(x, z, 1.2 * s, th, 3.4 * s)
-            else:
-                b.blob(x, th + 1.2 * s, z, 1.25 * s, f4(LEAF_TONES[tone]), ry=1.1 * s)
-                self.guard.ellipsoid(x, th + 1.2 * s, z, 1.25 * s, 1.1 * s)
-        for zn, cards in trees:
-            cards.entity(self.zone_roots[zn])
+        self.needles = build_trees(self, TREES, self.zone_roots)  # (nthu3d/trees.py)
         for x, z in LAMPS:                                       # port of draw_lamp
             self._box(x, z, 0.13, 0.13, 3.4, (70, 72, 80))
             ch.at(x, z, "lamp").blob(x, 3.45, z, 0.26, WHITE)
@@ -795,6 +779,7 @@ class WorldMixin:
                 for e in self.layer_ents.get(layer, ()):
                     e.color = _col(c)
         self.amb_bar.color = _col((230, 40, 40) if int(t * 3.0) % 2 else (50, 100, 230))
+        self.needles.face(camera.forward)                        # (the trees' needles: the nearest drawn first)
         blink = int(t * 3.0) % 2 == 0
         states = {}
         for h in self.sig_heads:                                 # traffic lights: recolour only the lamps that change
