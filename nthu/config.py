@@ -63,7 +63,7 @@ SLEEP_COUNT_MAX = 12                       # (end-of-game titles) the most hours
                                            # so going to bed at 07:00 would otherwise count as 22 hours of sleep
 CRAM_DAYS = per_semester(7)                # (titles) study points earned in the last CRAM_DAYS days before an exam count as cramming
 FARE = 10                                  # NTD per bus / Ubike ride WITHOUT an Easy Card (free with one)
-EASYCARD_PRICE = 100                       # Easy Card, sold at 7-Eleven
+EASYCARD_PRICE = 100                       # Easy Card, sold only at 7-Eleven (XCB) and FamilyMart (Gen IV)
 # AC card (Service Center 1): a prepaid card that pays for the power of your dorm room (desk lamp, computer, air
 # conditioner).  It comes with COST_AC NTD on it; a day of power costs AC_DAY_COST (taken the first time you use the
 # desk or the computer that day), and when it is empty you top it up (AC_TOPUP NTD) at Service Center 1.

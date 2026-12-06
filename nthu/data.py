@@ -67,13 +67,13 @@ ZONE_NAMES = {"GF": ZONES[0][0], "OUT": ZONES[1][0], "ND": ZONES[2][0]}   # (you
 # opening hours (from, to) in 24h clock; places not listed are always accessible
 OPEN_HOURS = {
     "nia": (9, 17), "chunghwa": (9, 17), "postbank": (9, 17), "bank_library": (9, 17),   # government / banks
-    "shuimu": (7, 21), "fengyun": (7, 21), **{s: (7, 21) for s in STALLS},               # campus canteens, XCB's stalls
+    "shuimu": (8, 23), "fengyun": (7, 21), **{s: (7, 21) for s in STALLS},               # campus canteens, XCB's stalls
     "sukiya": (17, 22), "mkk": (17, 22),                                                  # restaurants off campus
     "bigcity": (11, 22), "uniqlo": (11, 22),                                              # Big City Mall, its UNIQLO
     "salon": (10, 21),                                                                    # Long ca, the hair salon
     "church": (BUS_FIRST, BUS_LAST),                                                      # Church: while the buses run
     "seven": (0, 24),                                                                     # 7-Eleven: 24 h
-    "family": (0, 24),                                                                    # FamilyMart (Gen IV): 24 h
+    "gen4": (8, 23), "family": (8, 23),                                                   # Gen IV, its FamilyMart
     "mcd": (7, 23),                                                                       # McDonald's (in XCB)
     "club": (9, 21),                                                                      # Student Union (the clubs)
     "gym": (8, 22),                                                                       # Gymnasium
@@ -124,14 +124,14 @@ FOODS = {
 JOBS = {
     "mcd":     ("Part-time at McDonald's", 4, 640, 30, 9, (7, 19)),
     "seven":   ("Part-time at 7-Eleven", 4, 600, 28, 10, (8, 22)),
-    "family":  ("Part-time at FamilyMart", 4, 600, 28, 10, (8, 22)),
+    "family":  ("Part-time at FamilyMart", 4, 600, 28, 10, (8, 19)),
     "haofu":   ("Part-time at Hao Fu", 3, 450, 22, 6, (7, 18)),
     "baozi":   ("Part-time at the Baozi Shop", 3, 450, 22, 6, (7, 18)),
     "ichiban": ("Part-time at Ichi-Ban", 3, 450, 22, 6, (7, 18)),
     "beef":    ("Part-time at Su Ji Beef Noodles", 3, 450, 22, 6, (7, 18)),
     "seoul":   ("Part-time at Seoul Asian Food", 3, 450, 22, 6, (7, 18)),
     "bistro":  ("Part-time at Bistro Brunch", 3, 450, 22, 6, (7, 18)),
-    "shuimu":  ("Part-time at Shui Mu", 3, 450, 22, 6, (7, 18)),
+    "shuimu":  ("Part-time at Shui Mu", 3, 450, 22, 6, (8, 20)),
     "fengyun": ("Part-time at Feng Yun", 3, 450, 22, 6, (7, 18)),
     "sukiya":  ("Part-time at Sukiya", 3, 480, 24, 7, (17, 19)),
     "mkk":     ("Part-time at MKK Ramen", 3, 480, 24, 7, (17, 19)),

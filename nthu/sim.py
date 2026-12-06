@@ -995,9 +995,10 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
             add(tr("a_salon", c=CUT_COST, d=DYE_COST), lambda: self.open_mirror("salon"), opened("salon"), closed_msg("salon"), "salon")
         if loc == "uniqlo":
             add(tr("a_uniqlo"), lambda: self.open_mirror("uniqlo"), opened("uniqlo"), closed_msg("uniqlo"), "uniqlo")
-        if loc == "seven":
-            add(tr("a_easy", c=EASYCARD_PRICE), self.act_easycard, not self.easycard and m >= EASYCARD_PRICE,
-                tr("w_easy_have") if self.easycard else tr("w_money"), "easy")
+        if loc in ("seven", "family"):                           # (the only two places that sell the Easy Card)
+            add(tr("a_easy", c=EASYCARD_PRICE), self.act_easycard,
+                not self.easycard and m >= EASYCARD_PRICE and opened(loc),
+                tr("w_easy_have") if self.easycard else closed_msg(loc) or tr("w_money"), "easy")
         if loc == "church":
             g = FOODS["shuimu"][2]
             close = OPEN_HOURS["church"][1]

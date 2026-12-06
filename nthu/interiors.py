@@ -777,7 +777,7 @@ FM_BLUE, FM_GREEN = "#0b68b2", "#12a04a"         # FamilyMart's colours (its sig
 
 
 def _interior_gen4():
-    """Gen IV's ground floor: a FamilyMart (data.SHOPS), open day and night - drink fridges along the back wall under
+    """Gen IV's ground floor: a FamilyMart (data.SHOPS), open 08:00-23:00 - drink fridges along the back wall under
     its sign, two rows of shelves, the till by the east wall (its clerk, the hot food, the coffee machine, the goods
     and the price board behind him), an ice cream freezer, an ATM and a ticket kiosk, and by the west windows the
     counter where people eat what they bought."""
@@ -820,7 +820,7 @@ def _interior_gen4():
     for x, z, _h in stools:
         it += _stool(x, z, "#55595e")
     npcs = [_standing(4.25, -0.6, -math.pi / 2, "#5ab4e0", "#2f3a5a", "#2b2118")] + _npcs(stools, [0, 2])
-    spots = [(2.3, -0.6, 1.6, "sp_family", ("eat", "job"), "family")]
+    spots = [(2.3, -0.6, 1.6, "sp_family", ("eat", "easy", "job"), "family")]
     staff = [(3.75, -3.3, w / 2, 0.9)]                                                    # behind the till
     return _mk(w, d, "#e7e9e6", "#f6f7f4", it, spots, npcs, panels, trim=FM_BLUE, signs=signs,
                owners=["family"] * len(npcs), staff=staff)

@@ -164,7 +164,7 @@ S = {
     "fare_free": "free with Easy Card",
     "fare_pay": "-{f} NTD, no Easy Card",
     "fare_say": "Fare paid: {f} NTD (no Easy Card).",
-    "easy_hint": "Tip: buy an Easy Card at 7-Eleven (XCB) to ride the bus and Ubike for free.",
+    "easy_hint": "Tip: buy an Easy Card at 7-Eleven (XCB) or FamilyMart (Gen IV) to ride the bus and Ubike for free.",
     "a_easy": "Buy an Easy Card (-{c} NTD)",
     "w_easy_have": "You already carry an Easy Card",
     "easy_bought": "You bought an Easy Card (-{c} NTD). Bus and Ubike rides are now free!",
