@@ -29,6 +29,7 @@ LOC = {
     "gen2":     ("Gen II Building",         (280, 310), "GF",  "#9fb3c8"),
     "gen3":     ("Gen III Building",       (410, 310), "GF",  "#b4a8d0"),
     "gen4":     ("Gen IV Building",         (330, 600), "GF",  "#a8b4d0"),
+    "family":   ("FamilyMart (Gen IV)",     (340, 615), "GF",  "#1a8fd0"),    # 全家: on Gen IV's ground floor (SHOPS)
     "library":  ("Library (E.SUN Bank)", (510, 330), "GF", "#8c82d2"),
     "grass":    ("Sports Field",                (510, 400), "GF",  "#5ab15f"),
     "lake":     ("Cheng Kung Lake",      (410, 400), "GF",  "#50aadc"),
@@ -52,9 +53,10 @@ KUNMING_NAME = "Kun Ming Lake"                 # (a lake on the campus to look a
 # Shops with no building of their own: counters on the ground floor of another building (shop -> that building).  XCB
 # holds, from left to right as you come in, a McDonald's, a 7-Eleven and the canteen's six stalls (STALLS) under one
 # roof; its door stays open while any of them is (helpers.door_state), and inside, the counter you stand at - or, for
-# the menu panel, the one nearest to you - decides whose menu opens (interiors: a spot's place).
+# the menu panel, the one nearest to you - decides whose menu opens (interiors: a spot's place).  Gen IV's ground floor
+# is a FamilyMart: its door is the shop's.
 STALLS = ("haofu", "baozi", "ichiban", "beef", "seoul", "bistro")      # XCB's own stalls, after the real ones
-SHOPS = {**{s: "xcb" for s in ("mcd", "seven") + STALLS}, "uniqlo": "bigcity"}     # (UNIQLO: wardrobe.py)
+SHOPS = {**{s: "xcb" for s in ("mcd", "seven") + STALLS}, "uniqlo": "bigcity", "family": "gen4"}   # (UNIQLO: wardrobe.py)
 SHOPS_IN = {b: tuple(s for s, sb in SHOPS.items() if sb == b) for b in SHOPS.values()}   # building -> its shops
 ZONES = [
     ("GuangFu Campus", (20, 60, 520, 470), "#2e5c3c"),
@@ -71,6 +73,7 @@ OPEN_HOURS = {
     "salon": (10, 21),                                                                    # Long ca, the hair salon
     "church": (BUS_FIRST, BUS_LAST),                                                      # Church: while the buses run
     "seven": (0, 24),                                                                     # 7-Eleven: 24 h
+    "family": (0, 24),                                                                    # FamilyMart (Gen IV): 24 h
     "mcd": (7, 23),                                                                       # McDonald's (in XCB)
     "club": (9, 21),                                                                      # Student Union (the clubs)
     "gym": (8, 22),                                                                       # Gymnasium
@@ -96,13 +99,15 @@ WEATHER = {
     "typhoon": ("TYPHOON - day off", "#d25050", "No classes, buses or Ubikes; some places closed"),
 }
 WEATHER_WEIGHTS = [("sunny", 40), ("cloudy", 25), ("lrain", 15), ("hrain", 8), ("wind", 12)]
-TYPHOON_SHUT = ("shuimu", "fengyun", "mcd")    # closed all day in a typhoon (XCB's stalls and its 7-Eleven stay open)
+TYPHOON_SHUT = ("shuimu", "fengyun", "mcd")    # closed all day in a typhoon (XCB's stalls, its 7-Eleven and the
+                                               # FamilyMart stay open)
 
 # location: (name, price, +stamina, -stress, hours)
 # (the more expensive the meal, the more stamina it restores)
 FOODS = {
     "baozi":   ("Eat at the Baozi Shop", 50, 9, 1, 0.25),       # (XCB) steamed buns and soy milk
     "seven":   ("Eat at 7-Eleven", 60, 10, 1, 0.5),
+    "family":  ("Eat at FamilyMart", 60, 10, 1, 0.5),           # (Gen IV) a rice ball, a bento from the fridge
     "bistro":  ("Eat at Bistro Brunch", 70, 12, 2, 0.5),        # (XCB) a burger or a sandwich, milk tea
     "shuimu":  ("Eat at Shui Mu", 85, 15, 2, 0.75),
     "seoul":   ("Eat at Seoul Asian Food", 90, 17, 3, 0.75),    # (XCB) Korean BBQ pork, Thai basil pork, nasi goreng
@@ -119,6 +124,7 @@ FOODS = {
 JOBS = {
     "mcd":     ("Part-time at McDonald's", 4, 640, 30, 9, (7, 19)),
     "seven":   ("Part-time at 7-Eleven", 4, 600, 28, 10, (8, 22)),
+    "family":  ("Part-time at FamilyMart", 4, 600, 28, 10, (8, 22)),
     "haofu":   ("Part-time at Hao Fu", 3, 450, 22, 6, (7, 18)),
     "baozi":   ("Part-time at the Baozi Shop", 3, 450, 22, 6, (7, 18)),
     "ichiban": ("Part-time at Ichi-Ban", 3, 450, 22, 6, (7, 18)),

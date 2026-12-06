@@ -4,6 +4,7 @@ import math
 
 from . import eecs as EE
 from . import fengyun as FY
+from . import gen4 as G4
 from . import hsin as HS
 from . import service1 as S1
 from . import sportsfield as SF
@@ -12,7 +13,8 @@ from .trees import TREES as _TREES
 
 
 # ====================== WORLD DEFINITION ======================
-# World units are metres.  x grows to the east, z to the south.  Doors face south unless the place has flip=True.
+# World units are metres.  x grows to the east, z to the south.  Doors face south unless the place has flip=True
+# (north) or face=(dx, dz) and a door spot of its own.
 CW, SW, CURB, FW = 5.6, 2.0, 0.12, 2.4      # carriageway (2 lanes), sidewalk, curb height, footpath width
 HALF = CW / 2 + SW                          # road centre line -> outer edge of the sidewalk
 LANE = CW / 4                               # centre of a lane, measured from the road centre line
@@ -56,9 +58,9 @@ POS = {                                     # centre of every place (x, z)
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": (-36.6, -9.0),
     "busstop": (-32.4, -14.3), "gen1": (-12.0, -10.0), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
-    # roof - data.SHOPS), Cheng Kung Lake and, east of it, Gen IV
+    # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
     "xcb": (-51.0, 11.0),
-    "lake": (-3.0, 20.0), "gen4": (12.8, 16.0),
+    "lake": (-3.0, 20.0), "gen4": G4.POS,
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
     "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": FY.POS,
     "gate": (17.0, 0.0),
@@ -70,7 +72,8 @@ POS = {                                     # centre of every place (x, z)
 }
 
 # door_x = how far east of the middle of its wall the door is
-# w, d, h in world units; roof = (colour, height) hip roof; win = (columns, floors); flip = door on the north side
+# w, d, h in world units; roof = (colour, height) hip roof; win = (columns, floors); flip = door on the north side;
+# face = the way out of the door (dx, dz) when it is on the east or west side, door = where you stand in front of it
 BUILD = {
     "dorm":     dict(w=2 * HS.BACK_HW, d=HS.DEPTH, h=HS.TOP, col="#bd8986", flip=True),   # (its middle block; the rest: nthu/hsin.py)
     "service1": dict(w=S1.WIDTH, d=S1.DEPTH, h=S1.TOP, col="#f1f1ee", flip=True, door_x=S1.DOOR_X - S1.POS[0]),   # (nthu/service1.py)
@@ -85,7 +88,7 @@ BUILD = {
     "gen1":     dict(w=5, d=6, h=8, col="#aebfd6", win=(3, 3)),
     "gen2":     dict(w=9, d=6, h=8, col="#9fb3c8", win=(5, 3), flip=True),          # (its door faces the bus stop)
     "gen3":     dict(w=9, d=6, h=8, col="#b4a8d0", win=(5, 3)),
-    "gen4":     dict(w=8, d=6, h=8, col="#a8b4d0", win=(4, 3), flip=True),
+    "gen4":     dict(w=G4.WIDTH, d=G4.DEPTH, h=G4.TOP, col="#c9c5ba", face=G4.FACE, door=G4.DOOR),   # (nthu/gen4.py)
     "library":  dict(w=10, d=7, h=7, col="#cdbb9a", win=(5, 2), roof=("#8a6a4a", 1.3)),
     "grass":    dict(w=2 * max(SF.FX - SF.RECT[0], SF.RECT[2] - SF.FX), d=2 * max(SF.FZ - SF.RECT[1], SF.RECT[3] - SF.FZ),
                      h=0.05, col="#5ab15f"),    # the Sports Field, west of the campus (nthu/sportsfield.py: all of it)
@@ -105,7 +108,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
-WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
+WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -156,12 +159,16 @@ def door(k):
     x, z = POS[k]
     if k == "lake":                                     # (on its north shore, by the main road)
         return (x, z - LAKE_R[1] - 2.8)
-    return (x + BUILD[k].get("door_x", 0.0), z + (-1 if BUILD[k].get("flip") else 1) * (BUILD[k]["d"] / 2 + 1.4))
+    b = BUILD[k]
+    if "door" in b:                                     # (Gen IV: its door faces the lake)
+        return b["door"]
+    return (x + b.get("door_x", 0.0), z + (-1 if b.get("flip") else 1) * (b["d"] / 2 + 1.4))
 
 
-def front(k):
-    """+1 if the door faces south, -1 if it faces north."""
-    return -1.0 if BUILD.get(SHOPS.get(k, k), {}).get("flip") else 1.0
+def facing(k):
+    """(dx, dz): the way out of the door of place k - south, north (flip) or BUILD's face."""
+    b = BUILD.get(SHOPS.get(k, k), {})
+    return b.get("face") or ((0.0, -1.0) if b.get("flip") else (0.0, 1.0))
 
 
 # A second door of a building, on its other side: where you stand in front of it (you go in and come out there too).
@@ -305,6 +312,9 @@ for _k in POS:
         if _kind != "walk":
             continue
         _dd, _t = seg_dist_pt(_d, PN[_u], PN[_v])
+        _px, _pz = PN[_u][0] + (PN[_v][0] - PN[_u][0]) * _t, PN[_u][1] + (PN[_v][1] - PN[_u][1]) * _t
+        if zone_of(_px, _pz) != zone_of(*_d):                                       # (a sidewalk of the door's own map:
+            continue                                                                # the town's was nearer to Gen IV's)
         if _best is None or _dd < _best[0]:
             _best = (_dd, _i, _t)
     _dd, _i, _t = _best
@@ -330,14 +340,15 @@ for _k in POS:
             FOOT.append((_d[0] - FW / 2, min(_d[1], _pz), _d[0] + FW / 2, max(_d[1], _pz)))
         else:
             FOOT.append((min(_d[0], _px), _d[1] - FW / 2, max(_d[0], _px), _d[1] + FW / 2))
-    if _k not in ("busstop", "gate", "lake"):
-        FOOT.append((_d[0] - 2.0, _d[1] - 1.0, _d[0] + 2.0, _d[1] + 1.0))             # small paved apron at the door
+    if _k not in ("busstop", "gate", "lake"):                                     # small paved apron at the door
+        _ax, _az = (1.0, 2.0) if facing(_k)[0] else (2.0, 1.0)                     # (along the wall it is on)
+        FOOT.append((_d[0] - _ax, _d[1] - _az, _d[0] + _ax, _d[1] + _az))
 FOOT.append(SF.PATH)                         # the Sports Field: on from its way in to the track
 # the brick ways: XCB's back door - the south road, and across to the west road; Hsin Dorm's yard, hall and courtyard
 _x = BACK_DOOR["xcb"][0]
 BRICK_WAYS = [(_x - 1.8, POS["xcb"][1] + BUILD["xcb"]["d"] / 2, _x + 1.8, NODES["S"][1] - HALF),
               (NODES["S"][0] + HALF, 18.8, _x - 1.8, 21.2)]
-FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT])
+FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING)
 
 
 def _split_walk(x, z):
@@ -396,6 +407,8 @@ def _solids():
     SOLID_R.extend(EE.SOLID_R)                                    # EECS: its wings, the ramp, the planter
     SOLID_R.extend(S1.SOLID_R)                                    # Service Center 1: its fins, stair tower
     SOLID_C.extend(S1.SOLID_C)
+    SOLID_R.extend(G4.SOLID_R)                                    # Gen IV: its plain block, steps, stair, columns, shrubs
+    SOLID_C.extend(G4.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
@@ -459,7 +472,8 @@ LAMP_SOLID_GAP = 2.4    # a lamp by a sidewalk stands this far from buildings an
                         # bus stop could only be reached through a 0.6 m gap between the Sukiya and a lamp)
 LAMP_DOOR_GAP = 1.5     # no lamp this close to the spot in front of a door or to where you come out of the building
 _DOOR_SPOTS = [door(_k) for _k in POS if _k not in LATE] + \
-    [(door(_k)[0], door(_k)[1] + front(_k) * 1.8) for _k in BUILD if _k not in ("grass", "lake", "gate", "busstop") + LATE]
+    [(door(_k)[0] + facing(_k)[0] * 1.8, door(_k)[1] + facing(_k)[1] * 1.8) for _k in BUILD
+     if _k not in ("grass", "lake", "gate", "busstop") + LATE]
 
 
 def near_pole(x, z):
@@ -517,9 +531,11 @@ def build_lamps():
         if k in LATE:
             continue
         dx, dz = door(k)
+        fx, fz = facing(k)
         for sx in (2.6, -2.6):                                   # (not at Feng Yun's, under its raised block)
-            if k not in ("busstop", "gate", "grass", "fengyun") and ok(dx + sx, dz, 3.0):
-                out.append((dx + sx, dz))
+            lx, lz = dx + sx * abs(fz), dz + sx * abs(fx)        # (along the wall the door is on)
+            if k not in ("busstop", "gate", "grass", "fengyun") and ok(lx, lz, 3.0):
+                out.append((lx, lz))
     return out
 
 
@@ -539,6 +555,8 @@ for _i in range(16):
     _yaw = math.atan2(LAKE_C[0] - _x, LAKE_C[1] - _z)                  # (the seat faces the water)
     if blocked_pt(_x - math.sin(_yaw) * 1.3, _z - math.cos(_yaw) * 1.3, 0.75, 0.35):
         continue                                                  # no room behind it (by Gen IV: its wall was 0.4 m away)
+    if any(r[0] - 0.85 < _x < r[2] + 0.85 and r[1] - 0.85 < _z < r[3] + 0.85 for r in FOOT):
+        continue                                                  # nor on a footpath (by Gen IV it closed the way in)
     BENCHES.append((_x, _z, _yaw))
 BENCH_LAKE = ["lake"] * len(BENCHES)                              # the lake of each bench: Cheng Kung ("lake") or Kun Ming
 

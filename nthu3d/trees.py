@@ -21,6 +21,7 @@ from panda3d.core import (BoundingBox, Filename, Geom, GeomNode, GeomTriangles, 
                           GeomVertexFormat, InternalName, Point3, SamplerState, Texture, TransparencyAttrib)
 from ursina import Entity, Shader
 
+from nthu import gen4 as G4
 from nthu import service1 as S1
 from nthu.world import LAMPS, SOLID_R, ZONE_WALLS, zone_of
 
@@ -207,7 +208,7 @@ def _tube(b, pts, r0, r1, n, col):
 def _free(x, z):
     """-> f(px, py, pz, r): does nothing solid (a building, a lamp) stand within r there?  For a tree at (x, z); None:
     nothing stands near it at all (most trees: then nothing needs to be asked)."""
-    rects = [r for r in SOLID_R + S1.NO_BRANCHES if r not in ZONE_WALLS and r[0] - 6 < x < r[2] + 6 and r[1] - 6 < z < r[3] + 6]
+    rects = [r for r in SOLID_R + S1.NO_BRANCHES + G4.NO_BRANCHES if r not in ZONE_WALLS and r[0] - 6 < x < r[2] + 6 and r[1] - 6 < z < r[3] + 6]
     lamps = [l for l in LAMPS if math.hypot(l[0] - x, l[1] - z) < 7]
     if not rects and not lamps:
         return None

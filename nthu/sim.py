@@ -61,7 +61,8 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
         self.clarity_sum, self.clarity_days = 0.0, 0
         self.off_campus_trips = 0
         self.study_total, self.study_cram = 0.0, 0.0   # study points: all of them / earned in the last CRAM_DAYS before an exam
-        self.delta_classes, self.seven_meals = 0, 0     # classes in the Delta Building (its labs) / meals bought at 7-Eleven
+        self.delta_classes, self.seven_meals = 0, 0     # classes in the Delta Building (its labs) / meals bought at a
+        #                                                 convenience store (7-Eleven, FamilyMart)
         self.job_today, self.church_today, self.church_food_today = False, False, False
         self.invite_day = -99                  # the last day somebody asked "Do you follow God?" (INVITE_GAP_DAYS apart)
         self.stam_warned = False               # (the "stamina low" message: once, until you have eaten or slept)
@@ -777,7 +778,7 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
     def act_eat(self, loc):
         name, cost, gain, relief, hrs = FOODS[loc]
         self.meals += 1
-        if loc == "seven":
+        if loc in ("seven", "family"):
             self.seven_meals += 1
         if self.meals > 3:
             gain *= 0.4

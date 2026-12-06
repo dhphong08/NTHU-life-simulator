@@ -18,6 +18,7 @@ from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
 from nthu import eecs as EE
 from nthu import fengyun as FY
+from nthu import gen4 as G4
 from nthu import hsin as HS
 from nthu import service1 as S1
 from nthu import sportsfield as SF
@@ -34,6 +35,7 @@ from .camguard import CamGuard
 from .coords import U
 from .eecs import build_eecs
 from .fengyun import build_fengyun
+from .gen4 import build_gen4
 from .fonts import cjk_font
 from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
@@ -69,7 +71,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -361,6 +363,8 @@ class WorldMixin:
             build_eecs(self)
         elif key == "fengyun":                                   # Feng Yun (nthu/fengyun.py, fengyun.py)
             build_fengyun(self)
+        elif key == "gen4":                                      # Gen IV (nthu/gen4.py, gen4.py)
+            build_gen4(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
             self.build_sports_field()
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide

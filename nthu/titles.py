@@ -31,7 +31,7 @@ class PlayerStats:
     mental_clarity_avg: float = 85.0  # 0 to 100
 
     # Economics & Exploration
-    convenience_store_deals: int = 0  # Meals bought at 7-Eleven (the cheapest food on campus)
+    convenience_store_deals: int = 0  # Meals bought at 7-Eleven or FamilyMart (the cheapest food on campus)
     budget_saved_ntd: int = 0  # NTD left at the end
     campus_events_attended: int = 0
     off_campus_trips: int = 0

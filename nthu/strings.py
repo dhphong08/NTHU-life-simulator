@@ -14,7 +14,7 @@ S = {
     "btn_guide": "How to play",
     "welcome": "You just arrived in Hsinchu. Sort out your paperwork first, then worry about studying!",
     # --- status / events ---
-    "typhoon_say": "TYPHOON! Typhoon day: classes cancelled (no attendance penalty), no buses or Ubikes. Shui Mu, Feng Yun, McDonald's and the Sports Field are closed - XCB's stalls and its 7-Eleven stay open. Study or catch up on sleep.",
+    "typhoon_say": "TYPHOON! Typhoon day: classes cancelled (no attendance penalty), no buses or Ubikes. Shui Mu, Feng Yun, McDonald's and the Sports Field are closed - XCB's stalls, its 7-Eleven and the FamilyMart in Gen IV stay open. Study or catch up on sleep.",
     "sick_msg": '{why} You are SICK! (rest, or buy medicine at the kiosk by the school gate)',
     "why_late": "Staying up too late!",
     "why_exhaust": "Exhaustion.",
@@ -236,6 +236,7 @@ S = {
     "sp_desk": "Press {k_interact} to use your desk and computer",
     "sp_order": "Press {k_interact} at the counter: food, part-time work",
     "sp_seven": "Press {k_interact} at the 7-Eleven counter",
+    "sp_family": "Press {k_interact} at the FamilyMart counter",
     "sp_mcd": "Press {k_interact} at the McDonald's counter",
     "sp_stall": "Press {k_interact} at the {name} counter",
     "sp_class": "Press {k_interact} to take a seat and attend class",

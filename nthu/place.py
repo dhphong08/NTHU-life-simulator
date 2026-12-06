@@ -12,7 +12,7 @@ from .sim import Sim
 from .travel import route_segments
 from .util import hexrgb
 from .data import KUNMING_NAME, SHOPS, SHOPS_IN
-from .world import BACK_DOOR, BENCH_LAKE, blocked_pt, BUILD, door, front, PLACE_ZONE, POS, stop_stand, zone_of
+from .world import BACK_DOOR, BENCH_LAKE, blocked_pt, BUILD, door, facing, PLACE_ZONE, POS, stop_stand, zone_of
 
 
 # the two doors of a building with a BACK_DOOR: (the string key of its name, is it the second one)
@@ -222,9 +222,9 @@ class LocationMixin:
         x, z = door(k)
         if k in ("lake", "gate", "busstop", "grass") or k not in BUILD:
             return (x, z)
-        fl = front(k)
+        fx, fz = facing(k)
         for off in (2.2, 1.6, 1.0, 0.0):
-            p = (x, z + fl * off)
+            p = (x + fx * off, z + fz * off)
             if not blocked_pt(p[0], p[1], 0.4, 0.35):
                 return p
         return (x, z)
@@ -293,18 +293,17 @@ class LocationMixin:
         key = self.inside
         if not key:
             return
-        fl = front(key)
+        fx, fz = facing(key)
         dx, dz = door(key)
         if self.by_back and key in BACK_DOOR:
-            fl, (dx, dz) = -fl, BACK_DOOR[key]
-        p = (dx, dz + fl * push)
-        if blocked_pt(p[0], p[1], 0.4, 0.35):
-            p = (dx, dz)
+            fx, fz, (dx, dz) = -fx, -fz, BACK_DOOR[key]
+        p = next(((dx + fx * off, dz + fz * off) for off in (push, 1.2, 0.6)        # (Gen IV: the lake is 2 m away)
+                  if not blocked_pt(dx + fx * off, dz + fz * off, 0.4, 0.35)), (dx, dz))
         self.inside, self.floor, self.ground_sit = None, 0, False
         self.walk_pos = [p[0], p[1]]
         self.pl_pos = p
         self.fade = 0.9
-        self.cam.fyaw = 0.0 if fl < 0 else math.pi             # look away from the building
+        self.cam.fyaw = math.atan2(-fx, -fz) if fx else (0.0 if fz < 0 else math.pi)     # look away from the building
         self.cam.fpitch, self.yaw_goal = 0.04, None
         self.prompt = None
         if not self.cam.fp:

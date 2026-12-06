@@ -3,7 +3,7 @@
 import math
 from functools import lru_cache
 
-from .world import ARMS, blocked_pt, CARR, CW, FOOT, LANE, NODES, PC, SIDE, WORLD_X, WORLD_Z
+from .world import ARMS, blocked_pt, CARR, CW, FOOT, LAKE_PATH_MARGIN, LANE, NODES, PC, SIDE, WORLD_X, WORLD_Z
 
 
 # ---------- path finding (the pink way to a place, the trips): sidewalks are cheap, lawns dearer, and on foot a road
@@ -27,6 +27,7 @@ for _rects, _val in ((SIDE, 1), (FOOT, 1), (CARR, 2), (ZEBRAS, 3)):
 
 
 ROAD_TERR = (2, 3)                                        # the kinds of ground that are carriageway (zebras too)
+PAVED_LAKE = 0.35                                         # how far from the water a route keeps on paved ground
 
 
 def terr_at(x, z):
@@ -34,7 +35,10 @@ def terr_at(x, z):
     return TERR[i][j] if 0 <= i < GN and 0 <= j < GM else 0
 
 
-GRID = [[blocked_pt(GX0 + i + 0.5, GZ0 + j + 0.5, 0.9) for j in range(GM)] for i in range(GN)]
+# (the lakes: on the lawn one keeps world.LAKE_PATH_MARGIN from the water; a footpath leads where it leads - Gen IV's,
+# between Cheng Kung Lake and the edge of the campus)
+GRID = [[blocked_pt(GX0 + i + 0.5, GZ0 + j + 0.5, 0.9, PAVED_LAKE if TERR[i][j] else LAKE_PATH_MARGIN) for j in range(GM)]
+        for i in range(GN)]
 COSTS = {"walk": (1.6, 1.0, 40.0, 1.0), "bike": (2.6, 1.2, 0.8, 0.8)}     # per cell of lawn, sidewalk, road, zebra
 CURB_WALK, PULL = 2.5, 40                                 # metres a route on foot may go along the edge of a carriageway at a
 #                                                           time; how many cells ahead a straight stretch may reach
@@ -57,7 +61,7 @@ def add_blocker(blocked):
 
 
 def _solid(x, z, m):
-    return blocked_pt(x, z, m) or any(b(x, z) for b in _EXTRA)
+    return blocked_pt(x, z, m, PAVED_LAKE if terr_at(x, z) else LAKE_PATH_MARGIN) or any(b(x, z) for b in _EXTRA)
 
 
 def clear_line(a, b, m=0.5, typed=False, foot=False):
