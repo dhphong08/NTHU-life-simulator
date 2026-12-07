@@ -98,7 +98,7 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
-    blanket)]: all the beds (_bed).
+    blanket)]: all the beds (_bed) - solid, though their frames are lower than the 0.4 m that makes an item solid.
     The floors of a building with several (FLOORS) also have: door = False above the ground floor (no way out but the
     stairs), stairs = (x, z, reach) where you take the stairs, label = the string key of the floor's name.
     stages = {scene kind: (x, z, heading)}: where you stand for that scene (activities.build_stage).
@@ -115,15 +115,18 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
-                        for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff))
+                        for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
+                       [(x - BED_W / 2, z - 0.3 - BED_L / 2, x + BED_W / 2, z - 0.3 + BED_L / 2) for x, z, _c in beds])
 
 
 BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
+BED_W, BED_L = 1.7, 2.5                         # a bed's frame (m)
 
 
 def _bed(x, frame, sheet, board):
     """A bed with its head at the north wall: frame, mattress, headboard (the pillow and the blanket: nthu3d/bed.py)."""
-    return [_bx(x, BED_Z - 0.3, 1.7, 2.5, 0.28, frame), _bx(x, BED_Z - 0.3, 1.66, 2.46, 0.22, sheet, 0.28), _bx(x, -4.2, 1.8, 0.14, 1.2, board)]
+    return [_bx(x, BED_Z - 0.3, BED_W, BED_L, 0.28, frame), _bx(x, BED_Z - 0.3, BED_W - 0.04, BED_L - 0.04, 0.22, sheet, 0.28),
+            _bx(x, -4.2, BED_W + 0.1, 0.14, 1.2, board)]
 
 
 def _interior_dorm():
