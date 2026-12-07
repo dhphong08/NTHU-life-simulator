@@ -74,17 +74,38 @@ class InteriorMixin:
         # floor (checkered tiles), door mat, rugs
         base = D["floor"]
         solid.rect((-hw, -hd, hw, hd), 0.0, f4(base))
-        alt, ts = f4(mix(base, (0, 0, 0), 0.10)), 2.0
-        for i in range(int(math.ceil(r["w"] / ts))):
-            for j in range(int(math.ceil(r["d"] / ts))):
-                if (i + j) % 2 == 0:
-                    x0, z0 = -hw + i * ts, -hd + j * ts
-                    solid.rect((x0, z0, min(hw, x0 + ts), min(hd, z0 + ts)), 0.004, alt)
+        if r.get("tiles"):                                  # small tiles: grout lines between them
+            ts, g = r["tiles"], f4(mix(base, (0, 0, 0), 0.2))
+            for i in range(1, int(r["w"] / ts) + 1):
+                if -hw + i * ts < hw - 0.05:
+                    solid.rect((-hw + i * ts - 0.008, -hd, -hw + i * ts + 0.008, hd), 0.004, g)
+            for j in range(1, int(r["d"] / ts) + 1):
+                if -hd + j * ts < hd - 0.05:
+                    solid.rect((-hw, -hd + j * ts - 0.008, hw, -hd + j * ts + 0.008), 0.004, g)
+        else:
+            alt, ts = f4(mix(base, (0, 0, 0), 0.10)), 2.0
+            for i in range(int(math.ceil(r["w"] / ts))):
+                for j in range(int(math.ceil(r["d"] / ts))):
+                    if (i + j) % 2 == 0:
+                        x0, z0 = -hw + i * ts, -hd + j * ts
+                        solid.rect((x0, z0, min(hw, x0 + ts), min(hd, z0 + ts)), 0.004, alt)
         solid.rect((-1.1, hd - 1.15, 1.1, hd - 0.12), 0.01, f4((62, 58, 52)))
         for x, z, ww, dd, h, col, y0 in D["flat"]:
             solid.rect((x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2), 0.015, f4(col))
         # ceiling with lights
         glow.face(((-hw, H, -hd), (hw, H, -hd), (hw, H, hd), (-hw, H, hd)), f4(mix(D["ceil"], (30, 30, 40), 0.22)), (0, -1, 0))
+        if r.get("tiles"):                                  # small floor tiles: a suspended ceiling, its grid
+            ts, g = r["tiles"], f4(mix(D["ceil"], (30, 30, 40), 0.34))
+            for i in range(1, int(r["w"] / ts) + 1):
+                x = -hw + i * ts
+                if x < hw - 0.05:
+                    glow.face(((x - 0.012, H - 0.005, -hd), (x + 0.012, H - 0.005, -hd), (x + 0.012, H - 0.005, hd),
+                               (x - 0.012, H - 0.005, hd)), g, (0, -1, 0))
+            for j in range(1, int(r["d"] / ts) + 1):
+                z = -hd + j * ts
+                if z < hd - 0.05:
+                    glow.face(((-hw, H - 0.005, z - 0.012), (hw, H - 0.005, z - 0.012), (hw, H - 0.005, z + 0.012),
+                               (-hw, H - 0.005, z + 0.012)), g, (0, -1, 0))
         for lx in range(int(-hw + 2), int(hw - 1), 4):
             for lz in range(int(-hd + 2), int(hd - 1), 4):
                 glow.face(((lx - 0.7, H - 0.02, lz - 0.25), (lx + 0.7, H - 0.02, lz - 0.25),

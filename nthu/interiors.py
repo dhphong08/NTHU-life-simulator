@@ -38,6 +38,39 @@ def _rug(x, z, w, d, col):
     return [_bx(x, z, w, d, 0.015, col, 0.0, False)]
 
 
+def _computer(x, z, y=1.11):
+    """A clerk's computer on a counter top (y high): the screen faces north (the clerk), its back the customers; the
+    keyboard in front of it, on the clerk's side."""
+    dark = "#2a2c30"
+    return [_bx(x, z, 0.24, 0.18, 0.015, dark, y, False), _bx(x, z, 0.06, 0.05, 0.1, dark, y, False),        # foot, neck
+            _bx(x, z, 0.58, 0.05, 0.36, dark, y + 0.08, False),                                                # the monitor
+            _bx(x, z - 0.03, 0.52, 0.01, 0.3, "#8ec0ea", y + 0.11, False),                                     # its screen
+            _bx(x, z - 0.24, 0.46, 0.15, 0.02, "#3a3c42", y, False)]                                           # the keyboard
+
+
+SEAT_W = 0.56                                   # a waiting chair: the width of one seat, with its arm rest
+
+
+def _waiting_row(x, z, n, seat="#3f6fae", metal="#a4a9b0"):
+    """A row of n linked waiting chairs facing north: moulded seats and backs on a steel beam, a leg at each end, arm
+    rests between the seats.  (Lower than the 0.4 m that makes an item solid: the room gets its footprint as a
+    block - _mk.)"""
+    ln = n * SEAT_W
+    it = [_bx(x, z, ln - 0.1, 0.08, 0.05, metal, 0.3, False)]                                  # the beam
+    for s in (-1, 1):
+        lx = x + s * (ln / 2 - 0.2)
+        it += [_bx(lx, z, 0.07, 0.07, 0.3, metal, 0.0, False), _bx(lx, z, 0.08, 0.5, 0.03, metal, 0.0, False)]   # a leg, its foot
+    for i in range(n):
+        sx = x - ln / 2 + SEAT_W * (i + 0.5)
+        it += [_bx(sx, z - 0.03, 0.5, 0.44, 0.05, seat, 0.38, False),                         # the seat (top 0.43 m: people.SEAT_H)
+               _bx(sx, z + 0.22, 0.5, 0.05, 0.44, seat, 0.46, False)]                         # its back
+    for i in range(n + 1):
+        ax = x - ln / 2 + SEAT_W * i
+        it += [_bx(ax, z - 0.06, 0.04, 0.36, 0.03, "#2e3034", 0.63, False),                   # an arm rest
+               _bx(ax, z - 0.2, 0.03, 0.03, 0.2, metal, 0.43, False)]                          # ... on its post
+    return it
+
+
 def _dining(xs, zs, stool_dz=0.72, top="#9a6a3c", seat="#7a5a3a"):
     """Tables on a grid, two stools beside each.  Returns (items, stool positions)."""
     items, stools = [], []
@@ -94,7 +127,7 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
-        beds=()):
+        beds=(), blocks=(), tiles=None):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -109,14 +142,18 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     place of each of the npcs, who are not there while it is shut (None: always there); staff = rectangles (x0, z0,
     x1, z1) behind the counters, where only the staff go.
     mirrors = [(x, y, z, nx, nz, w, h)]: glass (its middle, the way it faces, its size) that shows the room (nthu3d/mirror.py);
-    behind = more items: what a mirror hangs on, which its own camera - looking out of the glass - must not see."""
+    behind = more items: what a mirror hangs on, which its own camera - looking out of the glass - must not see.
+    blocks = more rectangles (x0, z0, x1, z1) nobody walks through: low furniture that the 0.4 m rule leaves out (the
+    waiting chairs); tiles = how big the floor tiles are (m), drawn with grout lines (None: big checkered tiles)."""
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
+                tiles=tiles,
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
-                       [(x - BED_W / 2, z - 0.3 - BED_L / 2, x + BED_W / 2, z - 0.3 + BED_L / 2) for x, z, _c in beds])
+                       [(x - BED_W / 2, z - 0.3 - BED_L / 2, x + BED_W / 2, z - 0.3 + BED_L / 2) for x, z, _c in beds] +
+                       list(blocks))
 
 
 BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
@@ -378,20 +415,28 @@ def _interior_library():
 
 
 def _interior_office(quest, accent, n_windows, floor="#b8b4a8", wall="#e8e6de", size=(12.0, 9.0)):
+    """An office with service windows - the Post Bank, Chunghwa, the NIA, Service Center 1: n_windows counters along
+    the north wall, a clerk and a computer behind each; two rows of waiting chairs on either side of the aisle from
+    the door, facing the windows; a floor of small tiles."""
     w, d = size
-    it = []
-    for i in range(n_windows):
-        x = (i - (n_windows - 1) / 2) * 3.4
-        it += _counter(x, -3.3, 2.6, 0.9, 1.05, accent, "#f1ede4")
-        it += [_bx(x, -3.8, 1.6, 0.08, 0.7, "#9cc4e0", 1.15, False)]
+    it, blocks = [], []
+    xs = [(i - (n_windows - 1) / 2) * 3.4 for i in range(n_windows)]
+    for x in xs:                                               # (deep: you stand at it, 2 m from the clerk)
+        it += _counter(x, -3.125, 2.6, 1.25, 1.05, accent, "#f1ede4")
+        it += _computer(x + 0.55, -3.42)
+    seats = []
     for z in (1.9, 3.1):                                       # waiting chairs, with an aisle from the door to the windows
-        it += [_bx(sx * 2.5, z, 3.4, 0.5, 0.45, "#6a6a72") for sx in (-1, 1)]
+        for sx in (-1, 1):
+            it += _waiting_row(sx * 2.5, z, 6)
+            blocks.append((sx * 2.5 - 3 * SEAT_W, z - 0.25, sx * 2.5 + 3 * SEAT_W, z + 0.25))
+            seats += [(sx * 2.5 + SEAT_W * (i - 2.5), z - 0.03, math.pi) for i in range(6)]
     it += _rug(0.0, 0.2, 3.2, 2.0, "#7a8aa8")
-    npcs = [_standing((i - (n_windows - 1) / 2) * 3.4, -4.5, 0.0, "#f4f4f4", "#2f3a5a", HAIRS[i % 5]) for i in range(n_windows)]
+    npcs = [_standing(x, -4.15, 0.0, "#f4f4f4", "#2f3a5a", HAIRS[i % 5]) for i, x in enumerate(xs)]   # (clear of the wall)
     npcs += [_standing(-1.0, 0.0, math.pi, "#e07fb0", "#3b3b3b", "#111111")]
+    npcs += _npcs(seats, [4, 20])                              # two people waiting on the chairs
     spots = [(0.0, -1.9, 3.4, "sp_window", quest if isinstance(quest, tuple) else (quest,))]
     panels = [("n", 0.0, 2.2, 2.7, 4.0, "#d6dad6"), ("s", -3.5, 1.2, 2.0, 1.6, accent)]
-    return _mk(w, d, floor, wall, it, spots, npcs, panels)
+    return _mk(w, d, floor, wall, it, spots, npcs, panels, blocks=blocks, tiles=0.6)
 
 
 UNIQLO_COLS = ("#f2f2ee", "#27365e", "#c8382f", "#8c9096", "#cdb894", "#4f9a5e", "#4f86e0", "#26262a", "#e59ab8", "#f2c230")
@@ -803,9 +848,9 @@ def _interior_gen4():
     it += _counter(3.3, -0.6, 0.9, 2.6, 1.0, "#f2f4f2", "#cfd5d8")
     it += [_bx(3.3, -0.6, 0.94, 2.64, 0.12, FM_BLUE, 0.1, False)]                            # its blue foot
     it += [_bx(3.3, 0.15, 0.45, 0.45, 0.32, "#2c2c34", 1.06, False),                        # the till,
-           _bx(3.2, -1.0, 0.6, 0.6, 0.38, "#c9d4da", 1.06, False),                         # steamed buns in a glass case,
-           _bx(3.25, -1.65, 0.55, 0.45, 0.12, "#b8bcc4", 1.06, False),                     # the oden pot
-           _bx(3.25, -1.65, 0.45, 0.35, 0.02, "#d9a066", 1.18, False)]
+           _bx(3.2, -1.17, 0.6, 0.46, 0.38, "#c9d4da", 1.06, False),                       # steamed buns in a glass case,
+           _bx(3.25, -1.66, 0.55, 0.45, 0.12, "#b8bcc4", 1.06, False),                     # the oden pot (both clear of
+           _bx(3.25, -1.66, 0.45, 0.35, 0.02, "#d9a066", 1.18, False)]                     #  your hands at the till)
     it += [_bx(4.55, -2.55, 0.8, 1.0, 0.95, "#3a3a46"), _bx(4.6, -2.75, 0.5, 0.45, 0.6, "#b8bcc4", 0.95, False),
            _bx(4.6, -2.3, 0.4, 0.3, 0.25, "#f4f4f4", 0.95, False)]                          # the coffee machine
     it += [_bx(4.8, -0.6, 0.38, 2.5, 1.5, "#eceeec")]                                      # the goods behind the till

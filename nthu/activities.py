@@ -100,6 +100,21 @@ def sit_legs(zf=0.5):
     return ((("ik", (0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))))
 
 
+def cam_beside_wall(r, tx, tz, hz, yaw, m=0.25):
+    """Would the camera of a scene in room r - hz from its target (tx, tz) the way yaw says, as it sways (update_act) -
+    go beyond a wall (or within m of it: its near plane, render_interior.NEAR_IN, would) while it looks along the wall,
+    not through it into the room?  Then the outside of the room shows beside the wall (a wall you look through from
+    beyond is fine: its face looks the other way)."""
+    for sway in (-0.12, 0.0, 0.12):
+        sy, cs = math.sin(yaw + sway), math.cos(yaw + sway)
+        ex, ez = tx + sy * hz, tz + cs * hz
+        for beyond, into in ((ex - r["w"] / 2 + m, sy), (-ex - r["w"] / 2 + m, -sy), (ez - r["d"] / 2 + m, cs),
+                             (-ez - r["d"] / 2 + m, -cs)):
+            if beyond > 0.0 and into < 0.6:
+                return True
+    return False
+
+
 def view_blocked(r, cam, tgt):
     """Is something of room r - a wall, a post, a shelf, a curtain (not a table, a stool, a counter top: lower than the
     line) - between the scene camera at cam and the point it looks at, tgt (x, y, z)?"""
@@ -180,8 +195,8 @@ class ActMixin:
         sx, sz = sx + math.sin(head) * shift, sz + math.cos(head) * shift      # chair, near the table, to reach it)
         return dict(pos=(sx, sz), head=head, reach=reach - shift, top_y=tp[6] + tp[4], seat_h=0.5)
 
-    def counter_ahead(self, key, pos, head):
-        """(distance to the counter in front of him, height of its top)."""
+    def counter_ahead(self, key, pos, head, default=(0.55, 1.06)):
+        """(distance to the counter in front of him, height of its top) - or default, with none within 1.65 m."""
         r = ROOMS[key]
         fx, fz = math.sin(head), math.cos(head)
         for i in range(4, 34):
@@ -190,7 +205,7 @@ class ActMixin:
             for it in r["items"]:
                 if 0.85 <= it[4] <= 1.3 and it[7] and abs(px - it[0]) <= it[2] / 2 and abs(pz - it[1]) <= it[3] / 2:
                     return d - 0.02, it[4] + 0.06
-        return 0.55, 1.06
+        return default
 
     def player_facing(self):
         return (self.cam.fyaw + math.pi) if self.cam.fp else self.pl_head
@@ -288,7 +303,8 @@ class ActMixin:
         if kind in ("work", "paper") and key:
             r = ROOMS[key]
             clerks = [n for n, o in zip(r["npcs"], r["owners"]) if not n[6] and o in (None, place)]
-            if clerks:
+            clerks = [n for n in clerks if self.counter_ahead(key, n[:2], n[2], None)] or clerks   # (behind a counter:
+            if clerks:                                          #  not somebody waiting in the room)
                 n = min(clerks, key=lambda c_: math.hypot(c_[0] - walk[0], c_[1] - walk[1]))
                 h = n[2]
                 if kind == "work":                              # stand beside the clerk, behind the counter
@@ -832,8 +848,17 @@ class ActMixin:
                     sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in st.get("see", ()))
                     if sc > best + 0.3:
                         best, a["yaw"] = sc, st["head"] + o
+                if cam_beside_wall(r, tx, tz, hz, a["yaw"]):   # (the outside of the room would show: come nearer,
+                    far = -1.0                                  #  the way it can stay farthest off)
+                    for o in offs:
+                        sy, cs_ = math.sin(st["head"] + o), math.cos(st["head"] + o)
+                        h2 = min(hz, (r["w"] / 2 - 0.7 - tx * math.copysign(1.0, sy)) / max(abs(sy), 1e-6),
+                                 (r["d"] / 2 - 0.7 - tz * math.copysign(1.0, cs_)) / max(abs(cs_), 1e-6))
+                        eye = (tx + sy * h2, ty + h2 * math.tan(pitch), tz + cs_ * h2)
+                        if h2 >= 2.0 and h2 > far + 0.3 and not view_blocked(r, eye, (tx, ty, tz)):
+                            far, a["yaw"], a["dist"] = h2, st["head"] + o, max(2.6, h2 / math.cos(pitch))
         yaw = a["yaw"]
-        c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, dist
+        c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, a.get("dist", dist)
         c.target = [tx, ty, tz]
         if a["t"] >= a["dur"]:
             self.finish_act()
