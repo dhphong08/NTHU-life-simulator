@@ -54,9 +54,9 @@ POS = {                                     # centre of every place (x, z)
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
     "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": (-32.0, -32.0), "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
-    # "club"), Physics, Gen II (the bus stop at its door), Gen I, the Post Bank and, by the Main Gate, the Security Office
+    # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": (-36.6, -9.0),
-    "busstop": (-32.4, -14.3), "gen1": (-12.0, -10.0), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
+    "busstop": (-32.4, -14.3), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
     # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
     "xcb": (-51.0, 11.0),
@@ -85,7 +85,6 @@ BUILD = {
     "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
     "general":  dict(w=11, d=6, h=9, col="#c9c0d8", win=(6, 3)),
     "cs":       dict(w=EE.WIDTH, d=EE.DEPTH, h=EE.TOP, col="#f1f1ee"),      # (its wings ...: nthu/eecs.py)
-    "gen1":     dict(w=5, d=6, h=8, col="#aebfd6", win=(3, 3)),
     "gen2":     dict(w=9, d=6, h=8, col="#9fb3c8", win=(5, 3), flip=True),          # (its door faces the bus stop)
     "gen3":     dict(w=9, d=6, h=8, col="#b4a8d0", win=(5, 3)),
     "gen4":     dict(w=G4.WIDTH, d=G4.DEPTH, h=G4.TOP, col="#c9c5ba", face=G4.FACE, door=G4.DOOR),   # (nthu/gen4.py)
@@ -587,7 +586,7 @@ SEATED = [(i, ["#e05a4f", "#4f86e0", "#59b36b", "#a65fd0"][k % 4]) for k, i in
           enumerate((1, 4, 7, 9) + ((_KM0 + 1,) if _KM0 + 1 < len(BENCHES) else ()))]
 for _i in range(len(BENCHES)):                                   # lamps beside some of the benches (every third
     if (_i if _i < _KM0 else _i - _KM0 + 1) % 3:                  # by Cheng Kung Lake, from Kun Ming's third on) - not
-        continue                                                  # one close to a building (by Gen I it closed the way
+        continue                                                  # one close to a building (by the old Gen I it closed the way
     _bx, _bz, _ = BENCHES[_i]                                     # past bench 0: you stood up into a tiny closed
     _cx, _cz = LAKE_C if BENCH_LAKE[_i] == "lake" else KUNMING_C  # pocket)
     _lx, _lz = _bx + (_bx - _cx) * 0.07 + 1.5, _bz + (_bz - _cz) * 0.07

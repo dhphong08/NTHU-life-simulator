@@ -25,7 +25,6 @@ LOC = {
     "general":  ("Physics Building",        (150, 200), "GF",  "#9678c8"),
     "busstop":  ("GuangFu Campus", (250, 255), "GF", "#f0c040"),       # (the campus bus stop, by Gen II)
     "cs":       ("EECS Building",             (280, 200), "GF",  "#9678c8"),
-    "gen1":     ("Gen I Building",           (450, 330), "GF",  "#aebfd6"),
     "gen2":     ("Gen II Building",         (280, 310), "GF",  "#9fb3c8"),
     "gen3":     ("Gen III Building",       (410, 310), "GF",  "#b4a8d0"),
     "gen4":     ("Gen IV Building",         (330, 600), "GF",  "#a8b4d0"),
