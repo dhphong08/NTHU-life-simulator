@@ -115,6 +115,40 @@ def cam_beside_wall(r, tx, tz, hz, yaw, m=0.25):
     return False
 
 
+def scene_camera(r, cam, tgt, head, see=()):
+    """(yaw, distance) of the camera of a scene in room r - cam = (angles, pitch, distance) of ACT_CAM - that looks at
+    tgt (x, y, z), you facing head: of those angles, the one that keeps it inside the room and sees you (no wall, post
+    or curtain in between, nor in front of the points of see).  Nearer where it would still stand outside a wall it
+    looks along (the outside of the room would show): the way it can stay farthest off - from behind you, over your
+    shoulder, when even that cannot (a seat facing a wall)."""
+    offs, pitch, dist = cam
+    tx, ty, tz = tgt
+    hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
+    best, yaw = -1e9, head + offs[0]
+    for o in offs:
+        cx_, cz_ = tx + math.sin(head + o) * hz, tz + math.cos(head + o) * hz
+        sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
+        if view_blocked(r, (cx_, cy_, cz_), tgt):
+            sc -= 100.0
+        sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in see)
+        if sc > best + 0.3:
+            best, yaw = sc, head + o
+    if not cam_beside_wall(r, tx, tz, hz, yaw):
+        return yaw, dist
+    for ways in (offs, [math.pi - o for o in offs]):            # (the same side of you, from behind)
+        far, pick = -1.0, None
+        for o in ways:
+            sy, cs = math.sin(head + o), math.cos(head + o)
+            h2 = min(hz, (r["w"] / 2 - 0.7 - tx * math.copysign(1.0, sy)) / max(abs(sy), 1e-6),
+                     (r["d"] / 2 - 0.7 - tz * math.copysign(1.0, cs)) / max(abs(cs), 1e-6))
+            eye = (tx + sy * h2, ty + h2 * math.tan(pitch), tz + cs * h2)
+            if h2 >= 2.0 and h2 > far + 0.3 and not view_blocked(r, eye, tgt):
+                far, pick = h2, (head + o, max(2.6, h2 / math.cos(pitch)))
+        if pick:
+            return pick
+    return yaw, dist
+
+
 def view_blocked(r, cam, tgt):
     """Is something of room r - a wall, a post, a shelf, a curtain (not a table, a stool, a counter top: lower than the
     line) - between the scene camera at cam and the point it looks at, tgt (x, y, z)?"""
@@ -837,26 +871,8 @@ class ActMixin:
         if "yaw" not in a:                                      # the angle that keeps the camera inside the room
             a["yaw"] = st["head"] + offs[0]                     # - and sees you: no wall, post or curtain in between
             if self.inside:
-                r = ROOMS[self.room]
-                hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
-                best = -1e9
-                for o in offs:
-                    cx_, cz_ = tx + math.sin(st["head"] + o) * hz, tz + math.cos(st["head"] + o) * hz
-                    sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
-                    if view_blocked(r, (cx_, cy_, cz_), (tx, ty, tz)):
-                        sc -= 100.0
-                    sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in st.get("see", ()))
-                    if sc > best + 0.3:
-                        best, a["yaw"] = sc, st["head"] + o
-                if cam_beside_wall(r, tx, tz, hz, a["yaw"]):   # (the outside of the room would show: come nearer,
-                    far = -1.0                                  #  the way it can stay farthest off)
-                    for o in offs:
-                        sy, cs_ = math.sin(st["head"] + o), math.cos(st["head"] + o)
-                        h2 = min(hz, (r["w"] / 2 - 0.7 - tx * math.copysign(1.0, sy)) / max(abs(sy), 1e-6),
-                                 (r["d"] / 2 - 0.7 - tz * math.copysign(1.0, cs_)) / max(abs(cs_), 1e-6))
-                        eye = (tx + sy * h2, ty + h2 * math.tan(pitch), tz + cs_ * h2)
-                        if h2 >= 2.0 and h2 > far + 0.3 and not view_blocked(r, eye, (tx, ty, tz)):
-                            far, a["yaw"], a["dist"] = h2, st["head"] + o, max(2.6, h2 / math.cos(pitch))
+                a["yaw"], a["dist"] = scene_camera(ROOMS[self.room], (offs, pitch, dist), (tx, ty, tz), st["head"],
+                                                   st.get("see", ()))
         yaw = a["yaw"]
         c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, a.get("dist", dist)
         c.target = [tx, ty, tz]
