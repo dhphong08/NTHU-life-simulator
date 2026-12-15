@@ -8,6 +8,7 @@ from . import fengyun as FY
 from . import gen2 as G2
 from . import gen3 as G3
 from . import gen4 as G4
+from . import gym as GY
 from . import hsin as HS
 from . import physics as PH
 from . import service1 as S1
@@ -58,7 +59,7 @@ POS = {                                     # centre of every place (x, z)
     # from the Main Gate (along the north shore of Cheng Kung Lake) runs east-west: north is up and to the right.
     # Far north: Delta (its footpath runs down between the Gymnasium and EECS).  North of the north road: the Gymnasium,
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
-    "delta": DL.POS, "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
+    "delta": DL.POS, "gym": GY.POS, "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
@@ -102,7 +103,7 @@ BUILD = {
     "grass":    dict(w=2 * max(SF.FX - SF.RECT[0], SF.RECT[2] - SF.FX), d=2 * max(SF.FZ - SF.RECT[1], SF.RECT[3] - SF.FZ),
                      h=0.05, col="#5ab15f"),    # the Sports Field, west of the campus (nthu/sportsfield.py: all of it)
     "club":     dict(w=8, d=7, h=6, col="#f2b072", win=(4, 2), roof=("#a8503a", 1.6)),      # the Student Union
-    "gym":      dict(w=12, d=10, h=13, col="#dfe5ec", win=(6, 4), roof=("#3f6a96", 1.4)),   # 4 floors
+    "gym":      dict(w=GY.WIDTH, d=GY.DEPTH, h=GY.HEIGHT, col="#e9ebec"),     # 4 floors (nthu/gym.py)
     "lake":     dict(w=22, d=17, h=0.2),
     "gate":     dict(w=1.2, d=2 * GATE_DZ + 1.0, h=4.0),      # (the place over the road; what stands there: GATE_*)
     "security": dict(w=5, d=4, h=3.4, col="#f2f2ee", win=(3, 1)),       # (the gate's guard house: a white canopy)

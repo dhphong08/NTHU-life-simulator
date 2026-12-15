@@ -22,6 +22,7 @@ from nthu import fengyun as FY
 from nthu import gen2 as G2
 from nthu import gen3 as G3
 from nthu import gen4 as G4
+from nthu import gym as GY
 from nthu import hsin as HS
 from nthu import physics as PH
 from nthu import service1 as S1
@@ -45,6 +46,7 @@ from .fengyun import build_fengyun
 from .gen2 import build_gen2
 from .gen3 import build_gen3
 from .gen4 import build_gen4
+from .gym import build_gym
 from .fonts import cjk_font
 from .hsin import build_hsin
 from .physics import build_physics
@@ -83,7 +85,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -376,6 +378,8 @@ class WorldMixin:
             build_physics(self)
         elif key == "delta":                                     # Delta (nthu/delta.py, delta.py)
             build_delta(self)
+        elif key == "gym":                                       # the Gymnasium (nthu/gym.py, gym.py)
+            build_gym(self)
         elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
