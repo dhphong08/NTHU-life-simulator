@@ -1,9 +1,9 @@
 """Saving and loading a game: three save slots and an autosave (made every morning), as JSON files on this computer.
 
 A save keeps the game rules' state (the STATE_KEYS of Sim and its mixins), where you are (outdoors or in which
-building, and which way you look) and the day's stray dogs.  Everything else - the walkers, the buses on the road,
-the traffic lights - starts afresh when a game is loaded.  The app tells where the files go (self.save_dir; None =
-no saving, as in the offscreen tests).
+building, which way you look, and the bench, pew or ground you sit on) and the day's stray dogs.  Everything else -
+the walkers, the buses on the road, the traffic lights - starts afresh when a game is loaded.  The app tells where
+the files go (self.save_dir; None = no saving, as in the offscreen tests).
 """
 
 import json
@@ -17,6 +17,7 @@ from .helpers import fmt, lname
 from .i18n import tr
 from .interiors import FLOORS, int_free, INTERIOR, ROOMS
 from .social import FRIENDS
+from .world import BENCHES
 
 SAVE_VERSION = 2                        # (2: every course has its own study points and scores)
 AUTO, SLOTS = "auto", ("1", "2", "3")
@@ -101,7 +102,7 @@ class SaveMixin:
                  meta=dict(day=self.day, hour=self.hour, money=self.money, place=here, saved=time.time()),
                  state={k: _plain(getattr(self, k)) for k in STATE_KEYS},
                  pos=dict(inside=self.inside, floor=self.floor, x=float(self.walk_pos[0]), z=float(self.walk_pos[1]),
-                          yaw=float(self.cam.fyaw), pitch=float(self.cam.fpitch)),
+                          yaw=float(self.cam.fyaw), pitch=float(self.cam.fpitch), seat=self.seat_now()),
                  dogs=[dict(x=g["x"], z=g["z"], hx=g["hx"], hz=g["hz"], head=g["head"], left=g["left"], shy=g["shy"],
                             coat=DOG_COATS.index(g["coat"]) if g["coat"] in DOG_COATS else 0) for g in self.dogs])
         try:
@@ -151,6 +152,9 @@ class SaveMixin:
                 self.floor = fl
         else:
             self.inside, self.floor, self.fade = None, 0, 0.9
+            if inside:                                          # (a building since removed - the second dorm: the x, z
+                x, z = self.arrival_spot(self.loc)              #  of its room mean nothing outdoors; in front of the
+                pos = dict(pos, x=x, z=z, seat=None)            #  place load_save put you at)
         self.seated, self.ground_sit = None, False
         self.walk_pos = [pos.get("x", self.walk_pos[0]), pos.get("z", self.walk_pos[1])]
         if shop:
@@ -162,7 +166,33 @@ class SaveMixin:
         self.cam.fpitch = max(-1.25, min(1.25, pos.get("pitch", 0.04)))
         self.pl_head = self.cam.fyaw + math.pi
         self.yaw_goal = self.pitch_goal = None
+        self.sit_saved(pos.get("seat"), pos.get("x"), pos.get("z"))
+        self.pl_pos = (self.walk_pos[0], self.walk_pos[1])
         self.shown_t = self.day * 24 + self.hour            # (the light of the saved hour at once, no long dusk)
+
+    def seat_now(self):
+        """Where you sit, for a save: ["bench", i] (a lake bench), ["pew", x, z] (in the Church), ["ground"] or None."""
+        if isinstance(self.seated, int):
+            return ["bench", self.seated]
+        if isinstance(self.seated, tuple):
+            return list(self.seated)
+        return ["ground"] if self.ground_sit else None
+
+    def sit_saved(self, seat, x, z):
+        """Sit down again as the save says (you used to stand up beside the bench).  A seat that is not there any more
+        - the bench moved, the pew taken - and you stand."""
+        kind = seat[0] if isinstance(seat, list) and seat else None
+        if kind == "bench" and not self.inside and len(seat) == 2 and isinstance(seat[1], int) and 0 <= seat[1] < len(BENCHES):
+            bx, bz, by = BENCHES[seat[1]]
+            if isinstance(x, (int, float)) and isinstance(z, (int, float)) and math.hypot(bx - x, bz - z) < 0.5:
+                self.seated, self.walk_pos, self.pl_head = seat[1], [bx, bz], by
+        elif kind == "pew" and self.inside == "church" and len(seat) == 3:
+            sp = self.pew_seat_near(seat[1], seat[2], 0.3)
+            if sp:
+                self.sit_pew(sp[1], sp[2])
+                self.yaw_goal = None                            # (the way you looked, as saved)
+        elif kind == "ground" and self.free_at(*self.walk_pos):
+            self.ground_sit = True
 
     def autosave_tick(self):
         """Called when nothing is going on: the first quiet moment of a new day goes into the autosave."""
@@ -175,8 +205,20 @@ class SaveMixin:
     def save_info(self, d):
         m = d["meta"]
         when = time.strftime("%d/%m %H:%M", time.localtime(m.get("saved", 0)))
-        place = lname(m["place"]) if m.get("place") in LOC else "?"
-        return tr("sv_info", d=m["day"], t=fmt(m["hour"]), m=f"{int(m['money']):,}", place=place, when=when)
+        return tr("sv_info", d=m["day"], t=fmt(m["hour"]), m=f"{int(m['money']):,}", place=lname(self.saved_place(d)),
+                  when=when)
+
+    def saved_place(self, d):
+        """The place a save was made in or near.  One since removed (Gen I) used to show as "?": the place that loading
+        the save puts you near - the nearest door to where you stood outdoors, else your dorm."""
+        place = d["meta"].get("place")
+        if place in LOC:
+            return place
+        pos = d.get("pos") or {}
+        x, z = pos.get("x"), pos.get("z")
+        if not pos.get("inside") and isinstance(x, (int, float)) and isinstance(z, (int, float)):
+            return self.nearest_place(x, z)[0] or "dorm"
+        return "dorm"
 
     def slot_name(self, slot):
         return tr("sv_auto_name") if slot == AUTO else tr("sv_slot_name", n=slot)

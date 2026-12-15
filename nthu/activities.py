@@ -690,7 +690,7 @@ class ActMixin:
         mouth = at_mouth(J0)
         rest = (-0.13, 1.02, 0.30)
         tgt = tuple(r + (m - r) * k for r, m in zip(rest, (mouth[0] - 0.01, mouth[1] - 0.02, mouth[2] + 0.02)))
-        down, hold = (-0.21, 0.86, 0.08), tuple(d + (v - d) * med for d, v in zip((-0.21, 0.86, 0.08), tgt))
+        hold = tuple(d + (v - d) * med for d, v in zip((-0.21, 0.86, 0.08), tgt))
         left = tuple(d + (v - d) * med for d, v in zip((0.21, 0.86, 0.08), (0.15, 1.00, 0.28)))
         say = ["breathe in...", "breathe out...", "hmm"] if t < dur * 0.36 else (["say ah!", "ahh"] if t < dur * 0.58 else ["take this", "gulp", "get well!"])
         J = make_pose(lean=lean, nod=nod, mouth=max(ah, 0.5 * max(0.0, br) if not med else 0.0, 0.5 if k > 0.8 else 0.0), eyes=1.0,

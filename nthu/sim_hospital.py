@@ -85,7 +85,8 @@ class HospitalMixin:
         exam = False
         for _ in range(days):
             self.day += 1
-            if self.day >= self.arc_deadline and 2 not in self.done:
+            self.hour = HOSPITAL_WAKE_HOUR                 # (a deportation, an exam or the results in bed: that morning,
+            if self.day >= self.arc_deadline and 2 not in self.done:   #  not the hour you collapsed at)
                 self.in_hospital = False
                 return self.deport()
             if self.day in ALLOWANCE_DAYS:
@@ -110,6 +111,7 @@ class HospitalMixin:
         self.hour = HOSPITAL_WAKE_HOUR
         self.stamina, self.stress = 100.0, HOSPITAL_STRESS_AFTER
         self.daily_reset()
+        self.check_broke()                             # (the bill: "ask a friend for a loan" now, not after your next action)
         if not exam:
             self.show_discharge()
 

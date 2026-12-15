@@ -250,14 +250,14 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
                 if not self.sick_days:
                     self.say(tr("healed"))
         self.day += 1
-        if self.day >= self.arc_deadline and 2 not in self.done:
+        self.hour = 5.0                                # (before the deportation too: it kept the hour of the night before
+        if self.day >= self.arc_deadline and 2 not in self.done:   #  - 31:06 after an all-nighter)
             return self.deport()
         if self.day in ALLOWANCE_DAYS:
             self.pending += ALLOWANCE
             if 4 not in self.done:
                 self.say(tr("allow_nobank"))
         self.flush_allowance()
-        self.hour = 5.0
         self.daily_reset()
         self.wake_up()
         if self.day in EXAM_DAYS:

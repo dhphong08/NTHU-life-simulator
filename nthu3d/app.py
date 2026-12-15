@@ -194,7 +194,8 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
             window.fullscreen = True
 
     def free_at(self, x, z):
-        """May the student stand here?  (can_stand without the typhoon rule, which depends on the walking direction)"""
+        """May the student stand here?  (can_stand without its rules that depend on the step: the border of the area,
+        a bus standing next to you)"""
         if self.inside:
             return int_free(self.room, x, z, 0.30) and not self.room_guard_blocked(x, z)
         return not blocked_pt(x, z, 0.75, 0.35) and not self.guard.blocked(x, z)

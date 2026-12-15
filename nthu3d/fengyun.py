@@ -13,7 +13,7 @@ from nthu.world import zone_of
 
 from .fonts import cjk_font
 from .util import f4, hexrgb, mix
-from .walls import along, arc, band, faces, glazing, railing, roof, shelf, tile, Wall
+from .walls import along, arc, band, faces, glazing, railing, shelf, tile, Wall
 
 TILES = tile(hexrgb("#f1f0ea"), "square")                     # (in the layer "tile")
 SOFFIT, SLAT, ROOF = hexrgb("#a9a69e"), hexrgb("#5a5048"), hexrgb("#aeaca6")
@@ -229,7 +229,6 @@ def _wedge(ch):
 def _wavy_wing(ch):
     N = 28
     top = [FY.wave(i / N) for i in range(N + 1)]
-    back_of = lambda d: [(x, z + d) for x, z in top]
     line = top[::-1]                                                # (seen from the north: from the east end to the west one)
     G2, s, hd, ed = FY.G2, FY.SILL, FY.HEAD, FY.EDGE
     band(ch, line, G2, s, TILES)

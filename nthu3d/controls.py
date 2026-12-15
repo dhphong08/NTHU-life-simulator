@@ -229,13 +229,21 @@ class ControlsMixin:
         for ang in (0.6, -0.6, 1.2, -1.2):                       # then a little to the side: round things (a tree, a
             c, s = math.cos(ang), math.sin(ang)                  # pole) are walked round instead of stopping you dead
             tries.append(((dx * c - dz * s) * c, (dx * s + dz * c) * c))
-        for i, (ax, az) in enumerate(tries):
-            self._at_border = False
-            if (ax or az) and self.can_stand(x + ax, z + az, x, z):
-                self.walk_pos = [x + ax, z + az]
-                return math.hypot(ax, az)
+        best, best_p = None, 0.0                                 # (the way you want to go is not free: of the others,
+        for i, (ax, az) in enumerate(tries):                     #  the one that gets you furthest - the first free one
+            self._at_border = False                              #  was taken before, and walking almost straight at a
+            if (ax or az) and self.can_stand(x + ax, z + az, x, z):   #  pole, the slide along an axis moved you a
+                if i == 0:                                       #  millimetre a step: you never got round it)
+                    self.walk_pos = [x + ax, z + az]
+                    return math.hypot(ax, az)
+                p = ax * dx + az * dz                            # (how far along the way you want to go)
+                if p > best_p:
+                    best, best_p = (ax, az), p
             if i == 0 and self._at_border:                       # walked into the border (sliding along it or not)
                 self.border_hint(zone_of(x, z))
+        if best:
+            self.walk_pos = [x + best[0], z + best[1]]
+            return math.hypot(*best)
         return 0.0
 
     def border_hint(self, zone):

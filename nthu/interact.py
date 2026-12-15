@@ -203,6 +203,7 @@ class InteractMixin:
         self.money -= fare
         self.biking = True
         self.tip(tr("bike_rent", f=tr("p_free") if self.easycard else tr("p_pay", f=fare)), 4.0)   # (tip() also logs)
+        self.check_broke()                                     # (the fare may leave you broke: as every payment)
 
     def return_bike(self):
         self.biking = False

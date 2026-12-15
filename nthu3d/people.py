@@ -721,7 +721,6 @@ class PeopleMixin:
 
         def LW(p):                                              # local metres -> world
             return (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs)
-        B = self.batch
         sleep = kind == "sleep"
         lk = self.my_look(dict(self.outfit, hat="", glasses="", shoes="") if sleep else self.outfit, self.me)   # (nobody sleeps in shoes)
         self.rig(J, lk, x, z, head, y=0.0 if self.inside or kind == "bench" else ground_y(x, z), near=True,

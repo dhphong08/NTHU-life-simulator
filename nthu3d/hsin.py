@@ -216,7 +216,7 @@ def _wing(ch, s):
     n = (-s * sa, ca)                                               # (towards the courtyard)
     left = P0 if s > 0 else P1
     w = Wall(ch, left, n, 20 + s)
-    T, B, L = HS.TOWER, HS.BAY, HS.WING_L
+    T, B = HS.TOWER, HS.BAY
     cream, pink = tile(CREAM, "cream"), tile(DARK_PINK, "pink")
     w.tower(seed=1)
     w.sub(T + B, key=2).tower(seed=2)
