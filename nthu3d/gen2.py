@@ -38,14 +38,14 @@ def build_gen2(app):
     grid(front, 0.0, CX1 - CX0, 2, 4)
     _hall(ch, front)
     # ---- the towers at the wings' ends: their faces to the road, their sides (blank, as deep as they are)
-    _tower(app, Wall(ch, (CX0, Z0), (0.0, -1.0), 67), True)
-    _tower(app, Wall(ch, (X1, Z0), (0.0, -1.0), 68), False)
+    tower(app, Wall(ch, (CX0, Z0), (0.0, -1.0), 67), True)
+    tower(app, Wall(ch, (X1, Z0), (0.0, -1.0), 68), False)
     for o, n, s0, s1 in (((X0, Z0), (-1.0, 0.0), 0.0, T), ((X1, Z1), (1.0, 0.0), Z1 - Z0 - T, Z1 - Z0),
                          ((CX0, CZ1), (1.0, 0.0), CZ1 - Z0 - T, CZ1 - Z0), ((CX1, Z0), (-1.0, 0.0), 0.0, T)):
         Wall(ch, o, n).quad(s0, s1, 0.0, TOP, 0.0, WHITE, "tile")
     for x0, x1 in ((X0, CX0), (CX1, X1)):                          # (their sides above the wings' roofs: blank)
         wbox(ch, x0, x1, TOP, TOP + G2.TOWER_UP, Z0, Z0 + T, WHITE, "tile")
-        _frame(ch, (x0 + x1) / 2)
+        frame(ch, (x0 + x1) / 2)
     # ---- the roof, its low wall; the court's paving and planters
     c = f4(hexrgb("#b7b6b0"))
     for x0, z0, x1, z1 in G2.WINGS + [(CX0, CZ1, CX1, Z1)]:
@@ -126,10 +126,9 @@ def _hall(ch, w):
     ch.at(lx, lz, "lamp").blob(lx, HALL - 0.08, lz, 0.1, f4((255, 246, 220)))
 
 
-def _tower(app, w, banner):
-    """A wing's end, towards the road: blank white, taller than the block (that part: build_gen2), a strip of small
-    windows up the middle and a door at its foot (w runs from the end's east corner)."""
-    L = G2.WING_W
+def tower(app, w, banner, L=G2.WING_W):
+    """A wing's end (L wide), towards the road: blank white, taller than the block (that part: build_gen2), a strip of
+    small windows up the middle and a door at its foot (w runs from the end's east corner).  (Gen III's too.)"""
     w.quad(0.0, L, 0.0, TOP, 0.0, WHITE, "tile")
     m = L / 2
     w.box(m - 0.34, m + 0.34, 0.0, TOP + G2.TOWER_UP, 0.0, 0.06, SHADE, "tile", sides="flr")
@@ -147,11 +146,11 @@ def _tower(app, w, banner):
         w.quad(s0 + 0.1, s0 + 0.45, y0 + 0.12, y0 + 0.17, 0.08, f4(hexrgb("#8d8f96")))
 
 
-def _frame(ch, x):
-    """The open square frame standing on top of a tower, flush with its face to the road."""
+def frame(ch, x, z=Z0):
+    """The open square frame standing on top of a tower, flush with its north face at z.  (Gen III's too.)"""
     y0 = TOP + G2.TOWER_UP
     h = G2.FRAME
-    z0, z1 = Z0 + 0.05, Z0 + 0.4
+    z0, z1 = z + 0.05, z + 0.4
     t = 0.16
     for a, b, c, d in ((x - h / 2, x - h / 2 + t, y0, y0 + h), (x + h / 2 - t, x + h / 2, y0, y0 + h),
                        (x - h / 2, x + h / 2, y0 + h - t, y0 + h), (x - h / 2, x + h / 2, y0, y0 + t)):

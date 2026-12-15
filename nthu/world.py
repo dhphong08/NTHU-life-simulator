@@ -5,6 +5,7 @@ import math
 from . import eecs as EE
 from . import fengyun as FY
 from . import gen2 as G2
+from . import gen3 as G3
 from . import gen4 as G4
 from . import hsin as HS
 from . import service1 as S1
@@ -55,7 +56,7 @@ POS = {                                     # centre of every place (x, z)
     # from the Main Gate (along the north shore of Cheng Kung Lake) runs east-west: north is up and to the right.
     # Far north: Delta (its footpath runs down between the Gymnasium and EECS).  North of the north road: the Gymnasium,
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
-    "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": (-32.0, -32.0), "library": (-8.0, -32.0),
+    "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": G2.POS,
@@ -91,7 +92,8 @@ BUILD = {
     "cs":       dict(w=EE.WIDTH, d=EE.DEPTH, h=EE.TOP, col="#f1f1ee"),      # (its wings ...: nthu/eecs.py)
     "gen2":     dict(w=G2.WIDTH, d=G2.DEPTH, h=G2.HEIGHT, col="#f0f0eb", flip=True, door=G2.DOOR),   # (nthu/gen2.py:
     #             U-shaped, its court and door towards the bus stop; this is its middle block, the rest: WINGS)
-    "gen3":     dict(w=9, d=6, h=8, col="#b4a8d0", win=(5, 3)),
+    "gen3":     dict(w=G3.WIDTH, d=G3.DEPTH, h=G3.HEIGHT, col="#f0f0eb", door=G3.DOOR),   # (nthu/gen3.py: its front
+    #             towards the road, up steps from a car park; U-shaped at the back: this is its middle block, the rest: WINGS)
     "gen4":     dict(w=G4.WIDTH, d=G4.DEPTH, h=G4.TOP, col="#c9c5ba", face=G4.FACE, door=G4.DOOR),   # (nthu/gen4.py)
     "library":  dict(w=10, d=7, h=7, col="#cdbb9a", win=(5, 2), roof=("#8a6a4a", 1.3)),
     "grass":    dict(w=2 * max(SF.FX - SF.RECT[0], SF.RECT[2] - SF.FX), d=2 * max(SF.FZ - SF.RECT[1], SF.RECT[3] - SF.FZ),
@@ -112,7 +114,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
-WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
+WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS, "gen3": G3.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -354,7 +356,7 @@ FOOT.append(SF.PATH)                         # the Sports Field: on from its way
 _x = BACK_DOOR["xcb"][0]
 BRICK_WAYS = [(_x - 1.8, POS["xcb"][1] + BUILD["xcb"]["d"] / 2, _x + 1.8, NODES["S"][1] - HALF),
               (NODES["S"][0] + HALF, 18.8, _x - 1.8, 21.2)]
-FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT])
+FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT, G3.COURT])
 
 
 def _split_walk(x, z):
@@ -419,6 +421,7 @@ def _solids():
     SOLID_C.extend(XB.SOLID_C)
     SOLID_C.extend(SM.SOLID_C)                                    # Shui Mu: its round tower
     SOLID_R.extend(G2.SOLID_R)                                    # Gen II: its wings, the planters in its court
+    SOLID_R.extend(G3.SOLID_R)                                    # Gen III: its wings, landing, steps, the cars ...
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
