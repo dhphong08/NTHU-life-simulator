@@ -32,6 +32,7 @@ from nthu import physics as PH
 from nthu import service1 as S1
 from nthu import shuimu as SM
 from nthu import sportsfield as SF
+from nthu import sukiya as SK
 from nthu import xcb as XB
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
@@ -61,6 +62,7 @@ from .physics import build_physics
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
 from .shuimu import build_shuimu
+from .sukiya import build_sukiya
 from .shaders import LAMP_REACH, tile_shader, world_shader
 from .trees import build_trees
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
@@ -93,7 +95,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS + SK.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -387,6 +389,8 @@ class WorldMixin:
             self.build_sports_field()
         elif key == "chunghwa":                                  # Chunghwa Telecom (nthu/chunghwa.py, chunghwa.py)
             build_chunghwa(self)
+        elif key == "sukiya":                                    # Sukiya (nthu/sukiya.py, sukiya.py)
+            build_sukiya(self)
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide
             box(x, z, b["w"], b["d"], b["h"], col, **kw)         # flat canopy over it with a thin grey edge
             box(x, z, b["w"] + 1.6, b["d"] + 1.4, 0.24, hexrgb("#f7f7f4"), y0=b["h"], tcol=hexrgb("#f2f2ee"))
