@@ -14,6 +14,8 @@ from . import gym as GY
 from . import hospital as HO
 from . import hsin as HS
 from . import library as LB
+from . import nanda as NA
+from . import nia as NI
 from . import physics as PH
 from . import service1 as S1
 from . import shuimu as SM
@@ -78,7 +80,7 @@ POS = {                                     # centre of every place (x, z)
     "gate": (17.0, 0.0),
     "chunghwa": CH.POS, "sukiya": SK.POS, "mkk": (46.0, 9.0),
     "bigcity": BC.POS, "church": (48.0, 19.0),
-    "nanda": (28.0, -42.0), "nia": (46.0, -42.0),
+    "nanda": NA.POS, "nia": NI.POS,
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
     "hospital": HO.POS,                     # outside the campus, south of the south road (its door opens onto that sidewalk)
 }
@@ -119,8 +121,8 @@ BUILD = {
     "mkk":      dict(w=5, d=4, h=3.5, col="#b8452f", win=(3, 1), roof=("#5a2418", 1.0), flip=True),
     "bigcity":  dict(w=BC.WIDTH, d=BC.DEPTH, h=BC.HEIGHT, col="#e9ecef"),     # (nthu/bigcity.py)
     "church":   dict(w=5, d=8, h=4.5, col="#eee8d6", roof=("#4a4a5a", 2.6), win=(2, 1)),
-    "nanda":    dict(w=9, d=6, h=7, col="#c9c0d8", win=(5, 3)),
-    "nia":      dict(w=8, d=6, h=8, col="#d6dad6", win=(4, 3)),
+    "nanda":    dict(w=NA.WIDTH, d=NA.DEPTH, h=NA.HEIGHT, col="#bdbab3"),     # (nthu/nanda.py: the gate, the building behind)
+    "nia":      dict(w=NI.WIDTH, d=NI.DEPTH, h=NI.HEIGHT, col="#a69b8d", door_x=NI.DOOR_X),     # (nthu/nia.py)
     "hospital": dict(w=HO.WIDTH, d=HO.DEPTH, h=HO.HEIGHT, col="#e8e2d6", flip=True),     # (nthu/hospital.py)
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
@@ -440,9 +442,8 @@ def _solids():
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
     tx, tz, ts = CHURCH_TOWER
     SOLID_R.append((tx - ts / 2, tz - ts / 2, tx + ts / 2, tz + ts / 2))
-    nx_, nz_ = POS["nanda"]
-    for ox in (-5.8, 5.8):                                        # the two side wings of Nanda
-        SOLID_R.append((nx_ + ox - 1.7, nz_ + 1.2 - 2.0, nx_ + ox + 1.7, nz_ + 1.2 + 2.0))
+    SOLID_R.extend(NA.SOLID_R)                                    # Nanda: the lower parts of its gate, its pillars
+    SOLID_R.extend(NI.SOLID_R)                                    # the NIA: the piers of its canopy
     for k, s in _SHELTER_PLACED.items():                         # (where they stood when lamps and trees were placed)
         SOLID_R.extend(_shelter_rects(*s))
     SOLID_R.append((KIOSK[0] - 0.8, KIOSK[1] - 0.8, KIOSK[0] + 0.8, KIOSK[1] + 0.8))
@@ -565,7 +566,7 @@ def build_lamps():
     return out
 
 
-LAMPS = build_lamps() + HS.LAMPS + S1.LAMPS + PH.LAMPS
+LAMPS = build_lamps() + HS.LAMPS + S1.LAMPS + PH.LAMPS + NA.LAMPS + NI.LAMPS
 for _x, _z in LAMPS:
     SOLID_C.append((_x, _z, 0.25))
 

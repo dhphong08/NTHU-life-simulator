@@ -28,6 +28,8 @@ from nthu import gym as GY
 from nthu import hospital as HO
 from nthu import hsin as HS
 from nthu import library as LB
+from nthu import nanda as NA
+from nthu import nia as NI
 from nthu import physics as PH
 from nthu import service1 as S1
 from nthu import shuimu as SM
@@ -58,6 +60,8 @@ from .fonts import cjk_font
 from .hospital import build_hospital
 from .hsin import build_hsin
 from .library import build_library
+from .nanda import build_nanda
+from .nia import build_nia
 from .physics import build_physics
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
@@ -95,7 +99,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS + SK.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS + SK.LIGHTS + NA.LIGHTS + NI.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -351,14 +355,12 @@ class WorldMixin:
             box(px, pz, 0.34, 0.34, 0.12, hexrgb("#c8ccd2"), y0=2.19)
             self.world_text("Long ca", x - 0.2, b["h"] - 0.4, fz + 0.27, 0, 17, "#ffffff", ("OUT",))
             self.world_text("HAIR SALON", x + 1.9, b["h"] - 0.52, fz + 0.27, 0, 5, "#f0d890", ("OUT",))
-        elif key == "nia":
-            box(x, z, b["w"], b["d"], b["h"], col, **kw)
+        elif key == "nia":                                       # the NIA (nthu/nia.py, nia.py), its flag
+            build_nia(self)
             box(x - 5.2, z + 3.5, 0.2, 0.2, 6.4, hexrgb("#c8c8c8"))
             box(x - 4.4, z + 3.5, 1.4, 0.08, 0.9, hexrgb("#d9362e"), y0=5.3)
-        elif key == "nanda":
-            for ox in (-5.8, 5.8):
-                box(x + ox, z + 1.2, 3.4, 4.0, 4.5, mix(col, (255, 255, 255), 0.18), win=(2, 2), key=key)
-            box(x, z, b["w"], b["d"], b["h"], col, **kw)
+        elif key == "nanda":                                     # Nanda Campus: its gate (nthu/nanda.py, nanda.py)
+            build_nanda(self)
         elif key == "hospital":                                 # MacKay Memorial (nthu/hospital.py, hospital.py)
             build_hospital(self)
         elif key == "xcb":                                       # XCB (nthu/xcb.py, xcb.py)
