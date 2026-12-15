@@ -8,6 +8,7 @@ from . import gen2 as G2
 from . import gen3 as G3
 from . import gen4 as G4
 from . import hsin as HS
+from . import physics as PH
 from . import service1 as S1
 from . import shuimu as SM
 from . import sportsfield as SF
@@ -59,7 +60,7 @@ POS = {                                     # centre of every place (x, z)
     "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
-    "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": (-52.0, -10.0), "gen2": G2.POS,
+    "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
     "busstop": (-32.4, -14.3), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
     # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
@@ -88,7 +89,7 @@ BUILD = {
     "fengyun":  dict(w=FY.WIDTH, d=FY.DEPTH, h=FY.TOP, col="#efeee8", flip=True),      # (its ground floor; the rest: nthu/fengyun.py)
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
     "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
-    "general":  dict(w=11, d=6, h=9, col="#c9c0d8", win=(6, 3)),
+    "general":  dict(w=PH.WIDTH, d=PH.DEPTH, h=PH.HEIGHT, col="#bdbbb4"),     # Physics (nthu/physics.py)
     "cs":       dict(w=EE.WIDTH, d=EE.DEPTH, h=EE.TOP, col="#f1f1ee"),      # (its wings ...: nthu/eecs.py)
     "gen2":     dict(w=G2.WIDTH, d=G2.DEPTH, h=G2.HEIGHT, col="#f0f0eb", flip=True, door=G2.DOOR),   # (nthu/gen2.py:
     #             U-shaped, its court and door towards the bus stop; this is its middle block, the rest: WINGS)
@@ -422,6 +423,8 @@ def _solids():
     SOLID_C.extend(SM.SOLID_C)                                    # Shui Mu: its round tower
     SOLID_R.extend(G2.SOLID_R)                                    # Gen II: its wings, the planters in its court
     SOLID_R.extend(G3.SOLID_R)                                    # Gen III: its wings, landing, steps, the cars ...
+    SOLID_R.extend(PH.SOLID_R)                                    # Physics: the shed at the back, the canopy's columns,
+    SOLID_C.extend(PH.SOLID_C)                                    # the cypresses
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
@@ -552,7 +555,7 @@ def build_lamps():
     return out
 
 
-LAMPS = build_lamps() + HS.LAMPS + S1.LAMPS
+LAMPS = build_lamps() + HS.LAMPS + S1.LAMPS + PH.LAMPS
 for _x, _z in LAMPS:
     SOLID_C.append((_x, _z, 0.25))
 
