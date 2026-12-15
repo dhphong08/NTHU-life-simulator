@@ -22,10 +22,11 @@ from nthu import gen4 as G4
 from nthu import hsin as HS
 from nthu import service1 as S1
 from nthu import sportsfield as SF
+from nthu import xcb as XB
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
 from nthu.world import (
-    AMBULANCE, BACK_DOOR, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
+    AMBULANCE, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
     GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, POS, SHARED,
     SHELTER, SHELTER_D, SHELTER_FRONT, SHELTER_SIGN, SHELTER_W, SIDE, SIG_POLE_BACK, SIG_POLE_OUT, SIG_POLES_SKIP,
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
@@ -44,6 +45,7 @@ from .shaders import LAMP_REACH, tile_shader, world_shader
 from .trees import build_trees
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
 from .util import f4, hexrgb, mix
+from .xcb import build_xcb
 
 # Heights of the painted / flat layers above the island top (y = 0), at least 1 cm apart so they never flicker.
 Y_ZONE, Y_ROAD, Y_FOOT, Y_RING, Y_LOT, Y_LAKE, Y_LOT2, Y_DASH, Y_ZEBRA = 0.01, 0.025, 0.04, 0.05, 0.055, 0.065, 0.07, 0.08, 0.09
@@ -71,7 +73,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -352,9 +354,8 @@ class WorldMixin:
                 box(px, pz, 0.14, 0.14, 3.2, post)
             box(x, z, 4.2, 4.2, 0.12, hexrgb("#4a4f5a"), y0=b["h"])
             box(x, z, 0.4, 2.0, 0.14, hexrgb("#f4f4f4"), y0=b["h"] + 0.1)
-        elif key == "xcb":                                      # XCB: McDonald's, 7-Eleven and the canteen's stalls
-            box(x, z, b["w"], b["d"], b["h"], col, roof=roof, **kw)
-            self.build_xcb()
+        elif key == "xcb":                                       # XCB (nthu/xcb.py, xcb.py)
+            build_xcb(self)
         elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
@@ -566,53 +567,6 @@ class WorldMixin:
         self._box(px, pz, 0.1, 0.1, 2.9, hexrgb("#4a4f5a"))
         bx(W / 2 + 0.5, F - 0.1, 0.72, 0.08, 0.5, "#2d6fb3", y0=2.35)
         bx(W / 2 + 0.5, F - 0.06, 0.42, 0.08, 0.22, "#f4f4f4", y0=2.49)
-
-    def build_xcb(self):
-        """XCB's front, towards the main road: only its name board, over the door (小吃部, "snack bar") - the signs of
-        the counters inside (McDonald's, 7-Eleven, the stalls) are over the counters themselves (interiors._interior_xcb)."""
-        key = "xcb"
-        b = BUILD[key]
-        x, z = POS[key]
-        flip = bool(b.get("flip"))
-        yaw, rot = (math.pi, 180) if flip else (0.0, 0)            # (rot: the words face out of the front)
-        fz = b["d"] / 2                                            # (local z of the front wall)
-        zones = (zone_of(x, z),)
-
-        def bx(lx, lz, w, d, h, col, y0=0.0):                      # a box in the building's axes (w along the front)
-            px, pz = self._bl(key, lx, lz)
-            self._box(px, pz, w, d, h, hexrgb(col), y0=y0, yaw=yaw)
-
-        def words(text, lx, y, size, col, font=None):
-            px, pz = self._bl(key, lx, fz + 0.15)
-            self.world_text(text, px, y, pz, rot, size, col, zones, font)
-        bx(0.0, fz + 0.06, 3.8, 0.12, 1.0, "#5a2418", y0=2.55)    # the name board, over the door
-        bx(0.0, fz + 0.1, 3.6, 0.04, 0.84, "#7a2e1e", y0=2.63)
-        font = cjk_font()
-        if font:
-            words("小吃部", 0.0, 3.17, 15, "#ffe9b0", font)
-            words("XCB", 0.0, 2.8, 8, "#ffe9b0", font)
-        else:                                                      # (no Chinese font on this computer)
-            words("XCB", 0.0, 3.05, 15, "#ffe9b0")
-        self.build_back_door("xcb", "小吃部" if font else "XCB", font)
-
-    def build_back_door(self, key, name, font):
-        """The back door of a building (world.BACK_DOOR): the door, a step, an awning, a small name board."""
-        x, z = POS[key]
-        bx_, bz_ = BACK_DOOR[key]
-        s = 1.0 if bz_ > z else -1.0                               # (towards the outside)
-        wz = z + s * BUILD[key]["d"] / 2
-        box = self._box
-        box(bx_, wz + s * 0.02, DOOR_W + 0.24, 0.06, DOOR_H + 0.12, hexrgb("#d8cdb0"))
-        box(bx_, wz + s * 0.05, DOOR_W, 0.06, DOOR_H, (70, 46, 34))
-        for sx in (-1, 1):                                         # (its glass, lit at night)
-            self._chunks.at(bx_, wz, "win_on").face(
-                [(bx_ + sx * 0.12, 0.5, wz + s * 0.09), (bx_ + sx * 0.8, 0.5, wz + s * 0.09), (bx_ + sx * 0.8, 2.1, wz + s * 0.09),
-                 (bx_ + sx * 0.12, 2.1, wz + s * 0.09)], WHITE, (0.0, 0.0, s))
-        box(bx_, wz + s * 0.45, DOOR_W + 0.8, 0.9, 0.06, hexrgb("#b9b3a6"))
-        box(bx_, wz + s * 0.5, DOOR_W + 1.0, 1.0, 0.1, hexrgb("#c8742a"), y0=DOOR_H + 0.2)
-        box(bx_, wz + s * 0.05, 1.9, 0.1, 0.5, hexrgb("#5a2418"), y0=DOOR_H + 0.36)
-        kw = (font,) if font else ()
-        self.world_text(name, bx_, DOOR_H + 0.61, wz + s * 0.12, 0 if s > 0 else 180, 9, "#ffe9b0", (zone_of(x, z),), *kw)
 
     def build_gate(self):
         """The Main Gate, after the real one (world.GATE_*): a tall white pillar with grooves round it and the

@@ -8,6 +8,7 @@ from . import gen4 as G4
 from . import hsin as HS
 from . import service1 as S1
 from . import sportsfield as SF
+from . import xcb as XB
 from .data import SHOPS
 from .trees import TREES as _TREES
 
@@ -59,7 +60,7 @@ POS = {                                     # centre of every place (x, z)
     "busstop": (-32.4, -14.3), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
     # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
-    "xcb": (-51.0, 11.0),
+    "xcb": XB.POS,
     "lake": (-3.0, 20.0), "gen4": G4.POS,
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
     "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": FY.POS,
@@ -77,8 +78,8 @@ POS = {                                     # centre of every place (x, z)
 BUILD = {
     "dorm":     dict(w=2 * HS.BACK_HW, d=HS.DEPTH, h=HS.TOP, col="#bd8986", flip=True),   # (its middle block; the rest: nthu/hsin.py)
     "service1": dict(w=S1.WIDTH, d=S1.DEPTH, h=S1.TOP, col="#f1f1ee", flip=True, door_x=S1.DOOR_X - S1.POS[0]),   # (nthu/service1.py)
-    "xcb":      dict(w=17, d=6, h=4.8, col="#ecdcb8", roof=("#c8742a", 1.5), win=(8, 1), flip=True),   # (its shop signs:
-    #             render_world.build_xcb; the ground floor inside: interiors._interior_xcb)
+    "xcb":      dict(w=XB.WIDTH, d=XB.DEPTH, h=XB.TOP, col="#f1f0ea", flip=True),   # (nthu/xcb.py; the ground floor
+    #             inside, its counters and their signs: interiors._interior_xcb)
     "shuimu":   dict(w=8, d=5, h=3.4, col="#ecdcb8", roof=("#c8742a", 1.5), win=(4, 1), flip=True),
     "fengyun":  dict(w=FY.WIDTH, d=FY.DEPTH, h=FY.TOP, col="#efeee8", flip=True),      # (its ground floor; the rest: nthu/fengyun.py)
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
@@ -410,6 +411,8 @@ def _solids():
     SOLID_C.extend(S1.SOLID_C)
     SOLID_R.extend(G4.SOLID_R)                                    # Gen IV: its plain block, steps, stair, columns, shrubs
     SOLID_C.extend(G4.SOLID_C)
+    SOLID_R.extend(XB.SOLID_R)                                    # XCB: the spiral stair at the back
+    SOLID_C.extend(XB.SOLID_C)
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
