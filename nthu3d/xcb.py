@@ -17,7 +17,7 @@ from nthu.world import zone_of
 
 from .fonts import cjk_font
 from .util import f4, hexrgb, mix
-from .walls import tile, Wall
+from .walls import tile, Wall, wbar as _bar, wbox as _box
 
 WHITE, SHADE = tile(hexrgb("#f1f0ea"), "white"), tile(hexrgb("#d9d8d0"), "white")     # (in the layer "tile")
 EDGE_W = f4(hexrgb("#f4f3ee"))
@@ -55,16 +55,6 @@ def build_xcb(app):
 def sx(x):
     """World x -> s along the front wall (it runs from the east end, seen from the road)."""
     return X1 - x
-
-
-def _box(ch, x0, x1, y0, y1, z0, z1, col, layer="solid"):
-    """An axis-aligned box in world coordinates."""
-    ch.at((x0 + x1) / 2, (z0 + z1) / 2, layer).box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y1 - y0, f4(col)
-                                                    if len(col) == 3 else col, y0=y0)
-
-
-def _bar(ch, a, b, w, col, layer="solid"):
-    ch.at(a[0], a[2], layer).obox(a, b, w, w, f4(col))
 
 
 # ---------------------------------------------------------------------------------------------- the front
@@ -138,7 +128,7 @@ def _terrace(app, ch, w, zones, font):
     face.quad(0.0, t1 - t0, 0.0, FL, 0.006, f4(WOOD))
     for k in range(1, 4):
         face.quad(0.0, t1 - t0, FL * k / 4 - 0.008, FL * k / 4 + 0.008, 0.01, f4(mix(WOOD, (0, 0, 0), 0.3)))
-    side = Wall(ch, (X1, Z0), (1.0, 0.0), 34)                       # (its east end)
+    side = Wall(ch, (X1, WZ), (1.0, 0.0), 34)                       # (its east end: s from the wall to the front)
     side.quad(0.0, WZ - Z0, 0.0, FL, 0.006, f4(WOOD))
     for x0, x1 in ((t0 + 1.7, t0 + 3.3), (t0 + 3.7, t0 + 5.3)):     # the hall's windows over the terrace
         w.window(sx(x1), sx(x0), FL + 0.45, 2.55, int(-x0 * 10), cols=3, transom=0.25, frame=FRAME, always=True)
@@ -209,18 +199,19 @@ def _ramp(ch, w):
 
 
 def _ends(ch):
-    west = Wall(ch, (X0, Z1), (-1.0, 0.0), 36)                      # s from its south end (seen from the west)
+    west = Wall(ch, (X0, WZ), (-1.0, 0.0), 36)                      # s from its north end (on your left, seen from the west)
     west.quad(0.0, Z1 - WZ, 0.0, WALL_H, 0.0, WHITE, "tile")
     for k, (a, b) in enumerate(((0.6, 1.9), (2.5, 3.8))):
         west.window(a, b, FL + 0.6, 2.6, 60 + k, cols=3, transom=0.25, frame=FRAME)
-    east = Wall(ch, (X1, WZ), (1.0, 0.0), 37)                       # s from its north end (seen from the east)
+    east = Wall(ch, (X1, Z1), (1.0, 0.0), 37)                       # s from its south end (on your left, seen from the east)
     east.quad(0.0, Z1 - WZ, 0.0, WALL_H, 0.0, WHITE, "tile")
     east.window(1.2, 2.3, 1.3, 2.4, 70, cols=2, frame=FRAME)
     east.aircon(2.9, 2.0, pipe=-1)
     east.quad(3.7, 4.4, 0.0, 2.1, 0.012, f4(hexrgb("#e4e2dc")))   # (a service door)
     east.quad(3.72, 4.38, 2.1, 2.16, 0.02, f4(hexrgb("#8f8e88")))
-    for wall, s in ((west, Z1 - WZ), (east, 0.0)):                 # (the corners stand out a little)
-        wall.box(s - 0.08, s + 0.08, 0.0, WALL_H, 0.0, 0.06, SHADE, "tile", sides="flr")
+    for wall in (west, east):                                       # (the corners stand out a little)
+        for s in (0.0, Z1 - WZ):
+            wall.box(s - 0.08, s + 0.08, 0.0, WALL_H, 0.0, 0.06, SHADE, "tile", sides="flr")
 
 
 def _back(app, ch, zones, font):

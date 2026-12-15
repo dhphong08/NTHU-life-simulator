@@ -132,6 +132,17 @@ class Wall:
         self.at(s0, "solid").obox(self.p(s0, y0, out + d / 2), self.p(s1, y1, out + d / 2), w, d, col, hint=(-self.u[0] * (y1 - y0), 1.0, -self.u[1] * (y1 - y0)))
 
 
+def wbox(ch, x0, x1, y0, y1, z0, z1, col, layer="solid"):
+    """An upright box in world coordinates, x0..x1, y0..y1, z0..z1 (col: rgb 0-255 or rgba floats)."""
+    ch.at((x0 + x1) / 2, (z0 + z1) / 2, layer).box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y1 - y0,
+                                                    f4(col) if len(col) == 3 else col, y0=y0)
+
+
+def wbar(ch, a, b, w, col, layer="solid"):
+    """A square bar w thick from a to b (world points; col rgb 0-255): rails, posts, pipes."""
+    ch.at(a[0], a[2], layer).obox(a, b, w, w, f4(col))
+
+
 def roof(ch, pts, y, col, layer="solid"):
     cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
     ch.at(cx, cz, layer).face([(p[0], y, p[1]) for p in pts], col, (0.0, 1.0, 0.0))
