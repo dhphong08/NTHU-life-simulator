@@ -85,6 +85,15 @@ def clear_line(a, b, m=0.5, typed=False, foot=False):
     return True
 
 
+def _out_line(a, c):
+    """Can one walk straight from a to c with a little room (0.5 m), keeping only as far from the lakes as you may
+    stand (PAVED_LAKE)?  (Out of a spot where the routes' grid is shut to the free cells round it.)"""
+    n = max(1, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 0.25))
+    return not any(blocked_pt(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n, 0.5, PAVED_LAKE)
+                   or any(b(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n) for b in _EXTRA)
+                   for i in range(1, n + 1))
+
+
 @lru_cache(maxsize=None)
 def _spread(n):
     """1 ... n - 1, in an order that looks all along the line first, then in between."""
@@ -138,15 +147,19 @@ def find_path(a, b, kind="walk"):
     hmin = min(cost)
     push, pop, gx, gz = heapq.heappush, heapq.heappop, g_[0], g_[1]
     if GRID[s_[0]][s_[1]]:                                # you stand where the centre of your cell is too near something
-        for di in range(-2, 3):                           # (against a wall, by a lamp): its neighbours may all be shut
-            for dj in range(-2, 3):                       # too - no way was found, the way drawn ran straight through the
-                nx, nz = s_[0] + di, s_[1] + dj           # building.  Set out to the free cells you can walk to as well
-                if (di or dj) and 0 <= nx < GN and 0 <= nz < GM and not GRID[nx][nz]:
-                    c = (GX0 + nx + 0.5, GZ0 + nz + 0.5)
-                    if clear_line(a, c, 0.5):
-                        nc = math.hypot(c[0] - a[0], c[1] - a[1]) * cost[TERR[nx][nz]]
-                        best[(nx, nz)], prev[(nx, nz)] = nc, s_
-                        push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
+        for r in (2, 4):                                  # (against a wall, by a lamp, on the lawn by a lake): its
+            for di in range(-r, r + 1):                   # neighbours may all be shut too - no way was found, the way
+                for dj in range(-r, r + 1):               # drawn ran straight through the building or the water.  Set
+                    nx, nz = s_[0] + di, s_[1] + dj       # out to the free cells you can walk to as well (by a lake they
+                    if ((di or dj) and 0 <= nx < GN and 0 <= nz < GM and not GRID[nx][nz]   # lie further: routes keep
+                            and (nx, nz) not in best):    # LAKE_PATH_MARGIN from the water, you only PAVED_LAKE)
+                        c = (GX0 + nx + 0.5, GZ0 + nz + 0.5)
+                        if _out_line(a, c):
+                            nc = math.hypot(c[0] - a[0], c[1] - a[1]) * cost[TERR[nx][nz]]
+                            best[(nx, nz)], prev[(nx, nz)] = nc, s_
+                            push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
+            if len(openh) > 1:
+                break
     while openh:
         _, c, cur = pop(openh)
         if cur == g_:
