@@ -3,7 +3,7 @@
 The eye is a point with a near clipping plane 0.2 m in front of it: whatever comes closer than that is cut away,
 and from inside a closed shape you see nothing of it (all its faces point away from you).  The game's collision
 (nthu.world.blocked_pt) keeps the BODY 0.75 m from buildings, lamps, benches and tree trunks, but some props were
-never solid (traffic-light poles, the library columns, sign posts, the hospital canopy posts) and the crowns of
+never solid (traffic-light poles, sign posts, the hospital canopy posts) and the crowns of
 small trees hang down to head height.
 
 So while the world is built, every shape that reaches the band of heights the eye can be at (sitting ... top of a

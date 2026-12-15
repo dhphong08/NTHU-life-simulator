@@ -10,6 +10,7 @@ from . import gen3 as G3
 from . import gen4 as G4
 from . import gym as GY
 from . import hsin as HS
+from . import library as LB
 from . import physics as PH
 from . import service1 as S1
 from . import shuimu as SM
@@ -59,7 +60,7 @@ POS = {                                     # centre of every place (x, z)
     # from the Main Gate (along the north shore of Cheng Kung Lake) runs east-west: north is up and to the right.
     # Far north: Delta (its footpath runs down between the Gymnasium and EECS).  North of the north road: the Gymnasium,
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
-    "delta": DL.POS, "gym": GY.POS, "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
+    "delta": DL.POS, "gym": GY.POS, "cs": EE.POS, "gen3": G3.POS, "library": LB.POS,
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
@@ -99,7 +100,8 @@ BUILD = {
     "gen3":     dict(w=G3.WIDTH, d=G3.DEPTH, h=G3.HEIGHT, col="#f0f0eb", door=G3.DOOR),   # (nthu/gen3.py: its front
     #             towards the road, up steps from a car park; U-shaped at the back: this is its middle block, the rest: WINGS)
     "gen4":     dict(w=G4.WIDTH, d=G4.DEPTH, h=G4.TOP, col="#c9c5ba", face=G4.FACE, door=G4.DOOR),   # (nthu/gen4.py)
-    "library":  dict(w=10, d=7, h=7, col="#cdbb9a", win=(5, 2), roof=("#8a6a4a", 1.3)),
+    "library":  dict(w=LB.WIDTH, d=LB.DEPTH, h=LB.HEIGHT, col="#eeede8", door=LB.DOOR),   # (nthu/library.py: the
+    #             white block and the entrance hall; the round building is WINGS and LB.SOLID_C)
     "grass":    dict(w=2 * max(SF.FX - SF.RECT[0], SF.RECT[2] - SF.FX), d=2 * max(SF.FZ - SF.RECT[1], SF.RECT[3] - SF.FZ),
                      h=0.05, col="#5ab15f"),    # the Sports Field, west of the campus (nthu/sportsfield.py: all of it)
     "club":     dict(w=8, d=7, h=6, col="#f2b072", win=(4, 2), roof=("#a8503a", 1.6)),      # the Student Union
@@ -118,7 +120,7 @@ BUILD = {
     "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
-WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS, "gen3": G3.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
+WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS, "gen3": G3.WINGS, "library": LB.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
 AMBULANCE = (54.2, 39.0, 2.2, 4.8)          # (x, z, width, length): parked beside the hospital, facing north
 KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
@@ -360,7 +362,7 @@ FOOT.append(SF.PATH)                         # the Sports Field: on from its way
 _x = BACK_DOOR["xcb"][0]
 BRICK_WAYS = [(_x - 1.8, POS["xcb"][1] + BUILD["xcb"]["d"] / 2, _x + 1.8, NODES["S"][1] - HALF),
               (NODES["S"][0] + HALF, 18.8, _x - 1.8, 21.2)]
-FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT, G3.COURT])
+FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT, G3.COURT, LB.PLAZA])
 
 
 def _split_walk(x, z):
@@ -428,6 +430,7 @@ def _solids():
     SOLID_R.extend(G3.SOLID_R)                                    # Gen III: its wings, landing, steps, the cars ...
     SOLID_R.extend(PH.SOLID_R)                                    # Physics: the shed at the back, the canopy's columns,
     SOLID_C.extend(PH.SOLID_C)                                    # the cypresses
+    SOLID_C.extend(LB.SOLID_C)                                    # the Main Library: its round building, the flag pole
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])

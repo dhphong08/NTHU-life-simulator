@@ -24,6 +24,7 @@ from nthu import gen3 as G3
 from nthu import gen4 as G4
 from nthu import gym as GY
 from nthu import hsin as HS
+from nthu import library as LB
 from nthu import physics as PH
 from nthu import service1 as S1
 from nthu import shuimu as SM
@@ -49,6 +50,7 @@ from .gen4 import build_gen4
 from .gym import build_gym
 from .fonts import cjk_font
 from .hsin import build_hsin
+from .library import build_library
 from .physics import build_physics
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
@@ -85,7 +87,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -323,11 +325,8 @@ class WorldMixin:
             box(tx, tz, ts, ts, 7.0, hexrgb("#e6dfcc"), key=key, roof=("#4a4a5a", 3.6))
             box(tx, tz, 0.18, 0.18, 1.6, hexrgb("#d8c060"), y0=10.6)
             box(tx, tz, 0.9, 0.18, 0.18, hexrgb("#d8c060"), y0=11.4)
-        elif key == "library":
-            box(x, z, b["w"], b["d"], b["h"], col, roof=roof, **kw)
-            for cxo in (-3.0, -1.175, 1.175, 3.0):              # (columns on the wall: beside the door, between the windows)
-                px, pz = bl(key, cxo, b["d"] / 2 + 0.15)
-                box(px, pz, 0.4, 0.3, 5.0, hexrgb("#efe6d0"), key=key)
+        elif key == "library":                                   # the Main Library (nthu/library.py, library.py)
+            build_library(self)
         elif key == "bigcity":
             box(x, z, b["w"], b["d"], b["h"], col, **kw)
             box(x, z + b["d"] / 2 - 0.3, b["w"] * 0.7, 0.6, 1.8, hexrgb("#f4f0e8"), y0=b["h"], key=key)
