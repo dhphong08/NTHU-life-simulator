@@ -224,8 +224,8 @@ def find_path(a, b, kind="walk"):
             _, c, cur = pop(openh)
             if cur == g_:
                 return True
-            if c > best[cur]:
-                continue
+            if c > best[cur] or (cur == s_ and shut):         # (out of a shut start cell only the ways set out above:
+                continue                                      #  its neighbours may lie behind a post, round a corner)
             cx, cz = cur
             for dx, dz, ln in _STEPS:
                 nx, nz = cx + dx, cz + dz
@@ -244,6 +244,7 @@ def find_path(a, b, kind="walk"):
     if GRID[s_[0]][s_[1]] and len(openh) == 1:
         crawl_out(set())
         crawled = True
+    shut = GRID[s_[0]][s_[1]] and len(openh) > 1
     found = search()
     if not found and not crawled:                         # a dead end: the cells you got to are shut all round (one free
         crawl_out(set(best))                              # cell between the library's glass hall, its round building and
