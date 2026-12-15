@@ -16,6 +16,7 @@ from ursina import Color, Entity, Mesh, Text, Vec2, Vec4, camera
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
+from nthu import bigcity as BC
 from nthu import delta as DL
 from nthu import eecs as EE
 from nthu import fengyun as FY
@@ -39,6 +40,7 @@ from nthu.world import (
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
 )
 
+from .bigcity import build_bigcity
 from .camguard import CamGuard
 from .coords import U
 from .delta import build_delta
@@ -87,7 +89,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -327,9 +329,8 @@ class WorldMixin:
             box(tx, tz, 0.9, 0.18, 0.18, hexrgb("#d8c060"), y0=11.4)
         elif key == "library":                                   # the Main Library (nthu/library.py, library.py)
             build_library(self)
-        elif key == "bigcity":
-            box(x, z, b["w"], b["d"], b["h"], col, **kw)
-            box(x, z + b["d"] / 2 - 0.3, b["w"] * 0.7, 0.6, 1.8, hexrgb("#f4f0e8"), y0=b["h"], key=key)
+        elif key == "bigcity":                                   # Big City (nthu/bigcity.py, bigcity.py)
+            build_bigcity(self)
         elif key == "salon":                                    # Long ca: a purple board over the front, a striped awning,
             box(x, z, b["w"], b["d"], b["h"], col, **kw)         # and the barber's pole by the door
             fz = z + b["d"] / 2

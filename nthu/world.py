@@ -2,6 +2,7 @@
 
 import math
 
+from . import bigcity as BC
 from . import delta as DL
 from . import eecs as EE
 from . import fengyun as FY
@@ -73,7 +74,7 @@ POS = {                                     # centre of every place (x, z)
     "dorm": HS.POS, "service1": S1.POS, "shuimu": SM.POS, "fengyun": FY.POS,
     "gate": (17.0, 0.0),
     "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
-    "bigcity": (24.0, 19.0), "church": (48.0, 19.0),
+    "bigcity": BC.POS, "church": (48.0, 19.0),
     "nanda": (28.0, -42.0), "nia": (46.0, -42.0),
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
     "hospital": (44.0, 39.5),               # outside the campus, south of the south road (its door opens onto that sidewalk)
@@ -113,7 +114,7 @@ BUILD = {
     "chunghwa": dict(w=6, d=4, h=5, col="#5aa0d8", win=(3, 2)),
     "sukiya":   dict(w=5, d=4, h=3.5, col="#d9534f", win=(3, 1), roof=("#7a1f1c", 1.0), flip=True),
     "mkk":      dict(w=5, d=4, h=3.5, col="#b8452f", win=(3, 1), roof=("#5a2418", 1.0), flip=True),
-    "bigcity":  dict(w=12, d=8, h=10, col="#c070c0", win=(7, 4)),
+    "bigcity":  dict(w=BC.WIDTH, d=BC.DEPTH, h=BC.HEIGHT, col="#e9ecef"),     # (nthu/bigcity.py)
     "church":   dict(w=5, d=8, h=4.5, col="#eee8d6", roof=("#4a4a5a", 2.6), win=(2, 1)),
     "nanda":    dict(w=9, d=6, h=7, col="#c9c0d8", win=(5, 3)),
     "nia":      dict(w=8, d=6, h=8, col="#d6dad6", win=(4, 3)),

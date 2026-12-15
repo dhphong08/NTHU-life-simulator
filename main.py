@@ -26,7 +26,8 @@ The code lives in two packages:
     sky ............................... the sky: clouds (by the weather), sun, moon and stars
     hsin / service1 / fengyun / eecs /  the buildings after photos (walls: what they share)
     gen2 / gen3 / gen4 / xcb / shuimu /
-    physics / delta / gym / library
+    physics / delta / gym / library /
+    bigcity
     trees / bed ....................... the conifers / pillows, and blankets that lie over whoever sleeps under them
     people / humans ................... who is where and in which pose / their realistic bodies (nthu3d/assets: models
                                         and pictures made from MakeHuman's public-domain data)
