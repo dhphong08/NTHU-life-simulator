@@ -3,6 +3,7 @@
 import math
 
 from . import bigcity as BC
+from . import chunghwa as CH
 from . import delta as DL
 from . import eecs as EE
 from . import fengyun as FY
@@ -74,7 +75,7 @@ POS = {                                     # centre of every place (x, z)
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
     "dorm": HS.POS, "service1": S1.POS, "shuimu": SM.POS, "fengyun": FY.POS,
     "gate": (17.0, 0.0),
-    "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
+    "chunghwa": CH.POS, "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
     "bigcity": BC.POS, "church": (48.0, 19.0),
     "nanda": (28.0, -42.0), "nia": (46.0, -42.0),
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
@@ -112,7 +113,7 @@ BUILD = {
     "gate":     dict(w=1.2, d=2 * GATE_DZ + 1.0, h=4.0),      # (the place over the road; what stands there: GATE_*)
     "security": dict(w=5, d=4, h=3.4, col="#f2f2ee", win=(3, 1)),       # (the gate's guard house: a white canopy)
     "postbank": dict(w=5, d=4, h=4, col="#6fbf8a", win=(3, 1), roof=("#2f7a4a", 1.0)),
-    "chunghwa": dict(w=6, d=4, h=5, col="#5aa0d8", win=(3, 2)),
+    "chunghwa": dict(w=CH.WIDTH, d=CH.DEPTH, h=CH.HEIGHT, col="#a19d97"),     # (nthu/chunghwa.py)
     "sukiya":   dict(w=5, d=4, h=3.5, col="#d9534f", win=(3, 1), roof=("#7a1f1c", 1.0), flip=True),
     "mkk":      dict(w=5, d=4, h=3.5, col="#b8452f", win=(3, 1), roof=("#5a2418", 1.0), flip=True),
     "bigcity":  dict(w=BC.WIDTH, d=BC.DEPTH, h=BC.HEIGHT, col="#e9ecef"),     # (nthu/bigcity.py)

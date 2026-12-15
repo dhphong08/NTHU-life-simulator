@@ -17,6 +17,7 @@ from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
 from nthu import bigcity as BC
+from nthu import chunghwa as CH
 from nthu import delta as DL
 from nthu import eecs as EE
 from nthu import fengyun as FY
@@ -43,6 +44,7 @@ from nthu.world import (
 
 from .bigcity import build_bigcity
 from .camguard import CamGuard
+from .chunghwa import build_chunghwa
 from .coords import U
 from .delta import build_delta
 from .eecs import build_eecs
@@ -91,7 +93,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -383,6 +385,8 @@ class WorldMixin:
             build_gen4(self)
         elif key == "grass":                                     # the Sports Field (nthu/sportsfield.py)
             self.build_sports_field()
+        elif key == "chunghwa":                                  # Chunghwa Telecom (nthu/chunghwa.py, chunghwa.py)
+            build_chunghwa(self)
         elif key == "security":                                  # the guard house by the Main Gate: white, a wide
             box(x, z, b["w"], b["d"], b["h"], col, **kw)         # flat canopy over it with a thin grey edge
             box(x, z, b["w"] + 1.6, b["d"] + 1.4, 0.24, hexrgb("#f7f7f4"), y0=b["h"], tcol=hexrgb("#f2f2ee"))
