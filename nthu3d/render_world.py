@@ -24,6 +24,7 @@ from nthu import gen2 as G2
 from nthu import gen3 as G3
 from nthu import gen4 as G4
 from nthu import gym as GY
+from nthu import hospital as HO
 from nthu import hsin as HS
 from nthu import library as LB
 from nthu import physics as PH
@@ -51,6 +52,7 @@ from .gen3 import build_gen3
 from .gen4 import build_gen4
 from .gym import build_gym
 from .fonts import cjk_font
+from .hospital import build_hospital
 from .hsin import build_hsin
 from .library import build_library
 from .physics import build_physics
@@ -89,7 +91,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -353,19 +355,8 @@ class WorldMixin:
             for ox in (-5.8, 5.8):
                 box(x + ox, z + 1.2, 3.4, 4.0, 4.5, mix(col, (255, 255, 255), 0.18), win=(2, 2), key=key)
             box(x, z, b["w"], b["d"], b["h"], col, **kw)
-        elif key == "hospital":                                 # white block, red cross, blue entrance canopy, helipad
-            box(x, z, b["w"], b["d"], b["h"], col, **kw)
-            red, post = hexrgb("#d9362e"), hexrgb("#c8ccd2")
-            px, pz = bl(key, 0.0, b["d"] / 2 + 0.06)
-            box(px, pz, 0.7, 0.1, 2.6, red, y0=5.2, yaw=yaw)
-            box(px, pz, 2.6, 0.1, 0.7, red, y0=6.15, yaw=yaw)
-            px, pz = bl(key, 0.0, b["d"] / 2 + 0.9)
-            box(px, pz, 4.8, 1.8, 0.18, hexrgb("#3d86c6"), y0=3.2, yaw=yaw)      # (above the ground-floor windows)
-            for sx_ in (-2.2, 2.2):
-                px, pz = bl(key, sx_, b["d"] / 2 + 1.7)
-                box(px, pz, 0.14, 0.14, 3.2, post)
-            box(x, z, 4.2, 4.2, 0.12, hexrgb("#4a4f5a"), y0=b["h"])
-            box(x, z, 0.4, 2.0, 0.14, hexrgb("#f4f4f4"), y0=b["h"] + 0.1)
+        elif key == "hospital":                                 # MacKay Memorial (nthu/hospital.py, hospital.py)
+            build_hospital(self)
         elif key == "xcb":                                       # XCB (nthu/xcb.py, xcb.py)
             build_xcb(self)
         elif key == "shuimu":                                    # Shui Mu (nthu/shuimu.py, shuimu.py)

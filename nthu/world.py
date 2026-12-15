@@ -10,6 +10,7 @@ from . import gen2 as G2
 from . import gen3 as G3
 from . import gen4 as G4
 from . import gym as GY
+from . import hospital as HO
 from . import hsin as HS
 from . import library as LB
 from . import physics as PH
@@ -77,7 +78,7 @@ POS = {                                     # centre of every place (x, z)
     "bigcity": BC.POS, "church": (48.0, 19.0),
     "nanda": (28.0, -42.0), "nia": (46.0, -42.0),
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
-    "hospital": (44.0, 39.5),               # outside the campus, south of the south road (its door opens onto that sidewalk)
+    "hospital": HO.POS,                     # outside the campus, south of the south road (its door opens onto that sidewalk)
 }
 
 # door_x = how far east of the middle of its wall the door is
@@ -118,7 +119,7 @@ BUILD = {
     "church":   dict(w=5, d=8, h=4.5, col="#eee8d6", roof=("#4a4a5a", 2.6), win=(2, 1)),
     "nanda":    dict(w=9, d=6, h=7, col="#c9c0d8", win=(5, 3)),
     "nia":      dict(w=8, d=6, h=8, col="#d6dad6", win=(4, 3)),
-    "hospital": dict(w=14, d=5, h=9, col="#eef2f6", win=(7, 3), flip=True),
+    "hospital": dict(w=HO.WIDTH, d=HO.DEPTH, h=HO.HEIGHT, col="#e8e2d6", flip=True),     # (nthu/hospital.py)
     "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
 }
 WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS, "gen3": G3.WINGS, "library": LB.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
