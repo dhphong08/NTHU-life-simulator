@@ -28,7 +28,7 @@ The code lives in two packages:
     gen2 / gen3 / gen4 / xcb / shuimu /
     physics / delta / gym / library /
     bigcity / hospital / chunghwa / sukiya /
-    nanda / nia
+    nanda / nia / lake
     trees / bed ....................... the conifers / pillows, and blankets that lie over whoever sleeps under them
     people / humans ................... who is where and in which pose / their realistic bodies (nthu3d/assets: models
                                         and pictures made from MakeHuman's public-domain data)

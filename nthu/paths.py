@@ -4,6 +4,7 @@ import math
 from collections import deque
 from functools import lru_cache
 
+from . import lake as LK
 from .world import ARMS, blocked_pt, CARR, CW, FOOT, LAKE_PATH_MARGIN, LANE, NODES, PC, SIDE, WORLD_X, WORLD_Z
 
 
@@ -19,7 +20,7 @@ for _n, (_nx, _nz) in NODES.items():
             _cx, _cz = _nx + _dx * PC, _nz + _dz * PC
             _hx, _hz = (CW / 2 + 0.3, 1.2) if _arm in ("N", "S") else (1.2, CW / 2 + 0.3)
             ZEBRAS.append((_cx - _hx, _cz - _hz, _cx + _hx, _cz + _hz))
-for _rects, _val in ((SIDE, 1), (FOOT, 1), (CARR, 2), (ZEBRAS, 3)):
+for _rects, _val in ((SIDE, 1), (FOOT, 1), (LK.PAVED, 1), (CARR, 2), (ZEBRAS, 3)):     # (LK: the lake's island, bridge)
     for _x0, _z0, _x1, _z1 in _rects:
         for _i in range(max(0, int(math.floor(_x0 - GX0))), min(GN, int(math.floor(_x1 - GX0)) + 1)):
             for _j in range(max(0, int(math.floor(_z0 - GZ0))), min(GM, int(math.floor(_z1 - GZ0)) + 1)):

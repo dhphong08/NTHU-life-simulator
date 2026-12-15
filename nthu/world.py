@@ -13,6 +13,7 @@ from . import gen4 as G4
 from . import gym as GY
 from . import hospital as HO
 from . import hsin as HS
+from . import lake as LK
 from . import library as LB
 from . import nanda as NA
 from . import nia as NI
@@ -368,7 +369,7 @@ FOOT.append(SF.PATH)                         # the Sports Field: on from its way
 _x = BACK_DOOR["xcb"][0]
 BRICK_WAYS = [(_x - 1.8, POS["xcb"][1] + BUILD["xcb"]["d"] / 2, _x + 1.8, NODES["S"][1] - HALF),
               (NODES["S"][0] + HALF, 18.8, _x - 1.8, 21.2)]
-FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT, G3.COURT, LB.PLAZA])
+FOOT.extend(BRICK_WAYS + [HS.YARD, HS.HALL, HS.COURT] + G4.PAVING + [G2.COURT, G3.COURT, LB.PLAZA] + LK.FOOT)
 
 
 def _split_walk(x, z):
@@ -437,6 +438,7 @@ def _solids():
     SOLID_R.extend(PH.SOLID_R)                                    # Physics: the shed at the back, the canopy's columns,
     SOLID_C.extend(PH.SOLID_C)                                    # the cypresses
     SOLID_C.extend(LB.SOLID_C)                                    # the Main Library: its round building, the flag pole
+    SOLID_C.extend(LK.SOLID_C)                                    # Cheng Kung Lake: the pavilion's table, the stone tables
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
@@ -484,7 +486,9 @@ def blocked_pt(x, z, m=0.6, lake_extra=LAKE_PATH_MARGIN):
             return True
     if ((x - KUNMING_C[0]) / (KUNMING_R[0] + lake_extra)) ** 2 + ((z - KUNMING_C[1]) / (KUNMING_R[1] + lake_extra)) ** 2 < 1.0:
         return True
-    return ((x - LAKE_C[0]) / (LAKE_R[0] + lake_extra)) ** 2 + ((z - LAKE_C[1]) / (LAKE_R[1] + lake_extra)) ** 2 < 1.0
+    if ((x - LAKE_C[0]) / (LAKE_R[0] + lake_extra)) ** 2 + ((z - LAKE_C[1]) / (LAKE_R[1] + lake_extra)) ** 2 < 1.0:
+        return not LK.on_land(x, z, lake_extra)                   # (Cheng Kung Lake's island and its bridge)
+    return False
 
 
 rebuild_solids()

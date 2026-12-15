@@ -14,6 +14,7 @@ import math
 from ursina import Entity, Mesh, Text, camera, color
 
 from nthu import hsin as HS
+from nthu import lake as LK
 from nthu import sportsfield as SF
 from nthu.bus import BUS_OUT
 from nthu.data import KUNMING_NAME, LOC, ZONE_NAMES
@@ -134,6 +135,11 @@ def _ground_mesh(zone):
         if zone_of(*lc) == zone:
             poly([(lc[0] + math.cos(i * math.pi / 16) * lr[0], lc[1] + math.sin(i * math.pi / 16) * lr[1])
                   for i in range(32)], (64, 134, 198), -0.003)
+    if zone_of(*LK.ISLE_C) == zone:                                  # Cheng Kung Lake's island, the bridge to it
+        (ix, iz), (irx, irz) = LK.ISLE_C, LK.ISLE_R
+        poly([(ix + math.cos(i * math.pi / 12) * irx, iz + math.sin(i * math.pi / 12) * irz) for i in range(24)],
+             mix(hexrgb(ZONE_COL["gf"]), (0, 0, 0), 0.45), -0.0032)
+        rect((LK.BRIDGE[0], LK.BRIDGE_DECK[0] - 0.3, LK.BRIDGE[2], LK.BRIDGE_DECK[1] + 0.3), (150, 112, 80), -0.0034)
     if zone_of(SF.FX, SF.FZ) == zone:                                 # the Sports Field: its track and pitch
         for pts, col, layer in SF.GROUND:
             poly(pts, mix(hexrgb(col), (0, 0, 0), 0.15), -0.003 - 0.0004 * layer)

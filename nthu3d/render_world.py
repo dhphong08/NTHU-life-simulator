@@ -27,6 +27,7 @@ from nthu import gen4 as G4
 from nthu import gym as GY
 from nthu import hospital as HO
 from nthu import hsin as HS
+from nthu import lake as LK
 from nthu import library as LB
 from nthu import nanda as NA
 from nthu import nia as NI
@@ -59,6 +60,7 @@ from .gym import build_gym
 from .fonts import cjk_font
 from .hospital import build_hospital
 from .hsin import build_hsin
+from .lake import build_lake
 from .library import build_library
 from .nanda import build_nanda
 from .nia import build_nia
@@ -312,16 +314,20 @@ class WorldMixin:
         for rx, rz in UBIKE_RACKS.values():                 # the painted yellow Ubike lots
             flat((rx - 2.6, rz - 1.6, rx + 2.6, rz + 1.6), Y_LOT, (232, 190, 52))
             flat((rx - 2.4, rz - 1.4, rx + 2.4, rz + 1.4), Y_LOT2, (110, 112, 120))
-        for c, r in ((LAKE_C, LAKE_R), (KUNMING_C, KUNMING_R)):     # Cheng Kung Lake and Kun Ming Lake
+        for c, r, edge, ew, water in ((LAKE_C, LAKE_R, LK.EDGE, LK.EDGE_W, LK.WATER),      # Cheng Kung Lake (nthu/lake.py)
+                                      (KUNMING_C, KUNMING_R, "#d8cba0", 0.7, "#3f86c6")):   # and Kun Ming Lake
             g = ch.at(c[0], c[1], "ground")
-            g.ellipse(c, r[0] + 0.7, r[1] + 0.7, Y_RING, f4("#d8cba0"), n=40)
-            g.ellipse(c, r[0], r[1], Y_LAKE, f4("#3f86c6"), n=40)
+            g.ellipse(c, r[0] + ew, r[1] + ew, Y_RING, f4(edge), n=40)
+            g.ellipse(c, r[0], r[1], Y_LAKE, f4(water), n=40)
 
     # ---------- buildings (port of draw_building, case by case) ----------
     def build_building(self, key):
         b = BUILD[key]
         x, z = POS[key]
-        if key in ("lake", "busstop"):
+        if key == "lake":                                      # Cheng Kung Lake: its island, bridge, boardwalk ...
+            build_lake(self)                                   # (nthu/lake.py, lake.py)
+            return
+        if key == "busstop":
             return
         box, bl = self._box, self._bl
         col = hexrgb(b["col"]) if "col" in b else (200, 200, 200)
