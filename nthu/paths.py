@@ -1,6 +1,7 @@
 """Path finding on the map grid, polyline helpers and lane offsets for vehicles."""
 
 import math
+from collections import deque
 from functools import lru_cache
 
 from .world import ARMS, blocked_pt, CARR, CW, FOOT, LAKE_PATH_MARGIN, LANE, NODES, PC, SIDE, WORLD_X, WORLD_Z
@@ -94,6 +95,55 @@ def _out_line(a, c):
                    for i in range(1, n + 1))
 
 
+BODY_M = 0.75                                             # where the student may stand: this far from things (app.free_at)
+CRAWL_STEP, CRAWL_R, CRAWL_CELLS = 0.15, 6.0, 4           # the fine search out of a narrow corner: its spacing, how far,
+#                                                           how many free cells it finds
+
+
+def _body_ok(x, z):
+    return not (blocked_pt(x, z, BODY_M, PAVED_LAKE) or any(b(x, z) for b in _EXTRA))
+
+
+def _crawl(a):
+    """Out of a narrow corner where no straight line leads to a free cell of the grid (on the lawn between EECS, a
+    bench and Kun Ming Lake the way out is ~20 cm wider than the body): over a fine lattice of spots where the body
+    itself may stand, to the nearest free cells -> {cell: the points on the way there}."""
+    n, found, prev = int(CRAWL_R / CRAWL_STEP), {}, {(0, 0): None}
+    todo = deque([(0, 0)])
+    while todo and len(found) < CRAWL_CELLS:
+        k = todo.popleft()
+        x, z = a[0] + k[0] * CRAWL_STEP, a[1] + k[1] * CRAWL_STEP
+        c = (int(math.floor(x - GX0)), int(math.floor(z - GZ0)))
+        if (k != (0, 0) and 0 <= c[0] < GN and 0 <= c[1] < GM and not GRID[c[0]][c[1]] and c not in found
+                and _out_line((x, z), (GX0 + c[0] + 0.5, GZ0 + c[1] + 0.5))):
+            pts, q = [], k
+            while q is not None:
+                pts.append((a[0] + q[0] * CRAWL_STEP, a[1] + q[1] * CRAWL_STEP))
+                q = prev[q]
+            pts.reverse()
+            way, i = [], 0                                # (only the corners: from each point as far as the body goes
+            while i < len(pts) - 1:                       #  straight on)
+                j = len(pts) - 1
+                while j > i + 1 and not _body_line(pts[i], pts[j]):
+                    j -= 1
+                way.append(pts[j])
+                i = j
+            found[c] = way
+            continue
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (k[0] + d[0], k[1] + d[1])
+            if q not in prev and abs(q[0]) <= n and abs(q[1]) <= n and \
+                    _body_ok(a[0] + q[0] * CRAWL_STEP, a[1] + q[1] * CRAWL_STEP):
+                prev[q] = k
+                todo.append(q)
+    return found
+
+
+def _body_line(a, c):
+    n = max(1, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 0.05))
+    return all(_body_ok(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n) for i in range(1, n))
+
+
 @lru_cache(maxsize=None)
 def _spread(n):
     """1 ... n - 1, in an order that looks all along the line first, then in between."""
@@ -143,7 +193,7 @@ def find_path(a, b, kind="walk"):
     def cell(p):
         return (min(GN - 1, max(0, int(math.floor(p[0] - GX0)))), min(GM - 1, max(0, int(math.floor(p[1] - GZ0)))))
     s_, g_ = cell(a), cell(b)
-    openh, best, prev, found = [(0.0, 0.0, s_)], {s_: 0.0}, {}, False
+    openh, best, prev, found, crawl = [(0.0, 0.0, s_)], {s_: 0.0}, {}, False, {}
     hmin = min(cost)
     push, pop, gx, gz = heapq.heappush, heapq.heappop, g_[0], g_[1]
     if GRID[s_[0]][s_[1]]:                                # you stand where the centre of your cell is too near something
@@ -160,6 +210,12 @@ def find_path(a, b, kind="walk"):
                             push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
             if len(openh) > 1:
                 break
+        if len(openh) == 1:                               # no straight line to one either: crawl out
+            crawl = _crawl(a)
+            for (nx, nz), way in crawl.items():
+                nc = path_len([a] + way) * cost[TERR[nx][nz]]
+                best[(nx, nz)], prev[(nx, nz)] = nc, s_
+                push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
     while openh:
         _, c, cur = pop(openh)
         if cur == g_:
@@ -186,7 +242,7 @@ def find_path(a, b, kind="walk"):
         while cells[-1] != s_:
             cells.append(prev[cells[-1]])
         cells.reverse()
-        pts = [a] + [(GX0 + i + 0.5, GZ0 + j + 0.5) for i, j in cells[1:-1]] + [b]
+        pts = [a] + (crawl.get(cells[1], []) if len(cells) > 1 else []) + [(GX0 + i + 0.5, GZ0 + j + 0.5) for i, j in cells[1:-1]] + [b]
         res, i = [pts[0]], 0                              # string pulling: keep only the corners that are needed
         while i < len(pts) - 1:
             j = min(len(pts) - 1, i + PULL)
