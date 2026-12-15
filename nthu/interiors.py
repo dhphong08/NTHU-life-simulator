@@ -874,11 +874,53 @@ def _interior_gen4():
                owners=["family"] * len(npcs), staff=staff)
 
 
+def _interior_shuimu():
+    """Shui Mu's ground floor: the canteen in its west part (its counter, the kitchen behind it, menu boards, tables)
+    and at its east end a FamilyMart (data.SHOPS "family_sm", as Gen IV's): drink fridges under its sign along the
+    back wall, a row of shelves, the till by the east wall with its clerk, the goods and the price board behind him,
+    an ice cream freezer by the door."""
+    w, d = 16.0, 11.0
+    it = _counter(-3.0, -3.7, 8.0, 1.0, 1.0, "#5a8a5a")
+    it += [_bx(-5.8, -5.1, 2.6, 0.7, 1.9, "#b8bcc4"), _bx(-3.0, -5.15, 2.4, 0.7, 1.0, "#7c8088"),
+           _bx(-0.3, -5.1, 2.0, 0.7, 1.9, "#b8bcc4"), _bx(-3.0, -5.15, 2.2, 0.5, 0.12, "#d98a3a", 1.0, False)]
+    items, stools = _dining([-6.0, -2.4], [0.3, 3.0])
+    it += items
+    npcs = [_standing(-5.2, -4.5, 0.0, "#f4f4f4", "#3b3b3b", "#2b2118"), _standing(-0.9, -4.5, 0.0, "#e8d9a8", "#3b3b3b", "#111111")]
+    panels = [("n", -5.0, 2.0, 2.9, 3.4, "#2b3a2f"), ("n", -1.0, 2.0, 2.9, 3.4, "#2b3a2f")]
+    # -- the FamilyMart: the fridges and their drinks, the sign and its stripes over them
+    fx0, fx1 = 2.9, 7.7
+    fc, fw = (fx0 + fx1) / 2, fx1 - fx0
+    it += [_bx(fc, -5.12, fw, 0.7, 2.1, "#dde6ea")]
+    it += [_bx(fc, -4.76, fw - 0.1, 0.03, 0.22, c, 0.22 + j * 0.46, False) for j, c in enumerate(("#d9534f", "#4f86e0", "#59b36b", "#e0b44f"))]
+    it += [_bx(fx0 + 0.05 + 0.95 * i, -4.755, 0.05, 0.04, 2.0, "#8f9aa2", 0.05, False) for i in range(6)]
+    it += [_bx(fc, -5.48, fw, 0.03, 0.1, FM_BLUE, 2.36, False), _bx(fc, -5.48, fw, 0.03, 0.1, FM_GREEN, 2.2, False)]
+    signs = [("n", 3.9, 2.8, "全家", 15, FM_GREEN, 0.05, True), ("n", 6.0, 2.78, "FamilyMart", 9, FM_BLUE, 0.05, True)]
+    it += [_bx(4.3, -1.6, 0.8, 2.4, 1.45, "#eef0ee")]                                      # a row of shelves
+    it += [_bx(4.3, -1.6, 0.86, 2.2, 0.26, c, 0.2 + 0.42 * j, False) for j, c in enumerate(("#e0b44f", "#d9534f", "#59b36b"))]
+    # -- the till by the east wall, the clerk behind it, the goods and the price board behind him
+    it += _counter(6.6, 0.2, 0.9, 2.6, 1.0, "#f2f4f2", "#cfd5d8")
+    it += [_bx(6.6, 0.2, 0.94, 2.64, 0.12, FM_BLUE, 0.1, False)]
+    it += [_bx(6.6, 0.95, 0.45, 0.45, 0.32, "#2c2c34", 1.06, False), _bx(6.5, -0.4, 0.6, 0.46, 0.38, "#c9d4da", 1.06, False)]
+    it += [_bx(7.78, 0.2, 0.38, 2.5, 1.5, "#eceeec")]
+    it += [_bx(7.78, 0.2, 0.42, 2.3, 0.16, c, 0.3 + j * 0.34, False) for j, c in enumerate(("#d9534f", "#e8e0c8", "#4f86e0", "#e0b44f"))]
+    panels.append(("e", 0.2, 1.75, 2.5, 0.8, FM_BLUE))
+    signs.append(("e", 0.2, 2.15, "Let's Cafe", 5, "#ffffff"))
+    it += [_bx(3.6, 3.6, 0.8, 1.5, 0.85, "#e8eef2"), _bx(3.6, 3.6, 0.72, 1.4, 0.03, "#b9d8e6", 0.85, False)]   # (ice cream)
+    npcs.append(_standing(7.45, 0.2, -math.pi / 2, "#5ab4e0", "#2f3a5a", "#2b2118"))
+    diners = _npcs(stools, [1, 4, 6])
+    npcs += diners
+    spots = [(-3.0, -2.4, 3.0, "sp_order", ("eat", "job")),
+             (5.6, 0.2, 1.6, "sp_family", ("eat", "easy", "job"), "family_sm")]
+    staff = [(7.06, -1.6, w / 2, 1.9)]                                                     # behind the till
+    return _mk(w, d, "#b8c4a0", "#e8ecd4", it, spots, npcs, panels, signs=signs, staff=staff,
+               owners=["shuimu", "shuimu", "family_sm"] + [None] * len(diners))
+
+
 INTERIOR = {
     "dorm": _interior_dorm(),
     "xcb": _interior_xcb(),                                  # (McDonald's, 7-Eleven and six stalls: data.SHOPS)
     "gen4": _interior_gen4(),                                # (a FamilyMart: data.SHOPS)
-    "shuimu": _interior_canteen("#b8c4a0", "#e8ecd4", "#5a8a5a"),
+    "shuimu": _interior_shuimu(),                            # (the canteen and a FamilyMart: data.SHOPS)
     "fengyun": _interior_canteen("#c4a8a0", "#f0dcd4", "#a84a4a"),
     "sukiya": _interior_sukiya(),
     "mkk": _interior_mkk(),

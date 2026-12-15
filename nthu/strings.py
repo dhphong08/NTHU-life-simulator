@@ -14,7 +14,7 @@ S = {
     "btn_guide": "How to play",
     "welcome": "You just arrived in Hsinchu. Sort out your paperwork first, then worry about studying!",
     # --- status / events ---
-    "typhoon_say": "TYPHOON! Typhoon day: classes cancelled (no attendance penalty), no buses or Ubikes. Shui Mu, Feng Yun, McDonald's and the Sports Field are closed - XCB's stalls, its 7-Eleven and the FamilyMart in Gen IV stay open. Study or catch up on sleep.",
+    "typhoon_say": "TYPHOON! Typhoon day: classes cancelled (no attendance penalty), no buses or Ubikes. Shui Mu's canteen, Feng Yun, McDonald's and the Sports Field are closed - XCB's stalls, its 7-Eleven and both FamilyMarts stay open. Study or catch up on sleep.",
     "sick_msg": '{why} You are SICK! (rest, or buy medicine at the kiosk by the school gate)',
     "why_late": "Staying up too late!",
     "why_exhaust": "Exhaustion.",
@@ -164,7 +164,7 @@ S = {
     "fare_free": "free with Easy Card",
     "fare_pay": "-{f} NTD, no Easy Card",
     "fare_say": "Fare paid: {f} NTD (no Easy Card).",
-    "easy_hint": "Tip: buy an Easy Card at 7-Eleven (XCB) or FamilyMart (Gen IV) to ride the bus and Ubike for free.",
+    "easy_hint": "Tip: buy an Easy Card at 7-Eleven (XCB) or a FamilyMart (Gen IV, Shui Mu) to ride the bus and Ubike for free.",
     "a_easy": "Buy an Easy Card (-{c} NTD)",
     "w_easy_have": "You already carry an Easy Card",
     "easy_bought": "You bought an Easy Card (-{c} NTD). Bus and Ubike rides are now free!",

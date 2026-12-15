@@ -20,6 +20,7 @@ LOC = {
     "seoul":    ("Seoul Asian Food (XCB)", (190, 395), "GF", "#c81e24"),    # 漢城異國美食: Korea, Singapore, Indonesia, Thailand
     "bistro":   ("Bistro Brunch (XCB)",   (200, 395), "GF",  "#f2a31c"),    # 比司多早午餐: burgers, milk tea, sandwiches
     "shuimu":   ("Shui Mu Canteen",    (250, 470), "GF",  "#e6aa5a"),
+    "family_sm": ("FamilyMart (Shui Mu)", (262, 478), "GF", "#1a8fd0"),    # 全家: beside Shui Mu's canteen (SHOPS)
     "fengyun":  ("Feng Yun Canteen",     (200, 620), "GF",  "#e6aa5a"),
     "delta":    ("Delta Building",           (410, 200), "GF",  "#9678c8"),
     "general":  ("Physics Building",        (150, 200), "GF",  "#9678c8"),
@@ -53,9 +54,12 @@ KUNMING_NAME = "Kun Ming Lake"                 # (a lake on the campus to look a
 # holds, from left to right as you come in, a McDonald's, a 7-Eleven and the canteen's six stalls (STALLS) under one
 # roof; its door stays open while any of them is (helpers.door_state), and inside, the counter you stand at - or, for
 # the menu panel, the one nearest to you - decides whose menu opens (interiors: a spot's place).  Gen IV's ground floor
-# is a FamilyMart: its door is the shop's.
+# is a FamilyMart: its door is the shop's.  Shui Mu has a second one, at the east end of its canteen.
 STALLS = ("haofu", "baozi", "ichiban", "beef", "seoul", "bistro")      # XCB's own stalls, after the real ones
-SHOPS = {**{s: "xcb" for s in ("mcd", "seven") + STALLS}, "uniqlo": "bigcity", "family": "gen4"}   # (UNIQLO: wardrobe.py)
+SHOPS = {**{s: "xcb" for s in ("mcd", "seven") + STALLS}, "uniqlo": "bigcity", "family": "gen4",   # (UNIQLO: wardrobe.py)
+         "family_sm": "shuimu"}
+CONVENIENCE = ("seven", "family", "family_sm")   # the convenience stores: the only ones with the Easy Card; their cheap
+#                                                  meals count for a title (seven_meals)
 SHOPS_IN = {b: tuple(s for s, sb in SHOPS.items() if sb == b) for b in SHOPS.values()}   # building -> its shops
 ZONES = [
     ("GuangFu Campus", (20, 60, 520, 470), "#2e5c3c"),
@@ -72,7 +76,7 @@ OPEN_HOURS = {
     "salon": (10, 21),                                                                    # Long ca, the hair salon
     "church": (BUS_FIRST, BUS_LAST),                                                      # Church: while the buses run
     "seven": (0, 24),                                                                     # 7-Eleven: 24 h
-    "gen4": (8, 23), "family": (8, 23),                                                   # Gen IV, its FamilyMart
+    "gen4": (8, 23), "family": (8, 23), "family_sm": (8, 23),                             # Gen IV, the FamilyMarts
     "mcd": (7, 23),                                                                       # McDonald's (in XCB)
     "club": (9, 21),                                                                      # Student Union (the clubs)
     "gym": (8, 22),                                                                       # Gymnasium
@@ -99,7 +103,7 @@ WEATHER = {
 }
 WEATHER_WEIGHTS = [("sunny", 40), ("cloudy", 25), ("lrain", 15), ("hrain", 8), ("wind", 12)]
 TYPHOON_SHUT = ("shuimu", "fengyun", "mcd")    # closed all day in a typhoon (XCB's stalls, its 7-Eleven and the
-                                               # FamilyMart stay open)
+                                               # FamilyMarts - also the one in Shui Mu - stay open)
 
 # location: (name, price, +stamina, -stress, hours)
 # (the more expensive the meal, the more stamina it restores)
@@ -107,6 +111,7 @@ FOODS = {
     "baozi":   ("Eat at the Baozi Shop", 50, 9, 1, 0.25),       # (XCB) steamed buns and soy milk
     "seven":   ("Eat at 7-Eleven", 60, 10, 1, 0.5),
     "family":  ("Eat at FamilyMart", 60, 10, 1, 0.5),           # (Gen IV) a rice ball, a bento from the fridge
+    "family_sm": ("Eat at FamilyMart", 60, 10, 1, 0.5),         # (Shui Mu) the same
     "bistro":  ("Eat at Bistro Brunch", 70, 12, 2, 0.5),        # (XCB) a burger or a sandwich, milk tea
     "shuimu":  ("Eat at Shui Mu", 85, 15, 2, 0.75),
     "seoul":   ("Eat at Seoul Asian Food", 90, 17, 3, 0.75),    # (XCB) Korean BBQ pork, Thai basil pork, nasi goreng
@@ -124,6 +129,7 @@ JOBS = {
     "mcd":     ("Part-time at McDonald's", 4, 640, 30, 9, (7, 19)),
     "seven":   ("Part-time at 7-Eleven", 4, 600, 28, 10, (8, 22)),
     "family":  ("Part-time at FamilyMart", 4, 600, 28, 10, (8, 19)),
+    "family_sm": ("Part-time at FamilyMart", 4, 600, 28, 10, (8, 19)),
     "haofu":   ("Part-time at Hao Fu", 3, 450, 22, 6, (7, 18)),
     "baozi":   ("Part-time at the Baozi Shop", 3, 450, 22, 6, (7, 18)),
     "ichiban": ("Part-time at Ichi-Ban", 3, 450, 22, 6, (7, 18)),

@@ -7,6 +7,7 @@ from . import fengyun as FY
 from . import gen4 as G4
 from . import hsin as HS
 from . import service1 as S1
+from . import shuimu as SM
 from . import sportsfield as SF
 from . import xcb as XB
 from .data import SHOPS
@@ -63,7 +64,7 @@ POS = {                                     # centre of every place (x, z)
     "xcb": XB.POS,
     "lake": (-3.0, 20.0), "gen4": G4.POS,
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
-    "dorm": HS.POS, "service1": S1.POS, "shuimu": (-42.0, 40.0), "fengyun": FY.POS,
+    "dorm": HS.POS, "service1": S1.POS, "shuimu": SM.POS, "fengyun": FY.POS,
     "gate": (17.0, 0.0),
     "chunghwa": (46.0, -9.0), "sukiya": (28.0, 9.0), "mkk": (46.0, 9.0),
     "bigcity": (24.0, 19.0), "church": (48.0, 19.0),
@@ -80,7 +81,8 @@ BUILD = {
     "service1": dict(w=S1.WIDTH, d=S1.DEPTH, h=S1.TOP, col="#f1f1ee", flip=True, door_x=S1.DOOR_X - S1.POS[0]),   # (nthu/service1.py)
     "xcb":      dict(w=XB.WIDTH, d=XB.DEPTH, h=XB.TOP, col="#f1f0ea", flip=True),   # (nthu/xcb.py; the ground floor
     #             inside, its counters and their signs: interiors._interior_xcb)
-    "shuimu":   dict(w=8, d=5, h=3.4, col="#ecdcb8", roof=("#c8742a", 1.5), win=(4, 1), flip=True),
+    "shuimu":   dict(w=SM.WIDTH, d=SM.DEPTH, h=SM.HEIGHT, col="#f2f2ee", flip=True, door_x=SM.DOOR_X - SM.POS[0]),
+    #             (nthu/shuimu.py; inside, the canteen and a FamilyMart: interiors._interior_shuimu)
     "fengyun":  dict(w=FY.WIDTH, d=FY.DEPTH, h=FY.TOP, col="#efeee8", flip=True),      # (its ground floor; the rest: nthu/fengyun.py)
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
     "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
@@ -413,6 +415,7 @@ def _solids():
     SOLID_C.extend(G4.SOLID_C)
     SOLID_R.extend(XB.SOLID_R)                                    # XCB: the spiral stair at the back
     SOLID_C.extend(XB.SOLID_C)
+    SOLID_C.extend(SM.SOLID_C)                                    # Shui Mu: its round tower
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])

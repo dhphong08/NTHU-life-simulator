@@ -12,7 +12,7 @@ from .config import (
     INVITE_GAP_DAYS, NOTES_LOST, PASS_SCORE, PE_RUN_M, SLEEP_COUNT_MAX, SLEEP_EARLY, STAM_COST, STAM_LOW,
     STAM_PER_UNIT, START_MONEY, STRESS_WARN, STUDY_PER_HOUR, TOTAL_DAYS, WALK_UPH,
 )
-from .data import COURSES, FOODS, JOBS, LOC, OPEN_HOURS, SHOPS_IN, SPORTS, TYPHOON_SHUT, WEATHER_WEIGHTS
+from .data import CONVENIENCE, COURSES, FOODS, JOBS, LOC, OPEN_HOURS, SHOPS_IN, SPORTS, TYPHOON_SHUT, WEATHER_WEIGHTS
 from .helpers import ending_text, fmt, grade, hours_text, letter, lname, open_state, slot_key
 from .i18n import tr
 from .quiz_banks import QUIZ_BANKS
@@ -778,7 +778,7 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
     def act_eat(self, loc):
         name, cost, gain, relief, hrs = FOODS[loc]
         self.meals += 1
-        if loc in ("seven", "family"):
+        if loc in CONVENIENCE:
             self.seven_meals += 1
         if self.meals > 3:
             gain *= 0.4
@@ -995,7 +995,7 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
             add(tr("a_salon", c=CUT_COST, d=DYE_COST), lambda: self.open_mirror("salon"), opened("salon"), closed_msg("salon"), "salon")
         if loc == "uniqlo":
             add(tr("a_uniqlo"), lambda: self.open_mirror("uniqlo"), opened("uniqlo"), closed_msg("uniqlo"), "uniqlo")
-        if loc in ("seven", "family"):                           # (the only two places that sell the Easy Card)
+        if loc in CONVENIENCE:                                   # (the only places that sell the Easy Card)
             add(tr("a_easy", c=EASYCARD_PRICE), self.act_easycard,
                 not self.easycard and m >= EASYCARD_PRICE and opened(loc),
                 tr("w_easy_have") if self.easycard else closed_msg(loc) or tr("w_money"), "easy")

@@ -21,6 +21,7 @@ from nthu import fengyun as FY
 from nthu import gen4 as G4
 from nthu import hsin as HS
 from nthu import service1 as S1
+from nthu import shuimu as SM
 from nthu import sportsfield as SF
 from nthu import xcb as XB
 from nthu.ride import BIKE_R
@@ -41,6 +42,7 @@ from .fonts import cjk_font
 from .hsin import build_hsin
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
+from .shuimu import build_shuimu
 from .shaders import LAMP_REACH, tile_shader, world_shader
 from .trees import build_trees
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
@@ -73,7 +75,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -356,6 +358,8 @@ class WorldMixin:
             box(x, z, 0.4, 2.0, 0.14, hexrgb("#f4f4f4"), y0=b["h"] + 0.1)
         elif key == "xcb":                                       # XCB (nthu/xcb.py, xcb.py)
             build_xcb(self)
+        elif key == "shuimu":                                    # Shui Mu (nthu/shuimu.py, shuimu.py)
+            build_shuimu(self)
         elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
