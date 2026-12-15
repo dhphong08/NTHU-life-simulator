@@ -2,6 +2,7 @@
 
 import math
 
+from . import delta as DL
 from . import eecs as EE
 from . import fengyun as FY
 from . import gen2 as G2
@@ -57,7 +58,7 @@ POS = {                                     # centre of every place (x, z)
     # from the Main Gate (along the north shore of Cheng Kung Lake) runs east-west: north is up and to the right.
     # Far north: Delta (its footpath runs down between the Gymnasium and EECS).  North of the north road: the Gymnasium,
     # EECS (in line with Physics), Kun Ming Lake (KUNMING), Gen III, the Main Library.
-    "delta": (-61.5, -48.0), "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
+    "delta": DL.POS, "gym": (-69.5, -32.0), "cs": EE.POS, "gen3": G3.POS, "library": (-8.0, -32.0),
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
@@ -88,7 +89,8 @@ BUILD = {
     #             (nthu/shuimu.py; inside, the canteen and a FamilyMart: interiors._interior_shuimu)
     "fengyun":  dict(w=FY.WIDTH, d=FY.DEPTH, h=FY.TOP, col="#efeee8", flip=True),      # (its ground floor; the rest: nthu/fengyun.py)
     "busstop":  dict(w=4.8, d=2.2, h=3.3, col="#f2eee6", flip=True),     # (the shelter: SHELTER_W x SHELTER_D)
-    "delta":    dict(w=9, d=6, h=12, col="#6f88b0", win=(5, 6), glass=True),
+    "delta":    dict(w=DL.WIDTH, d=DL.DEPTH, h=DL.HEIGHT, col="#dcc0b4"),     # (nthu/delta.py: the steps and planters
+    #             before its front are inside this box)
     "general":  dict(w=PH.WIDTH, d=PH.DEPTH, h=PH.HEIGHT, col="#bdbbb4"),     # Physics (nthu/physics.py)
     "cs":       dict(w=EE.WIDTH, d=EE.DEPTH, h=EE.TOP, col="#f1f1ee"),      # (its wings ...: nthu/eecs.py)
     "gen2":     dict(w=G2.WIDTH, d=G2.DEPTH, h=G2.HEIGHT, col="#f0f0eb", flip=True, door=G2.DOOR),   # (nthu/gen2.py:

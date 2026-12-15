@@ -16,6 +16,7 @@ from ursina import Color, Entity, Mesh, Text, Vec2, Vec4, camera
 from ursina.shaders import unlit_shader
 from panda3d.core import GeomVertexWriter, SamplerState, Texture
 
+from nthu import delta as DL
 from nthu import eecs as EE
 from nthu import fengyun as FY
 from nthu import gen2 as G2
@@ -38,6 +39,7 @@ from nthu.world import (
 
 from .camguard import CamGuard
 from .coords import U
+from .delta import build_delta
 from .eecs import build_eecs
 from .fengyun import build_fengyun
 from .gen2 import build_gen2
@@ -81,7 +83,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -372,6 +374,8 @@ class WorldMixin:
             build_gen3(self)
         elif key == "general":                                   # Physics (nthu/physics.py, physics.py)
             build_physics(self)
+        elif key == "delta":                                     # Delta (nthu/delta.py, delta.py)
+            build_delta(self)
         elif key == "dorm":                                      # Hsin Dorm (nthu/hsin.py, hsin.py)
             build_hsin(self)
         elif key == "service1":                                  # Service Center 1 (nthu/service1.py, service1.py)
