@@ -137,6 +137,16 @@ def find_path(a, b, kind="walk"):
     openh, best, prev, found = [(0.0, 0.0, s_)], {s_: 0.0}, {}, False
     hmin = min(cost)
     push, pop, gx, gz = heapq.heappush, heapq.heappop, g_[0], g_[1]
+    if GRID[s_[0]][s_[1]]:                                # you stand where the centre of your cell is too near something
+        for di in range(-2, 3):                           # (against a wall, by a lamp): its neighbours may all be shut
+            for dj in range(-2, 3):                       # too - no way was found, the way drawn ran straight through the
+                nx, nz = s_[0] + di, s_[1] + dj           # building.  Set out to the free cells you can walk to as well
+                if (di or dj) and 0 <= nx < GN and 0 <= nz < GM and not GRID[nx][nz]:
+                    c = (GX0 + nx + 0.5, GZ0 + nz + 0.5)
+                    if clear_line(a, c, 0.5):
+                        nc = math.hypot(c[0] - a[0], c[1] - a[1]) * cost[TERR[nx][nz]]
+                        best[(nx, nz)], prev[(nx, nz)] = nc, s_
+                        push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
     while openh:
         _, c, cur = pop(openh)
         if cur == g_:
