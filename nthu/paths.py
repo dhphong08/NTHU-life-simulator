@@ -104,10 +104,10 @@ def _body_ok(x, z):
     return not (blocked_pt(x, z, BODY_M, PAVED_LAKE) or any(b(x, z) for b in _EXTRA))
 
 
-def _crawl(a):
+def _crawl(a, skip=()):
     """Out of a narrow corner where no straight line leads to a free cell of the grid (on the lawn between EECS, a
     bench and Kun Ming Lake the way out is ~20 cm wider than the body): over a fine lattice of spots where the body
-    itself may stand, to the nearest free cells -> {cell: the points on the way there}."""
+    itself may stand, to the nearest free cells but those in skip -> {cell: the points on the way there}."""
     n, found, prev = int(CRAWL_R / CRAWL_STEP), {}, {(0, 0): None}
     todo = deque([(0, 0)])
     while todo and len(found) < CRAWL_CELLS:
@@ -115,7 +115,7 @@ def _crawl(a):
         x, z = a[0] + k[0] * CRAWL_STEP, a[1] + k[1] * CRAWL_STEP
         c = (int(math.floor(x - GX0)), int(math.floor(z - GZ0)))
         if (k != (0, 0) and 0 <= c[0] < GN and 0 <= c[1] < GM and not GRID[c[0]][c[1]] and c not in found
-                and _out_line((x, z), (GX0 + c[0] + 0.5, GZ0 + c[1] + 0.5))):
+                and c not in skip and _out_line((x, z), (GX0 + c[0] + 0.5, GZ0 + c[1] + 0.5))):
             pts, q = [], k
             while q is not None:
                 pts.append((a[0] + q[0] * CRAWL_STEP, a[1] + q[1] * CRAWL_STEP))
@@ -193,7 +193,7 @@ def find_path(a, b, kind="walk"):
     def cell(p):
         return (min(GN - 1, max(0, int(math.floor(p[0] - GX0)))), min(GM - 1, max(0, int(math.floor(p[1] - GZ0)))))
     s_, g_ = cell(a), cell(b)
-    openh, best, prev, found, crawl = [(0.0, 0.0, s_)], {s_: 0.0}, {}, False, {}
+    openh, best, prev, crawl = [(0.0, 0.0, s_)], {s_: 0.0}, {}, {}
     hmin = min(cost)
     push, pop, gx, gz = heapq.heappush, heapq.heappop, g_[0], g_[1]
     if GRID[s_[0]][s_[1]]:                                # you stand where the centre of your cell is too near something
@@ -210,31 +210,44 @@ def find_path(a, b, kind="walk"):
                             push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
             if len(openh) > 1:
                 break
-        if len(openh) == 1:                               # no straight line to one either: crawl out
-            crawl = _crawl(a)
-            for (nx, nz), way in crawl.items():
+
+    def crawl_out(skip):                                  # (no straight line out: crawl)
+        crawl.update(_crawl(a, skip))
+        for (nx, nz), way in crawl.items():
+            if (nx, nz) not in skip:
                 nc = path_len([a] + way) * cost[TERR[nx][nz]]
                 best[(nx, nz)], prev[(nx, nz)] = nc, s_
                 push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, (nx, nz)))
-    while openh:
-        _, c, cur = pop(openh)
-        if cur == g_:
-            found = True
-            break
-        if c > best[cur]:
-            continue
-        cx, cz = cur
-        for dx, dz, ln in _STEPS:
-            nx, nz = cx + dx, cz + dz
-            if not (0 <= nx < GN and 0 <= nz < GM) or (GRID[nx][nz] and (nx != gx or nz != gz)):
+
+    def search():
+        while openh:
+            _, c, cur = pop(openh)
+            if cur == g_:
+                return True
+            if c > best[cur]:
                 continue
-            if dx and dz and (GRID[nx][cz] or GRID[cx][nz]):
-                continue
-            nc, at = c + ln * cost[TERR[nx][nz]], (nx, nz)
-            if nc < best.get(at, 1e9):
-                best[at] = nc
-                prev[at] = cur
-                push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, at))
+            cx, cz = cur
+            for dx, dz, ln in _STEPS:
+                nx, nz = cx + dx, cz + dz
+                if not (0 <= nx < GN and 0 <= nz < GM) or (GRID[nx][nz] and (nx != gx or nz != gz)):
+                    continue
+                if dx and dz and (GRID[nx][cz] or GRID[cx][nz]):
+                    continue
+                nc, at = c + ln * cost[TERR[nx][nz]], (nx, nz)
+                if nc < best.get(at, 1e9):
+                    best[at] = nc
+                    prev[at] = cur
+                    push(openh, (nc + math.hypot(gx - nx, gz - nz) * hmin, nc, at))
+        return False
+
+    crawled = False
+    if GRID[s_[0]][s_[1]] and len(openh) == 1:
+        crawl_out(set())
+        crawled = True
+    found = search()
+    if not found and not crawled:                         # a dead end: the cells you got to are shut all round (one free
+        crawl_out(set(best))                              # cell between the library's glass hall, its round building and
+        found = search()                                  # a lamp) - crawl out of it to free cells beyond
     if not found:
         res = [a, b]
     else:
