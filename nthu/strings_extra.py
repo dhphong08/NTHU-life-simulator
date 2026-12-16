@@ -314,7 +314,7 @@ S_EXTRA = {
         "• Sports Field (06:00-22:00, west of the campus): a running track round a football pitch, with stands - "
         "laps of the track (at the line by the way in) or football (the centre circle). PE classes too.\n"
         "• Just inside the school gate: the Post Bank (Quest 4) and the medicine kiosk.\n"
-        "• Outside campus: Chunghwa Telecom (Quest 3), Sukiya and MKK Ramen (17:00-22:00), Big City (11:00-22:00), "
+        "• Outside campus: Chunghwa Telecom (Quest 3), Sukiya (17:00-22:00), Big City (11:00-22:00), "
         "the Church (07:00-23:00) and the Hospital.\n"
         "• Nanda: the NIA Immigration Agency (Quest 2).  ·  NIA, Chunghwa and the banks are open 09:00-17:00."),
     "gd_tab_travel": "Getting around",
@@ -409,7 +409,7 @@ S_EXTRA = {
         "• Eat (NTD, +stamina): in XCB, the Baozi Shop 50 (+9)  ·  7-Eleven 60 (+10)  ·  Bistro Brunch 70 (+12)  ·  "
         "Seoul Asian Food 90 (+17)  ·  Ichi-Ban 95 (+18)  ·  Hao Fu 110 (+21)  ·  Su Ji Beef Noodles 140 (+26)  ·  "
         "McDonald's 150 (+28); FamilyMart (Gen IV, Shui Mu) 60 (+10)  ·  Shui Mu 85 (+15)  ·  Feng Yun 120 (+23)  ·  "
-        "Sukiya 180 (+36)  ·  MKK Ramen 200 (+40). A meal also lowers stress a little. After 3 meals in a day you "
+        "Sukiya 180 (+36). A meal also lowers stress a little. After 3 meals in a day you "
         "are full and get much less from a 4th.\n"
         "• Sleep in your bed in Hsin Dorm to end the day; you wake up at 05:00. In bed before midnight = full stamina, "
         "later only 75 or 60. Before 23:00 sleep also takes away more stress (-25, later -10).\n"
@@ -436,7 +436,7 @@ S_EXTRA = {
         "• Part-time jobs need the Work Permit (Quest 5), one shift a day, at any place that sells food - press "
         "{k_interact} at its counter: XCB's six stalls and Feng Yun 3 h for 450 NTD (start 07:00-18:00), Shui Mu "
         "(08:00-20:00)  ·  McDonald's 4 h for 640 (07:00-19:00)  ·  7-Eleven 4 h for 600 (08:00-22:00), FamilyMart "
-        "(08:00-19:00)  ·  Sukiya and MKK Ramen 3 h for 480 (17:00-19:00). Work is tiring and stressful.\n"
+        "(08:00-19:00)  ·  Sukiya 3 h for 480 (17:00-19:00). Work is tiring and stressful.\n"
         "• AC card (Service Center 1, 250 NTD): the power of your room. Each day you use the desk or computer costs "
         "10 NTD from the card; top it up there when it runs low. The bed needs no power.\n"
         "• Easy Card (100 NTD, only at 7-Eleven in XCB and the FamilyMarts in Gen IV and Shui Mu): free buses and "
@@ -571,7 +571,7 @@ TALK = {
         "Oh, hi! Are you new here?",
         "The library gets crowded before exams. Come early!",
         "The Hsinchu wind is crazy today, isn't it?",
-        "Have you tried the noodles at MKK Ramen?",
+        "Have you tried the beef noodles at Su Ji in XCB?",
     ],
     ("student", 1): [
         "Hey, good to see you! Want to study together later?",

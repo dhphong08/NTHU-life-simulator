@@ -79,7 +79,7 @@ POS = {                                     # centre of every place (x, z)
     # south of the south road: Hsin Dorm (yours: nthu/hsin.py), Service Center 1, Shui Mu, Feng Yun
     "dorm": HS.POS, "service1": S1.POS, "shuimu": SM.POS, "fengyun": FY.POS,
     "gate": (17.0, 0.0),
-    "chunghwa": CH.POS, "sukiya": SK.POS, "mkk": (46.0, 9.0),
+    "chunghwa": CH.POS, "sukiya": SK.POS,
     "bigcity": BC.POS, "church": (48.0, 19.0),
     "nanda": NA.POS, "nia": NI.POS,
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
@@ -119,7 +119,6 @@ BUILD = {
     "postbank": dict(w=5, d=4, h=4, col="#6fbf8a", win=(3, 1), roof=("#2f7a4a", 1.0)),
     "chunghwa": dict(w=CH.WIDTH, d=CH.DEPTH, h=CH.HEIGHT, col="#a19d97"),     # (nthu/chunghwa.py)
     "sukiya":   dict(w=SK.WIDTH, d=SK.DEPTH, h=SK.HEIGHT, col="#a24a36", flip=True),     # (nthu/sukiya.py)
-    "mkk":      dict(w=5, d=4, h=3.5, col="#b8452f", win=(3, 1), roof=("#5a2418", 1.0), flip=True),
     "bigcity":  dict(w=BC.WIDTH, d=BC.DEPTH, h=BC.HEIGHT, col="#e9ecef"),     # (nthu/bigcity.py)
     "church":   dict(w=5, d=8, h=4.5, col="#eee8d6", roof=("#4a4a5a", 2.6), win=(2, 1)),
     "nanda":    dict(w=NA.WIDTH, d=NA.DEPTH, h=NA.HEIGHT, col="#bdbab3"),     # (nthu/nanda.py: the gate, the building behind)

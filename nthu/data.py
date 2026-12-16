@@ -38,7 +38,6 @@ LOC = {
     "postbank": ("Post Bank",                (560, 460), "GF",  "#5abe78"),
     "chunghwa": ("Chunghwa Telecom",  (730, 330), "OUT", "#5abe78"),
     "sukiya":   ("Sukiya",                      (610, 430), "OUT", "#e67864"),
-    "mkk":      ("MKK Ramen",                (730, 430), "OUT", "#e67864"),
     "bigcity":  ("Big City Mall",             (665, 540), "OUT", "#dc64c8"),
     "uniqlo":   ("UNIQLO (Big City)",         (675, 540), "OUT", "#e0161e"),   # (a shop inside Big City: SHOPS)
     "salon":    ("Long ca Hair Salon",        (610, 330), "OUT", "#b48ad0"),   # (haircuts: wardrobe.py)
@@ -71,7 +70,7 @@ ZONE_NAMES = {"GF": ZONES[0][0], "OUT": ZONES[1][0], "ND": ZONES[2][0]}   # (you
 OPEN_HOURS = {
     "nia": (9, 17), "chunghwa": (9, 17), "postbank": (9, 17), "bank_library": (9, 17),   # government / banks
     "shuimu": (8, 23), "fengyun": (7, 21), **{s: (7, 21) for s in STALLS},               # campus canteens, XCB's stalls
-    "sukiya": (17, 22), "mkk": (17, 22),                                                  # restaurants off campus
+    "sukiya": (17, 22),                                                                   # the restaurant off campus
     "bigcity": (11, 22), "uniqlo": (11, 22),                                              # Big City Mall, its UNIQLO
     "salon": (10, 21),                                                                    # Long ca, the hair salon
     "church": (BUS_FIRST, BUS_LAST),                                                      # Church: while the buses run
@@ -121,7 +120,6 @@ FOODS = {
     "beef":    ("Eat at Su Ji Beef Noodles", 140, 26, 4, 0.75), # (XCB) a bowl of beef noodle soup
     "mcd":     ("Eat at McDonald's", 150, 28, 4, 0.5),
     "sukiya":  ("Eat at Sukiya", 180, 36, 5, 1),
-    "mkk":     ("Eat at MKK Ramen", 200, 40, 7, 1),
 }
 # location: (name, hours, pay, -stamina, +stress, (start from, to)).  Every place that sells food has part-time work,
 # one shift a day in all; a shift starts in its window - early enough to end before the place closes.
@@ -139,7 +137,6 @@ JOBS = {
     "shuimu":  ("Part-time at Shui Mu", 3, 450, 22, 6, (8, 20)),
     "fengyun": ("Part-time at Feng Yun", 3, 450, 22, 6, (7, 18)),
     "sukiya":  ("Part-time at Sukiya", 3, 480, 24, 7, (17, 19)),
-    "mkk":     ("Part-time at MKK Ramen", 3, 480, 24, 7, (17, 19)),
 }
 QUEST_NAMES = {1: "Course selection",
                2: "ARC residence card (NIA)",

@@ -374,18 +374,6 @@ def _interior_sukiya():
     return _mk(w, d, "#6b5a4a", "#d8c8a8", it, spots, npcs, panels)
 
 
-def _interior_mkk():
-    w, d = 12.0, 9.0
-    it = _counter(0.0, -3.3, 7.0, 1.0, 1.0, "#6a2c1c", "#e8dcc8")
-    it += [_bx(-3.5, -4.2, 2.6, 0.5, 1.9, "#b8bcc4"), _bx(3.5, -4.2, 2.6, 0.5, 1.9, "#b8bcc4")]
-    items, stools = _dining([-3.0, 3.0], [0.0, 2.9])
-    it += items
-    npcs = [_standing(0.0, -4.2, 0.0, "#b8452f", "#3b3b3b", "#111111")] + _npcs(stools, [0, 3, 6])
-    spots = [(0.0, -2.2, 3.4, "sp_order", ("eat", "job"))]
-    panels = [("n", 0.0, 2.0, 3.6, 0.9, "#f0b030")]
-    return _mk(w, d, "#4a3a32", "#c9a97a", it, spots, npcs, panels)
-
-
 def _interior_class(w, d, cols):
     """cols must be even: that leaves an aisle from the door to the board (the walk-in point is in it)."""
     it =[_bx(0.0, -d / 2 + 0.2, 6.5, 0.3, 1.1, "#2f6a48", 1.0, False)]
@@ -925,7 +913,6 @@ INTERIOR = {
     "shuimu": _interior_shuimu(),                            # (the canteen and a FamilyMart: data.SHOPS)
     "fengyun": _interior_canteen("#c4a8a0", "#f0dcd4", "#a84a4a"),
     "sukiya": _interior_sukiya(),
-    "mkk": _interior_mkk(),
     "delta": _interior_class(16.0, 12.0, 6),
     "general": _interior_class(18.0, 12.0, 6),
     "cs": _interior_class(16.0, 12.0, 6),
