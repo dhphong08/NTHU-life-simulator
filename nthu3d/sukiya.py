@@ -2,7 +2,8 @@
 
 The front, seen from the street from left to right: red brick with the take-away window and its little signs, the glass
 doors under the red sign with the name, a brick pier with the lit menu on it, a big window, all of it warm inside at
-night; a dark brown band over it, a grey cornice.  Plain grey walls round the rest.
+night; a dark brown band over it, a grey cornice.  The brick, the band and the cornice go on round the sides and the
+back (plain walls).
 """
 
 from nthu import sukiya as SK
@@ -13,8 +14,9 @@ from .util import f4, hexrgb
 from .walls import lit, roof, tile, Wall
 
 BRICK = tile(hexrgb("#a24a36"), "red")
-PLASTER = tile(hexrgb("#c9c6c0"), "white")
 FRAME = f4(hexrgb("#2f2b29"))
+BAND_C, CORNICE = f4(hexrgb("#3a2c26")), f4(hexrgb("#8e8a85"))
+CORNICE_OUT = 0.1                              # (how far the cornice stands out of the walls)
 WARM = (0.93, 0.86, 0.72, 1.0)
 X0, X1, ZF, ZB = SK.X0, SK.X1, SK.ZF, SK.ZB
 SHOP, BAND, TOP = SK.SHOP, SK.BAND, SK.TOP
@@ -28,8 +30,8 @@ def build_sukiya(app):
     w.quad(0.0, d0, 0.0, SHOP, 0.0, BRICK, "tile")                  # the brick: the take-away part, the pier, the corner
     w.quad(d1, d1 + 0.6, 0.0, SHOP, 0.0, BRICK, "tile")
     w.quad(L - 0.15, L, 0.0, SHOP, 0.0, BRICK, "tile")
-    w.quad(0.0, L, SHOP, BAND, 0.0, f4(hexrgb("#3a2c26")))
-    w.box(-0.04, L + 0.04, BAND, TOP, 0.0, 0.1, f4(hexrgb("#8e8a85")))
+    w.quad(0.0, L, SHOP, BAND, 0.0, BAND_C)
+    w.box(-CORNICE_OUT, L + CORNICE_OUT, BAND, TOP, 0.0, CORNICE_OUT, CORNICE)   # (round the corners)
     _glass(w, 0.3, d0 - 0.3, 0.95, 2.25)                            # the take-away window, its signs
     w.box(0.3, d0 - 0.3, 0.88, 0.95, 0.0, 0.22, f4(hexrgb("#d9d6d0")))
     w.quad(0.42, d0 - 0.42, 2.33, 2.67, 0.02, f4(hexrgb("#f4f1ea")))
@@ -50,9 +52,14 @@ def build_sukiya(app):
         vx, _y, vz = w.p(0.15, 0.0, 0.03)
         app.world_text("帶", vx, 2.35, vz, 180, 6, "#ffffff", zones, font)
     app.world_text(SK.NAME_EN, x, SHOP + 0.12, z, 180, 4, "#ffffff", zones)
-    for wall, ln in ((Wall(ch, (X0, ZF), (-1.0, 0.0), 42), D), (Wall(ch, (X0, ZB), (0.0, 1.0), 43), L),
-                     (Wall(ch, (X1, ZB), (1.0, 0.0), 44), D)):
-        wall.quad(0.0, ln, 0.0, TOP, 0.0, PLASTER, "tile")
+    for wall, ln, ends in ((Wall(ch, (X0, ZF), (-1.0, 0.0), 42), D, False), (Wall(ch, (X0, ZB), (0.0, 1.0), 43), L, True),
+                          (Wall(ch, (X1, ZB), (1.0, 0.0), 44), D, False)):
+        wall.quad(0.0, ln, 0.0, SHOP, 0.0, BRICK, "tile")            # the sides and the back: as the front, without its
+        wall.quad(0.0, ln, SHOP, BAND, 0.0, BAND_C)                   # windows - brick, the dark band, the cornice (the
+        if ends:                                                      # back's round the corners, the sides' between)
+            wall.box(-CORNICE_OUT, ln + CORNICE_OUT, BAND, TOP, 0.0, CORNICE_OUT, CORNICE)
+        else:
+            wall.box(0.0, ln, BAND, TOP, 0.0, CORNICE_OUT, CORNICE, sides="ftb")
     roof(ch, [(X0, ZF), (X1, ZF), (X1, ZB), (X0, ZB)], TOP, f4(hexrgb("#8e8c88")))
     lx, lz = SK.LIGHTS[0]
     ch.at(lx, lz, "lamp").blob(lx, SHOP - 0.15, ZF - 0.1, 0.07, f4((255, 246, 220)))
