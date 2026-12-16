@@ -3,8 +3,8 @@
 import math
 import random
 
-from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, int_free, ROOMS
-from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add
+from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, DORM_KEYS_D, int_free, ROOMS
+from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add, v_sub, v_unit
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
 from .util import smooth
@@ -198,6 +198,7 @@ CARDS = {"q2": (214, 232, 220), "easy": (64, 140, 214), "ac": (236, 190, 60), "a
 FORM_W, FORM_L = 0.21, 0.28                     # the form (A4), lying across the counter
 PALM = 0.08, 0.16                               # a hand on something lying flat: this far above it, behind where it touches
 STAMP = (0.105, 0.06)                           # the stamp: its height (base, handle, knob), the width of its base
+SPOON = 0.13                                    # from the grip of a hand (where its arm reaches) to the bowl of its spoon
 INK = (200, 40, 46)
 
 
@@ -512,13 +513,16 @@ class ActMixin:
 
     def pose_write(self, st, t, u):
         R, TY = st["reach"], st["top_y"]
+        N = R                                                   # (the notebook's near edge at N + 0.17: at the dorm desk
+        if "keys" in st:                                       #  it lies beyond the keyboard, not on it - the hands
+            N = max(R, st["keys"] + DORM_KEYS_D / 2 + 0.02 - 0.17)   #  stay where they reach)
         lean, nod = 0.46 + 0.03 * math.sin(t * 0.9) + 0.4 * self.stoop, 0.62 + 0.1 * math.sin(t * 0.6)    # (not the face on the page)
         wr = (-0.12 + 0.09 * math.sin(t * 6.0), TY + 0.09, R + 0.30 + 0.04 * math.cos(t * 8.0))
         lh = (0.30, TY + 0.09, R + 0.26)
         J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod,
                       arms=(("at", lh, (0.5, -1.0, -0.3)), ("at", wr, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
         pencil = ("bar", (wr[0], wr[1] - 0.04, wr[2] + 0.03), (wr[0] + 0.02, TY + 0.035, wr[2] + 0.16), 0.014, (240, 200, 50))
-        props = [("box", 0.0, R + 0.34, 0.46, 0.34, 0.03, TY, (240, 238, 226)),
+        props = [("box", 0.0, N + 0.34, 0.46, 0.34, 0.03, TY, (240, 238, 226)),
                  ("box", -0.55, R + 0.30, 0.26, 0.2, 0.1, TY, (200, 90, 70)), ("box", -0.55, R + 0.30, 0.24, 0.18, 0.1, TY + 0.1, (70, 110, 190)),
                  pencil]
         return J, props
@@ -576,18 +580,24 @@ class ActMixin:
         k = smooth(min(cyc, 1.0 - cyc) * 2.0)
         lean = 0.30 - 0.12 * k + self.stoop
         J0 = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k)
-        bowl = (0.08, TY + 0.14, R + 0.34)
+        food = (0.08, TY + 0.12, R + 0.34)                      # (the soup in the bowl)
         mouth = at_mouth(resize(J0, self.me_k))
-        tgt = (bowl[0] + (mouth[0] - bowl[0]) * k, bowl[1] + (mouth[1] - bowl[1]) * k, bowl[2] + (mouth[2] - bowl[2]) * k)
+        S = mix3(food, mouth, k)                                # where the bowl of the spoon is
         full = u > 0.9
-        J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k, mouth=(1.0 if 0.35 < k < 0.8 else 0.0),
-                      eyes=0.0 if full else 1.0,
-                      arms=(("at", (0.3, TY + 0.1, R + 0.22), (0.5, -1.0, -0.3)), ("at", tgt, (-0.5, -1.0, -0.2))), legs=sit_legs(0.5))
+        d = v_unit(v_sub(S, J0["sh"]))                          # (the spoon lies along the hand: from the grip of the
+        for _ in range(3):                                      #  hand - the target of the arm - on past its fingers)
+            tgt = v_add(S, d, -SPOON)
+            J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=0.25 - 0.2 * k, mouth=(1.0 if 0.35 < k < 0.8 else 0.0),
+                          eyes=0.0 if full else 1.0,
+                          arms=(("at", (0.3, TY + 0.1, R + 0.22), (0.5, -1.0, -0.3)), ("at", tgt, (-0.5, -1.0, -0.2))), legs=sit_legs(0.5))
+            _sh, elbow, grip = resize(J, self.me_k)["armR"]
+            d = v_unit(v_sub(grip, elbow))
+        steel = (210, 210, 218)
         props = [("box", 0.0, R + 0.34, 0.5, 0.34, 0.025, TY, (190, 70, 60)),
                  ("cyl", 0.08, R + 0.34, 0.13, 0.03, TY + 0.025, (236, 236, 230)), ("egg", 0.08, TY + 0.075, R + 0.34, 0.23, 0.10, 0.23, (245, 245, 240)),
                  ("cyl", 0.08, R + 0.34, 0.19, 0.012, TY + 0.112, (222, 160, 70)),                        # the bowl, the spoon
-                 ("bar", (tgt[0], tgt[1] - 0.03, tgt[2] + 0.02), (tgt[0] + 0.02, tgt[1] + 0.06, tgt[2] + 0.10), 0.012, (210, 210, 218)),
-                 ("egg", tgt[0] + 0.022, tgt[1] + 0.066, tgt[2] + 0.11, 0.04, 0.014, 0.05, (210, 210, 218))]
+                 ("bar", v_add(tgt, d, -0.04), v_add(S, d, -0.025), 0.012, steel),
+                 ("egg", S[0], S[1], S[2], 0.04, 0.014, 0.05, steel)]
         for i in range(3):                                      # steam
             p = (t * 0.5 + i * 0.33) % 1.0
             props.append(("ball", 0.08 + 0.05 * math.sin(p * 8 + i), R + 0.34, 0.045 * (1.0 - 0.6 * p), TY + 0.16 + p * 0.4, (235, 235, 240)))

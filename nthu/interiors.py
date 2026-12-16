@@ -158,6 +158,7 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
 
 BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
 DORM_KEYS = (4.8, -3.6)                         # the keyboard on your desk (where your hands go to type: nthu/activities.py)
+DORM_KEYS_D = 0.22                              # (how deep it is: your notebook lies beyond it)
 BED_W, BED_L = 1.7, 2.5                         # a bed's frame (m)
 
 
@@ -173,7 +174,7 @@ def _interior_dorm():
     it += _bed(-4.8, "#8a6a4a", "#dfe4ec", "#8a6a4a")
     it += _table(4.8, -4.0, 2.8, 1.0, "#c9a36b", 0.76)
     it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.36, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
-           _bx(*DORM_KEYS, 0.7, 0.22, 0.03, "#2c2c34", 0.76, False)]                        # (the keyboard, on the desk)
+           _bx(*DORM_KEYS, 0.7, DORM_KEYS_D, 0.03, "#2c2c34", 0.76, False)]                        # (the keyboard, on the desk)
     it += _stool(4.8, -2.9, "#55555e")
     it += [_bx(-6.3, 1.5, 0.6, 3.0, 1.9, "#6a4b30")]
     it += [_bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#e0b44f", 1.4, False), _bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#4f86e0", 0.9, False)]
