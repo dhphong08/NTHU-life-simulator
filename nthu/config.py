@@ -77,6 +77,8 @@ INVITE_CHANCE = 0.05                       # chance per arrival / walk about tha
 INVITE_GAP_DAYS = 3                        # ... at most once every 3 days
 # run over on the road: by a bus = death = GAME OVER (start again from day 1); by a Ubike = an ambulance takes you to the hospital
 BIKE_HOSPITAL_DAYS, BIKE_HOSPITAL_COST = per_semester(3), 3000   # hit by a Ubike: days in the hospital (90 days: 3), the bill
+HIT_NPC_STRESS, HIT_NPC_COST = 20, 2000    # riding your Ubike into somebody: the stress (whatever the weather), what you pay
+                                          # them (NTD; money may go negative)
 # traffic lights (real seconds; every crossing has its own signal): vehicles green -> amber -> red; during the vehicles'
 # red, after an all-red gap, pedestrians get WALK, then a flashing HURRY, then another all-red gap before the green.
 # Pedestrians wait CLEAR + GREEN + AMBER + CLEAR = 8.2 s and may walk for 9.8 s (+ 2 s flashing).

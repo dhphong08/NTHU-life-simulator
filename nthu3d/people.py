@@ -349,12 +349,19 @@ class PeopleMixin:
                 lk = self.look_for((key, i), hexrgb(n[3]), hexrgb(n[4]), hexrgb(n[5]), pool, False)
                 lst.append((n[0], n[1], n[2], lk, n[6], sty, seat_under(key, n[0], n[1]), owner, i))
         shut = {}
+        st = self.act["stage"] if self.act else None
+        serving = st["clerk"]["i"] if st and "clerk" in st and st["room"] == key else None
         for x, z, hd, lk, sit, sty, seat, owner, i in lst:
             if owner is not None:                               # (the staff and the customers of a counter that is
                 if owner not in shut:                           #  shut have gone home: interiors._mk owners)
                     shut[owner] = bool(self.shut_why(owner))
                 if shut[owner]:
                     continue
+            if i == serving:                                    # who stamps your form (nthu/activities.pose_the_clerk)
+                J = self.pose_the_clerk(st, self.act["t"])
+                J["mouth"] = self.talking(lk) if J["mouth_talk"] else 0.0
+                self.rig(J, lk, x, z, hd, near=True, smile=0.4)
+                continue
             if sit:
                 self.sitter(lk, x, z, hd, seat, 2 if key == "church" else lk.seed % 3, key=(key, i) if key != "church" else None)
             elif sty == "pastor":

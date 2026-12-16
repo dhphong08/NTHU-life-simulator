@@ -3,7 +3,7 @@
 import math
 import random
 
-from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, int_free, ROOMS
+from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, int_free, ROOMS
 from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
@@ -13,9 +13,9 @@ from .world import BENCH_SEAT_Y, BENCHES
 
 # ====================== ACTIVITY SCENES (what you see while studying, eating, sleeping ...) ======================
 ACT_DUR = {"study": 5.2, "game": 4.8, "class": 5.2, "eat": 4.4, "sleep": 7.4, "church": 8.6, "job": 5.4, "q2": 4.0, "q3": 4.0,
-           "q4": 4.0, "q5": 4.4, "big": 5.0, "easy": 3.0, "med": 3.4, "lake": 4.4, "wait": 2.8,
+           "q4": 4.0, "q5": 4.4, "big": 5.0, "easy": 3.6, "med": 3.4, "lake": 4.4, "wait": 2.8,
            "club_code": 5.2, "club_sport": 5.4, "club_music": 5.4, "club_intl": 4.8, "hospital": 8.4, "doctor": 6.4,
-           "counsel": 6.4, "group": 5.2, "office": 4.2, "ac": 3.0, "actop": 3.0,
+           "counsel": 6.4, "group": 5.2, "office": 4.2, "ac": 3.6, "actop": 3.6,
            "gym_bball": 5.0, "gym_vball": 5.0, "gym_tt": 5.0, "gym_fit": 5.0, "field_run": 6.0, "field_ball": 5.0}
 ACT_KIND = {"study": "write", "game": "game", "class": "class", "eat": "eat", "sleep": "sleep", "church": "pray", "job": "work",
             "q2": "paper", "q3": "paper", "q4": "paper", "q5": "type", "big": "shop", "easy": "paper", "med": "med",
@@ -30,7 +30,7 @@ VIEW_BACK = (math.pi + 0.55, math.pi - 0.55, math.pi + 1.2, math.pi - 1.2)
 VIEW_FRONT = (0.7, -0.7, 1.3, -1.3)
 ACT_CAM = {"write": (VIEW_SIDE, 0.5, 5.0, 0.3, 1.0), "game": (VIEW_BACK, 0.42, 4.8, 0.7, 1.1), "class": (VIEW_BACK, 0.5, 6.2, 0.7, 1.1),
            "eat": (VIEW_SIDE, 0.5, 5.0, 0.3, 1.0), "pray": (VIEW_FRONT + VIEW_SIDE, 0.6, 6.0, 0.0, 1.0), "work": (VIEW_FRONT + VIEW_SIDE, 0.45, 5.4, 0.3, 1.1),
-           "paper": (VIEW_FRONT + VIEW_SIDE, 0.45, 5.4, 0.5, 1.1), "type": (VIEW_BACK, 0.5, 4.8, 0.7, 1.1), "shop": (VIEW_FRONT, 0.4, 6.0, 0.0, 1.1),
+           "paper": (VIEW_SIDE + VIEW_FRONT, 0.45, 5.4, 0.5, 1.1), "type": (VIEW_BACK, 0.5, 4.8, 0.7, 1.1), "shop": (VIEW_FRONT, 0.4, 6.0, 0.0, 1.1),
            "med": (VIEW_FRONT, 0.35, 5.0, 0.0, 1.2), "bench": (VIEW_FRONT + VIEW_SIDE, 0.4, 6.4, 0.0, 1.0), "phone": (VIEW_FRONT, 0.35, 5.6, 0.0, 1.1),
            "estand": (VIEW_FRONT, 0.4, 5.2, 0.0, 1.1), "office": (VIEW_SIDE, 0.36, 5.4, 0.55, 1.55),
            "exercise": (VIEW_FRONT + VIEW_SIDE, 0.38, 6.2, 0.3, 1.0), "music": (VIEW_FRONT + VIEW_SIDE, 0.4, 5.4, 0.3, 1.0),
@@ -115,26 +115,37 @@ def cam_beside_wall(r, tx, tz, hz, yaw, m=0.25):
     return False
 
 
+NEAR_VIEW = (0.6, 0.7, 3.0)                     # a scene's camera where every usual view is blocked: this pitch, this
+#                                                 much of its distance (from behind you too), what that costs (its score)
+
+
 def scene_camera(r, cam, tgt, head, see=()):
-    """(yaw, distance) of the camera of a scene in room r - cam = (angles, pitch, distance) of ACT_CAM - that looks at
-    tgt (x, y, z), you facing head: of those angles, the one that keeps it inside the room and sees you (no wall, post
-    or curtain in between, nor in front of the points of see).  Nearer where it would still stand outside a wall it
-    looks along (the outside of the room would show): the way it can stay farthest off - from behind you, over your
+    """(yaw, distance, pitch) of the camera of a scene in room r - cam = (angles, pitch, distance) of ACT_CAM - that
+    looks at tgt (x, y, z), you facing head: of those angles, the one that keeps it inside the room and sees you (no
+    wall, post or curtain in between, nor in front of the points of see) - nearer, over your shoulder too (NEAR_VIEW),
+    where all of them look past something (a shop's sign).  Nearer where it would still stand outside a wall it looks
+    along (the outside of the room would show): the way it can stay farthest off - from behind you, over your
     shoulder, when even that cannot (a seat facing a wall)."""
-    offs, pitch, dist = cam
+    offs, pitch0, dist0 = cam
     tx, ty, tz = tgt
-    hz, cy_ = dist * math.cos(pitch), ty + dist * math.sin(pitch)
-    best, yaw = -1e9, head + offs[0]
-    for o in offs:
-        cx_, cz_ = tx + math.sin(head + o) * hz, tz + math.cos(head + o) * hz
-        sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_))
-        if view_blocked(r, (cx_, cy_, cz_), tgt):
-            sc -= 100.0
-        sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in see)
-        if sc > best + 0.3:
-            best, yaw = sc, head + o
+    best, (yaw, dist, pitch) = -1e9, (head + offs[0], dist0, pitch0)
+    back = tuple(o for o in VIEW_BACK if o not in offs)
+    views = [(pitch0, dist0, 0.0, offs), (max(pitch0, NEAR_VIEW[0]), dist0 * NEAR_VIEW[1], NEAR_VIEW[2], tuple(offs) + back)]
+    for pv, dv, cost, ways in views:
+        if cost and best > -5.0:                                # (the usual view sees it all)
+            break
+        hz, cy_ = dv * math.cos(pv), ty + dv * math.sin(pv)
+        for o in ways:
+            cx_, cz_ = tx + math.sin(head + o) * hz, tz + math.cos(head + o) * hz
+            sc = min(r["w"] / 2 - 0.5 - abs(cx_), r["d"] / 2 - 0.5 - abs(cz_)) - cost
+            if view_blocked(r, (cx_, cy_, cz_), tgt):
+                sc -= 100.0
+            sc -= 10.0 * sum(view_blocked(r, (cx_, cy_, cz_), p) for p in see)
+            if sc > best + 0.3:
+                best, yaw, dist, pitch = sc, head + o, dv, pv
+    hz = dist * math.cos(pitch)
     if not cam_beside_wall(r, tx, tz, hz, yaw):
-        return yaw, dist
+        return yaw, dist, pitch
     for ways in (offs, [math.pi - o for o in offs]):            # (the same side of you, from behind)
         far, pick = -1.0, None
         for o in ways:
@@ -143,10 +154,10 @@ def scene_camera(r, cam, tgt, head, see=()):
                      (r["d"] / 2 - 0.7 - tz * math.copysign(1.0, cs)) / max(abs(cs), 1e-6))
             eye = (tx + sy * h2, ty + h2 * math.tan(pitch), tz + cs * h2)
             if h2 >= 2.0 and h2 > far + 0.3 and not view_blocked(r, eye, tgt):
-                far, pick = h2, (head + o, max(2.6, h2 / math.cos(pitch)))
+                far, pick = h2, (head + o, max(2.6, h2 / math.cos(pitch)), pitch)
         if pick:
             return pick
-    return yaw, dist
+    return yaw, dist, pitch
 
 
 def view_blocked(r, cam, tgt):
@@ -179,6 +190,125 @@ DOCTOR = {"doctor": (0.86, 0.0), "counsel": (1.6, 0.45)}   # how far away who co
 JOG_SPEED = 5.0                                 # metres a second the runner of the "laps" scene goes round the track
 NEAR_TABLE = 0.10                               # what is on the table (keyboard, bowl, notes) lies this much nearer the
 #                                                 edge: within reach of these arms (still on the table)
+SEAT_FRONT = 0.19                               # at a table: the hips at most this far forward of the middle of the seat
+# the paperwork at a counter (pose_paper, pose_the_clerk): you stand PAPER_GAP from it, lay your form on it and push it
+# over; the clerk draws it in, stamps it twice and pushes it back - with the card you came for on it (CARDS: its colour)
+PAPER_GAP = 0.30
+CARDS = {"q2": (214, 232, 220), "easy": (64, 140, 214), "ac": (236, 190, 60), "actop": (236, 190, 60)}
+FORM_W, FORM_L = 0.21, 0.28                     # the form (A4), lying across the counter
+PALM = 0.08, 0.16                               # a hand on something lying flat: this far above it, behind where it touches
+STAMP = (0.105, 0.06)                           # the stamp: its height (base, handle, knob), the width of its base
+INK = (200, 40, 46)
+
+
+def span(u, a, b):
+    """0 .. 1 (eased) while u goes from a to b."""
+    return smooth((u - a) / (b - a))
+
+
+def mix3(p, q, k):
+    return (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k)
+
+
+def paper_plan(st, u):
+    """The paperwork at a counter at u (0 .. 1) of the scene, all in your local space (x to your left, y up, z ahead;
+    the clerk stands at z = D, facing you): where your right hand, the clerk's two hands and the form are, how far you
+    and the clerk reach and look down, and what lies about (the form, its stamp mark, the card, the stamp, its pad)."""
+    R, TY = st["reach"], st["top_y"]
+    cl = st["clerk"]
+    D, Rc = cl["dist"], cl["reach"]
+    yf = TY + 0.004                                             # (the form lying on the counter)
+    z1 = R + 0.22                                               # laid down
+    z2 = R + 0.30 + PALM[1]                                     # as far as you push it
+    z3 = max(z2, D - Rc - 0.28 - PALM[1])                       # as far as the clerk reaches for it
+    z4 = max(z3, D - Rc - 0.20 - PALM[1])                       # in front of the clerk, to be stamped
+    fx = -0.03
+    hold = (fx, TY + 0.20, R + 0.12)                            # the form in your hand, up to look at it
+    # -- the form: in your hand, laid down and pushed over, sliding on, drawn in; pushed back, picked up
+    tilt = 0.0
+    if u < 0.12:
+        k = span(u, 0.0, 0.12)
+        fz, fy = hold[2] + (z1 - hold[2]) * k, hold[1] + (yf - hold[1]) * k
+        tilt = 0.45 * (1.0 - k)
+    elif u < 0.95:
+        fy = yf
+        if u < 0.26:
+            fz = z1 + (z2 - z1) * span(u, 0.12, 0.26)
+        elif u < 0.34:
+            fz = z2 + (z3 - z2) * span(u, 0.26, 0.34)
+        elif u < 0.86:
+            fz = z3 + (z4 - z3) * span(u, 0.34, 0.46)
+        elif u < 0.91:
+            fz = z4 + (z3 - z4) * span(u, 0.86, 0.91)
+        else:
+            fz = z3 + (z2 - z3) * span(u, 0.91, 0.95)
+    else:
+        k = span(u, 0.95, 1.0)
+        fz, fy, tilt = z2 + (hold[2] - z2) * k, yf + (hold[1] - yf) * k, 0.55 * k
+    sa, ca = math.sin(tilt), math.cos(tilt)
+
+    def on_form(x, along, up=0.0):                              # a point of the form (x sideways, along it to the far edge)
+        return (fx + x, fy + along * sa + up * ca, fz + along * ca - up * sa)
+    mine = on_form(0.0, -PALM[1] + 0.02, PALM[0])               # your hand on its near half
+    theirs = (fx + 0.02, yf + PALM[0], fz + PALM[1])            # the clerk's on the far half
+    # -- your right hand: on the form, back on the counter, out for the form again
+    rest = (-0.18, TY + PALM[0], R + 0.05)
+    if u < 0.26 or u >= 0.95:
+        me = mine
+    elif u < 0.34:
+        me = mix3(mine, rest, span(u, 0.26, 0.34))
+    elif u < 0.88:
+        me = rest
+    else:
+        me = mix3(rest, mine, span(u, 0.88, 0.95))
+    # -- the clerk's right hand: out for the form, the stamp, two stamps, the stamp put back, the form pushed back
+    c_rest = (0.17, TY + PALM[0], D - Rc - 0.06)
+    pad = (0.27, TY, D - Rc - 0.15)                             # (on the clerk's right, away from a computer)
+    mark = on_form(0.03, -0.045)
+    grip = (0.0, STAMP[0] + 0.02, -0.07)                        # from the bottom of the stamp to the hand round its knob
+    lift = 0.14 * (1.0 - max(0.0, 1.0 - abs(u - 0.63) / 0.035) - max(0.0, 1.0 - abs(u - 0.74) / 0.035))
+    stamp = (pad[0], pad[1] + 0.012, pad[2])
+    if u < 0.24:
+        cr = c_rest
+    elif u < 0.46:
+        cr = mix3(c_rest, theirs, span(u, 0.24, 0.33))
+    elif u < 0.80:
+        at_pad = (stamp[0] + grip[0], stamp[1] + grip[1], stamp[2] - grip[2])
+        over = (mark[0], yf + 0.003 + lift, mark[2])
+        if u < 0.50:
+            cr = mix3(theirs, at_pad, span(u, 0.46, 0.50))
+        else:
+            b = mix3(stamp, over, span(u, 0.50, 0.56))
+            stamp = b
+            cr = (b[0] + grip[0], b[1] + grip[1], b[2] - grip[2])
+    elif u < 0.86:
+        at_pad = (stamp[0] + grip[0], stamp[1] + grip[1], stamp[2] - grip[2])
+        over = (mark[0], yf + 0.003 + 0.14, mark[2])
+        k = span(u, 0.80, 0.84)
+        stamp = mix3(over, stamp, k)
+        cr = (stamp[0] + grip[0], stamp[1] + grip[1], stamp[2] - grip[2]) if k < 1.0 else mix3(at_pad, theirs, span(u, 0.84, 0.87))
+    elif u < 0.91:
+        cr = theirs
+    else:
+        cr = mix3(theirs, c_rest, span(u, 0.91, 0.97))
+    steady = 0.48 < u < 0.82                                    # (the left hand holds the form down while it is stamped)
+    c_left = (fx - 0.07, yf + PALM[0], fz + PALM[1] - 0.02) if steady else (-0.2, TY + PALM[0], D - Rc - 0.06)
+    # -- what lies about
+    white, wood = (246, 246, 240), (130, 84, 52)
+    near, far = on_form(0.0, -FORM_L / 2), on_form(0.0, FORM_L / 2)
+    props = [("ob", near, far, FORM_W, 0.004, white),
+             ("box", pad[0], pad[2], 0.1, 0.075, 0.012, TY, (52, 40, 44)), ("box", pad[0], pad[2], 0.08, 0.055, 0.002, TY + 0.012, INK),
+             ("cyl", stamp[0], stamp[2], STAMP[1], 0.025, stamp[1], (196, 46, 50)),
+             ("cyl", stamp[0], stamp[2], 0.026, 0.06, stamp[1] + 0.025, wood),
+             ("ball", stamp[0], stamp[2], 0.038, stamp[1] + 0.078, wood)]
+    if u > 0.63:                                                # its red mark, once it is stamped
+        props.append(("ob", on_form(0.03, -0.07, 0.003), on_form(0.03, -0.02, 0.003), 0.05, 0.002, INK))
+    card = CARDS.get(st.get("tag"))
+    if card and (u > 0.86 or st.get("tag") == "actop"):         # the card you came for (topped up: yours, there and back)
+        props.append(("ob", on_form(-0.035, 0.02, 0.006), on_form(-0.035, 0.074, 0.006), 0.086, 0.004, card))
+    return dict(me=me, clerk=(c_left, cr), reach=(me[2] - R) / 0.30, c_reach=(D - cr[2] - Rc) / 0.28,
+                look=0.5 if u > 0.95 else 0.32, c_look=0.5 if 0.34 < u < 0.86 else 0.18,
+                c_talk=u < 0.18 or u > 0.88, props=props)
 
 
 def kk(x, y, z):
@@ -225,8 +355,8 @@ class ActMixin:
         head = math.atan2(nx - sx, nz - sz)
         reach = max(0.35, d)
         small = 1.0 - self.me_k
-        shift = max(-0.08, min(0.2 + 0.5 * small, reach - 0.30 + 1.3 * small))     # (people are small: they sit up to the front of the
-        sx, sz = sx + math.sin(head) * shift, sz + math.cos(head) * shift      # chair, near the table, to reach it)
+        shift = max(-0.08, min(SEAT_FRONT, reach - 0.30 + 1.3 * small))     # (small people sit up to the front of the chair,
+        sx, sz = sx + math.sin(head) * shift, sz + math.cos(head) * shift      # near the table, to reach it - still on it)
         return dict(pos=(sx, sz), head=head, reach=reach - shift, top_y=tp[6] + tp[4], seat_h=0.5)
 
     def counter_ahead(self, key, pos, head, default=(0.55, 1.06)):
@@ -325,6 +455,7 @@ class ActMixin:
                 st.update(seat)
                 if key == "dorm" and kind in ("game", "type", "write"):
                     st["monitor"] = (4.8, -4.255, 1.0, 0.86, 0.5)
+                    st["keys"] = math.hypot(DORM_KEYS[0] - st["pos"][0], DORM_KEYS[1] - st["pos"][1])   # (its keyboard)
                 return st
         if kind in ("game", "write", "class", "type") and key is None:
             return None
@@ -351,9 +482,17 @@ class ActMixin:
                     pos = (n[0] + math.sin(h) * 2.0, n[1] + math.cos(h) * 2.0)
                     head = h + math.pi
                 reach, top = self.counter_ahead(key, pos, head)
-                step = min(1.0 - self.me_k, max(0.0, reach - 0.34))      # (a smaller person stands nearer to it)
+                theirs = self.counter_ahead(key, n[:2], h, None) if kind == "paper" else None
+                if theirs and self.counter_ahead(key, pos, head, None):
+                    step = max(0.0, reach - PAPER_GAP)          # (up to the counter, to hand the form over)
+                else:
+                    step = min(1.0 - self.me_k, max(0.0, reach - 0.34))      # (a smaller person stands nearer to it)
                 pos = (pos[0] + math.sin(head) * step, pos[1] + math.cos(head) * step)
                 st.update(pos=pos, head=head, reach=reach - step, top_y=top)
+                if theirs:                                      # the clerk serves you (pose_the_clerk), opposite you
+                    d = math.hypot(n[0] - pos[0], n[1] - pos[1])
+                    st.update(clerk=dict(i=next(i for i, m in enumerate(r["npcs"]) if m is n), dist=d, reach=theirs[0]),
+                              aim=d * 0.5)
                 return st
         pos, head = walk, self.player_facing()
         if key:
@@ -373,7 +512,7 @@ class ActMixin:
 
     def pose_write(self, st, t, u):
         R, TY = st["reach"], st["top_y"]
-        lean, nod = 0.46 + 0.03 * math.sin(t * 0.9) + self.stoop, 0.62 + 0.1 * math.sin(t * 0.6)
+        lean, nod = 0.46 + 0.03 * math.sin(t * 0.9) + 0.4 * self.stoop, 0.62 + 0.1 * math.sin(t * 0.6)    # (not the face on the page)
         wr = (-0.12 + 0.09 * math.sin(t * 6.0), TY + 0.09, R + 0.30 + 0.04 * math.cos(t * 8.0))
         lh = (0.30, TY + 0.09, R + 0.26)
         J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod,
@@ -385,7 +524,7 @@ class ActMixin:
         return J, props
 
     def pose_game(self, st, t, u):
-        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        R, TY = (st["keys"] - 0.32 if "keys" in st else st["reach"] - NEAR_TABLE), st["top_y"]     # (the desk's own keyboard)
         win = u > 0.86
         hit = 0.014 * math.sin(t * 19.0)
         mx = -0.42 * self.me_k ** 3                             # (where the mouse is: within reach of shorter arms)
@@ -399,12 +538,13 @@ class ActMixin:
             rh = (mx + 0.05 * math.sin(t * 2.3), TY + 0.09, R + 0.34 + 0.05 * math.cos(t * 2.9))
             J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod, mouth=0.5 + 0.5 * math.sin(t * 4.0),
                           arms=(("at", lh, (0.5, -1.0, -0.3)), ("at", rh, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
-        props = [("box", 0.12, R + 0.32, 0.46, 0.15, 0.025, TY, (40, 40, 48)),          # keyboard
-                 ("egg", mx, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
+        props = [("egg", mx, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
+        if "keys" not in st:
+            props.append(("box", 0.12, R + 0.32, 0.46, 0.15, 0.025, TY, (40, 40, 48)))      # keyboard
         return J, props
 
     def pose_type(self, st, t, u):
-        R, TY = st["reach"] - NEAR_TABLE, st["top_y"]
+        R, TY = (st["keys"] - 0.36 if "keys" in st else st["reach"] - NEAR_TABLE), st["top_y"]
         hit = 0.012 * math.sin(t * 17.0)
         J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=0.34 + self.stoop, nod=0.28 + 0.05 * math.sin(t * 1.3),
                       arms=(("at", (0.2, TY + 0.09 + hit, R + 0.34), (0.5, -1.0, -0.3)),
@@ -502,16 +642,54 @@ class ActMixin:
         return J, props
 
     def pose_paper(self, st, t, u):
+        """At a counter: you hand your form over, the clerk stamps it (pose_the_clerk) and hands it back."""
+        if "clerk" not in st:
+            return self.pose_paper_alone(st, t, u)
         R, TY = st["reach"], st["top_y"]
-        ph = (t / 1.8) % 1.0
-        ext = math.sin(min(ph, 1.0) * math.pi)                  # hand the form over, take it back
-        hand = (0.05, TY + 0.14, R * 0.3 + (0.45 * ext + 0.1) * self.me_k ** 2)
-        J = make_pose(lean=0.1 + 0.08 * ext + self.stoop, nod=0.15, mouth=0.0,
-                      arms=(("at", (0.25, TY + 0.1, R + 0.1), (0.5, -1.0, -0.3)), ("at", hand, (-0.5, -1.0, -0.3))))
-        props = [("box", hand[0], hand[2] + 0.06, 0.26, 0.2, 0.01, hand[1] + 0.0, (246, 246, 240)),
-                 ("box", -0.35, R + 0.1, 0.2, 0.16, 0.012, TY, (246, 246, 240))]
-        if 0.78 < ph < 0.9:
-            props += [("cyl", 0.1, R + 0.25, 0.07, 0.03, TY, (200, 50, 50)), ("cyl", 0.1, R + 0.25, 0.03, 0.08, TY + 0.03, (120, 70, 50))]   # the stamp
+        p = paper_plan(st, u)
+        reach = min(1.0, max(0.0, p["reach"]))
+        J = make_pose(lean=0.12 + 0.22 * reach + self.stoop, nod=p["look"], mouth=0.0,
+                      arms=(("at", (0.2, TY + PALM[0], R + 0.07), (0.5, -1.0, -0.3)), ("at", p["me"], (-0.5, -1.0, -0.3))))
+        return J, p["props"]
+
+    def pose_the_clerk(self, st, t):
+        """Who serves you at the counter (in the clerk's own local space): reaches for your form, stamps it, pushes it
+        back."""
+        u = min(1.0, t / st.get("dur", 4.0))
+        p = paper_plan(st, u)
+        D = st["clerk"]["dist"]
+
+        def mine(q):                                            # (from your space to the clerk's: turned round, at D)
+            return (-q[0], q[1], D - q[2])
+        reach = min(1.0, max(0.0, p["c_reach"]))
+        J = make_pose(lean=0.1 + 0.3 * reach, nod=p["c_look"],
+                      arms=(("at", mine(p["clerk"][0]), (0.5, -1.0, -0.3)), ("at", mine(p["clerk"][1]), (-0.5, -1.0, -0.3))))
+        J["mouth_talk"] = p["c_talk"]
+        return J
+
+    def pose_paper_alone(self, st, t, u):
+        """... and with nobody behind the counter: you fill your form in and stamp it yourself."""
+        R, TY = st["reach"], st["top_y"]
+        ph = (t / 2.0) % 1.0
+        fz, pad = R + 0.24, (-0.26, TY, R + 0.12)
+        stamp = (pad[0], TY + 0.012, pad[2])
+        if 0.55 < ph < 0.98:                                    # the stamp: from its pad onto the form, and back
+            lift = 0.13 * (1.0 - max(0.0, 1.0 - abs(ph - 0.78) / 0.04))
+            stamp = mix3(stamp, (0.03, TY + 0.007 + lift, fz - 0.045), span(ph, 0.55, 0.66) * (1.0 - span(ph, 0.9, 0.98)))
+            hand = (stamp[0], stamp[1] + STAMP[0] + 0.02, stamp[2] - 0.07)
+        else:                                                   # writing on it
+            hand = (0.0 + 0.06 * math.sin(t * 6.0), TY + PALM[0], fz - PALM[1] + 0.03 + 0.03 * math.cos(t * 8.0))
+        J = make_pose(lean=0.22 + self.stoop, nod=0.45, mouth=0.0,
+                      arms=(("at", (0.2, TY + PALM[0], R + 0.07), (0.5, -1.0, -0.3)), ("at", hand, (-0.5, -1.0, -0.3))))
+        wood = (130, 84, 52)
+        props = [("ob", (0.0, TY + 0.004, fz - FORM_L / 2), (0.0, TY + 0.004, fz + FORM_L / 2), FORM_W, 0.004, (246, 246, 240)),
+                 ("box", pad[0], pad[2], 0.1, 0.075, 0.012, TY, (52, 40, 44)), ("box", pad[0], pad[2], 0.08, 0.055, 0.002, TY + 0.012, INK),
+                 ("cyl", stamp[0], stamp[2], STAMP[1], 0.025, stamp[1], (196, 46, 50)),
+                 ("cyl", stamp[0], stamp[2], 0.026, 0.06, stamp[1] + 0.025, wood), ("ball", stamp[0], stamp[2], 0.038, stamp[1] + 0.078, wood)]
+        if ph < 0.55:                                           # (the pencil)
+            props.append(("bar", (hand[0], hand[1] - 0.04, hand[2] + 0.03), (hand[0] + 0.02, TY + 0.035, hand[2] + 0.16), 0.014, (240, 200, 50)))
+        if ph > 0.78:
+            props.append(("ob", (0.03, TY + 0.007, fz - 0.07), (0.03, TY + 0.007, fz - 0.02), 0.05, 0.002, INK))
         return J, props
 
     def pose_office(self, st, t, u):
@@ -846,7 +1024,7 @@ class ActMixin:
             self.modal = stash
             return
         c = self.cam
-        stage["dur"] = ACT_DUR.get(tag, 4.0)
+        stage["dur"], stage["tag"] = ACT_DUR.get(tag, 4.0), tag
         self.act = dict(stage=stage, t=0.0, dur=ACT_DUR.get(tag, 4.0), t0=t0, t1=self.day * 24 + self.hour, stash=stash, snap=snap,
                         cam=(c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow), seed=random.random() * 7.0,
                         tag=tag, days=(day0, self.day),
@@ -867,17 +1045,29 @@ class ActMixin:
             a.pop("yaw", None)                                  # (the camera keeps beside the runner)
         self.pl_pos, self.pl_head = tuple(st["pos"]), st["head"]
         offs, pitch, dist, off, ty = ACT_CAM[st["kind"]] if st["kind"] in ACT_CAM else ACT_CAM["phone"]
+        off = st.get("aim", off)                                # (between you and who serves you)
         tx, tz = st["pos"][0] + math.sin(st["head"]) * off, st["pos"][1] + math.cos(st["head"]) * off
         if "yaw" not in a:                                      # the angle that keeps the camera inside the room
-            a["yaw"] = st["head"] + offs[0]                     # - and sees you: no wall, post or curtain in between
-            if self.inside:
-                a["yaw"], a["dist"] = scene_camera(ROOMS[self.room], (offs, pitch, dist), (tx, ty, tz), st["head"],
-                                                   st.get("see", ()))
+            a["yaw"] = st["head"] + offs[0]                     # - and sees you: no wall, post, curtain or shop sign in
+            if self.inside:                                     #   between, not even in front of your head
+                a["yaw"], a["dist"], a["pitch"] = scene_camera(ROOMS[self.room], (offs, pitch, dist), (tx, ty, tz), st["head"],
+                                                               list(st.get("see", ())) + self.heads_seen(st))
         yaw = a["yaw"]
-        c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), pitch, a.get("dist", dist)
+        c.yaw, c.pitch, c.dist = yaw + 0.12 * math.sin(a["t"] * 0.45), a.get("pitch", pitch), a.get("dist", dist)
         c.target = [tx, ty, tz]
         if a["t"] >= a["dur"]:
             self.finish_act()
+
+    def heads_seen(self, st):
+        """The heads a scene's camera must see: yours (standing or sitting; in bed the stage says what) and the clerk's."""
+        if st["kind"] == "sleep":
+            return []
+        x, z = st["pos"]
+        out = [(x, (st["seat_h"] + 0.82) if st.get("seat_h") else 1.62 * self.me_k, z)]
+        if "clerk" in st:
+            d = st["clerk"]["dist"]
+            out.append((x + math.sin(st["head"]) * d, 1.6, z + math.cos(st["head"]) * d))
+        return out
 
     def skip_act(self):
         if self.act:

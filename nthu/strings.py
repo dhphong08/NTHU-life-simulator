@@ -249,7 +249,7 @@ S = {
     "t_nothing": "There is nothing to do here right now.",
     "t_choose": "What do you want to do?",
     "hit_bike_hosp": "A Ubike ran into you and knocked you down! An ambulance is on its way...",
-    "hit_npc": "Your Ubike knocked someone over! You apologise. (+5 stress)",
+    "hit_npc": "Your Ubike knocked someone over! You apologise and pay {c} NTD. (+{s} stress)",
     "hit_npc_bus": "A bus knocked a pedestrian over!",
     "bike_rent": "You rented an Ubike ({f}). Ride with {k_move}, press {k_interact} at a rack to return it.",
     "bike_return": "You returned the Ubike.",

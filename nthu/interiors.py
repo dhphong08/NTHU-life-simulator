@@ -157,6 +157,7 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
 
 
 BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
+DORM_KEYS = (4.8, -3.6)                         # the keyboard on your desk (where your hands go to type: nthu/activities.py)
 BED_W, BED_L = 1.7, 2.5                         # a bed's frame (m)
 
 
@@ -171,8 +172,8 @@ def _interior_dorm():
     it = []
     it += _bed(-4.8, "#8a6a4a", "#dfe4ec", "#8a6a4a")
     it += _table(4.8, -4.0, 2.8, 1.0, "#c9a36b", 0.76)
-    it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.25, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
-           _bx(4.8, -3.6, 0.7, 0.22, 0.03, "#2c2c34", 0.83, False)]
+    it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.36, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
+           _bx(*DORM_KEYS, 0.7, 0.22, 0.03, "#2c2c34", 0.76, False)]                        # (the keyboard, on the desk)
     it += _stool(4.8, -2.9, "#55555e")
     it += [_bx(-6.3, 1.5, 0.6, 3.0, 1.9, "#6a4b30")]
     it += [_bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#e0b44f", 1.4, False), _bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#4f86e0", 0.9, False)]
@@ -407,8 +408,8 @@ def _interior_library():
     items, stools = _dining([-5.5, -2.0], [2.2, 4.4], 0.72, "#b9966a")
     it += items
     it += _counter(6.4, 3.4, 3.4, 1.0, 1.0, "#6a4b30", "#d9c9a8")
-    it += [_bx(6.4, 3.4, 0.8, 0.1, 0.5, "#1c1c24", 1.06, False)]
-    npcs = [_standing(6.4, 4.7, math.pi, "#e8e8e8", "#38506b", "#2b2118")] + _npcs(stools, [0, 3, 5, 6])
+    it += [_bx(7.4, 3.6, 0.8, 0.1, 0.5, "#1c1c24", 1.06, False)]          # (its screen: beside where forms go over)
+    npcs = [_standing(6.4, 4.3, math.pi, "#e8e8e8", "#38506b", "#2b2118")] + _npcs(stools, [0, 3, 5, 6])
     spots = [(-3.7, 3.3, 3.6, "sp_study", ("study",)), (6.4, 2.2, 2.6, "sp_service", ("q1", "q4", "q5"))]
     panels = [("s", -4.0, 1.2, 2.2, 1.8, "#c9a43a"), ("e", 2.0, 1.4, 2.4, 1.2, "#8a6a4a")]
     return _mk(w, d, "#8a6a4a", "#d8c9a8", it, spots, npcs, panels, trim="#4a3524")

@@ -8,7 +8,8 @@ write it as {n_<name>} (NUMS below), so that they follow nthu/config.py.
 
 from .config import (ALLOWANCE, ALLOWANCE_DAYS, ARC_DEADLINE, BIKE_HOSPITAL_DAYS, CLASS_BONUS, CLASS_EARLY, CLASS_LATE,
                      course_need, CURVE_MAX, DEFAULT_KEYS, EXAM_BASE, EXAM_DAYS, EXAM_STUDY, EXAM_STUDY_MAX,
-                     FIRST_WEEKDAY, FIVE_BONUS, HOSPITAL_DAYS, LOAN_DUE_DAYS, PASS_SCORE, PE_RUN_M, TOTAL_DAYS)
+                     FIRST_WEEKDAY, FIVE_BONUS, HIT_NPC_COST, HIT_NPC_STRESS, HOSPITAL_DAYS, LOAN_DUE_DAYS, PASS_SCORE,
+                     PE_RUN_M, TOTAL_DAYS)
 from .data import COURSES, GRADES, LOC, TIMETABLE, WEEKDAYS
 from .strings import S
 from .strings_clothes import S_CLOTHES
@@ -93,6 +94,7 @@ NUMS = {"n_days": TOTAL_DAYS, "n_day1": _DAY_NAMES[WEEKDAYS[FIRST_WEEKDAY]], "n_
         "n_need_day4": f"{course_need(1, 4) * 4:g}", "n_need_day5": f"{course_need(1, 5) * 5:g}","n_mid1": _EX[0], "n_mid2": _EX[1], "n_final": _EX[-1], "n_exams": _and(_EX),
         "n_arc": ARC_DEADLINE, "n_allow": f"{ALLOWANCE:,}", "n_allow_days": _and(ALLOWANCE_DAYS),
         "n_hosp": _days(HOSPITAL_DAYS), "n_bike_hosp": _days(BIKE_HOSPITAL_DAYS), "n_loan": _days(LOAN_DUE_DAYS),
+        "n_hit_s": HIT_NPC_STRESS, "n_hit_c": f"{HIT_NPC_COST:,}",
         "n_need": ", ".join(f"{EXAM_DAYS[d]}: {round(course_need(p, 4))}" for d, p in zip(_EX, _NEED)),
         "n_need5": ", ".join(f"{round(course_need(p, 5))}" for p in _NEED),
         "n_pass": PASS_SCORE, "n_class_bonus": CLASS_BONUS, "n_curve": CURVE_MAX, "n_pe_m": PE_RUN_M,

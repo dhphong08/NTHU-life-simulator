@@ -3,7 +3,7 @@
 import math
 
 from .bus import BUS_STOPS_S, BUS_TRIP_END, BUS_V, path_at_cum
-from .config import BUS_EVERY, BUS_FIRST, BUS_MPS, BUS_SHOW_EVERY, CLOCK_RATE
+from .config import BUS_EVERY, BUS_FIRST, BUS_MPS, BUS_SHOW_EVERY, CLOCK_RATE, HIT_NPC_COST, HIT_NPC_STRESS
 from .helpers import fmt
 from .i18n import tr
 from .paths import path_at
@@ -376,10 +376,13 @@ class VehicleMixin:
         n["kt"] = [math.sin(v["head"]) * k, math.cos(v["head"]) * k]
         n["ko"] = [0.0, 0.0]
         if math.hypot(n["pos"][0] - self.walk_pos[0], n["pos"][1] - self.walk_pos[1]) < 45 and not self.inside:
-            if v["kind"] == "pbike":
-                self.tip(tr("hit_npc"))
-                self.say(tr("hit_npc"))
-                self.add_stress(5)
+            if v["kind"] == "pbike":                          # (you pay for what you did)
+                msg = tr("hit_npc", s=HIT_NPC_STRESS, c=f"{HIT_NPC_COST:,}")
+                self.tip(msg)
+                self.say(msg)
+                self.add_stress(HIT_NPC_STRESS, calm=False)
+                self.money -= HIT_NPC_COST
+                self.check_broke()
             elif v["kind"] == "bus":
                 self.tip(tr("hit_npc_bus"))
 

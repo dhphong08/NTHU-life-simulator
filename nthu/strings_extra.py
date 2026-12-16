@@ -331,7 +331,8 @@ S_EXTRA = {
         "• Click a place, or open the map ({k_map}) and click there, to see the way. If it is on another map, the "
         "way leads to the bus stop you need.\n"
         "• Roads are dangerous! Cross only at a zebra crossing while the pedestrian light shows WALK. A bus kills you "
-        "(GAME OVER); a Ubike sends you to the hospital for {n_bike_hosp} (3,000 NTD). Riding into people adds stress."),
+        "(GAME OVER); a Ubike sends you to the hospital for {n_bike_hosp} (3,000 NTD). Riding into people: +{n_hit_s} "
+        "stress, -{n_hit_c} NTD."),
     "gd_tab_quests": "Quests",
     "gd_quests": (
         "Five pieces of paperwork, in this order, and one goal for the whole semester. The menu panel ({k_menu}) "
@@ -442,7 +443,7 @@ S_EXTRA = {
         "Ubikes, otherwise "
         "10 NTD a ride.\n"
         "• Other costs: ARC 1,000  ·  SIM 300  ·  Work Permit 100  ·  a club 300  ·  Big City 300  ·  medicine 60  ·  "
-        "doctor 250  ·  counselling 400  ·  hospital 3,000 or 7,000.\n"
+        "doctor 250  ·  counselling 400  ·  hospital 3,000 or 7,000  ·  riding your Ubike into somebody {n_hit_c}.\n"
         "• Broke (under 250 NTD)? A student friend of level 2 or more lends you money. Pay it back within {n_loan} or "
         "the friendship suffers."),
     "gd_tab_friends": "Friends",

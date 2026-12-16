@@ -138,8 +138,9 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
     def course_name(self, c):
         return COURSES[c][0]
 
-    def add_stress(self, v):
-        if v > 0 and self.weather == "cloudy":
+    def add_stress(self, v, calm=True):
+        """calm: a cloudy day takes the edge off what stresses you (not off a fixed penalty)."""
+        if v > 0 and calm and self.weather == "cloudy":
             v *= 0.85
         self.stress = max(0.0, min(100.0, self.stress + v))
         if self.stress >= 100:
