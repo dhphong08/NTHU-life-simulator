@@ -21,6 +21,7 @@ from nthu.data import KUNMING_NAME, LOC, ZONE_NAMES
 from nthu.friends3d import TIER_COL
 from nthu.helpers import door_state, lname
 from nthu.i18n import tr
+from nthu.interact import bench_exit
 from nthu.paths import find_path, path_len
 from nthu.social import FRIEND_ORDER, friend_loc
 from nthu.world import (
@@ -414,9 +415,12 @@ class MapMixin:
 
     # ---------- the way to a place (a click on the map) ----------
     def nav_here(self):
-        """Where your walk starts: where you stand, or in front of the door of the building you are in."""
+        """Where your walk starts: where you stand, or in front of the door of the building you are in (on a bench:
+        where you stand when you get up - the seat is inside the bench, no way leads out of it)."""
         if self.inside:
             return self.arrival_spot(self.inside)
+        if isinstance(self.seated, int):
+            return bench_exit(self.seated)
         return (float(self.walk_pos[0]), float(self.walk_pos[1]))
 
     def nav_bus_stop(self, key):

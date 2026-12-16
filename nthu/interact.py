@@ -14,6 +14,18 @@ from .traffic import BENCH_PR, DOOR_R, KIOSK_R, RACK_R, STOP_R
 from .world import BACK_DOOR, BENCHES, blocked_pt, door, KIOSK, SEATED, SHELTER, stop_stand, UBIKE_RACKS
 
 
+def bench_exit(i):
+    """Where you stand when you get up from bench i: in front of it (or beside it, where that is free)."""
+    bx, bz, by = BENCHES[i]
+    for da in (0.0, 0.5, -0.5, 1.0, -1.0, 2.0):
+        a = by + math.pi + da
+        for dd in (1.6, 2.0, 1.3):
+            nx, nz = bx + math.sin(a) * dd, bz + math.cos(a) * dd
+            if not blocked_pt(nx, nz, 0.75, 0.35):
+                return (nx, nz)
+    return (bx - math.sin(by) * 2.2, bz - math.cos(by) * 2.2)
+
+
 class InteractMixin:
     def find_prompt(self):
         if self.inside:
@@ -260,16 +272,7 @@ class InteractMixin:
                     break
             self.pl_pos = tuple(self.walk_pos)
             return
-        bx, bz, by = BENCHES[i]
-        for da in (0.0, 0.5, -0.5, 1.0, -1.0, 2.0):
-            a = by + math.pi + da
-            for dd in (1.6, 2.0, 1.3):
-                nx, nz = bx + math.sin(a) * dd, bz + math.cos(a) * dd
-                if not blocked_pt(nx, nz, 0.75, 0.35):
-                    self.walk_pos = [nx, nz]
-                    self.pl_pos = (nx, nz)
-                    return
-        self.walk_pos = [bx - math.sin(by) * 2.2, bz - math.cos(by) * 2.2]
+        self.walk_pos = list(bench_exit(i))
         self.pl_pos = tuple(self.walk_pos)
 
     def interact(self):
