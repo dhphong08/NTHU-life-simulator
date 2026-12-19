@@ -127,7 +127,7 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
-        beds=(), blocks=(), tiles=None):
+        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=()):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -144,11 +144,16 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     mirrors = [(x, y, z, nx, nz, w, h)]: glass (its middle, the way it faces, its size) that shows the room (nthu3d/mirror.py);
     behind = more items: what a mirror hangs on, which its own camera - looking out of the glass - must not see.
     blocks = more rectangles (x0, z0, x1, z1) nobody walks through: low furniture that the 0.4 m rule leaves out (the
-    waiting chairs); tiles = how big the floor tiles are (m), drawn with grout lines (None: big checkered tiles)."""
+    waiting chairs); tiles = how big the floor tiles are (m), drawn with grout lines (None: big checkered tiles).
+    h = how high the walls are; gable = the ridge of a ceiling that rises from them (north - south, as a church's);
+    wins = the windows [(wall, u, y0, w, h)] (None: where they fit, if `windows`); art = flat shapes on the walls
+    [(wall, [(u, y) ...], colour, off)] and floor_art on the floor [([(x, z) ...], colour, y)] - convex, drawn in turn;
+    glows = boxes that shine (lamps), as the items but never solid."""
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
-                tiles=tiles,
+                tiles=tiles, h=h, gable=gable, wins=None if wins is None else list(wins), art=list(art),
+                floor_art=list(floor_art), glows=list(glows),
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
@@ -404,15 +409,14 @@ def _interior_library():
     return _mk(w, d, "#8a6a4a", "#d8c9a8", it, spots, npcs, panels, trim="#4a3524")
 
 
-def _interior_office(quest, accent, n_windows, floor="#b8b4a8", wall="#e8e6de", size=(12.0, 9.0)):
-    """An office with service windows - the Post Bank, Chunghwa, the NIA, Service Center 1: n_windows counters along
-    the north wall, a clerk and a computer behind each; two rows of waiting chairs on either side of the aisle from
-    the door, facing the windows; a floor of small tiles."""
-    w, d = size
+def _office(quest, accent, n_windows, top="#f1ede4"):
+    """What every office with service windows has: n_windows counters along the north wall, a clerk and a computer
+    behind each; two rows of waiting chairs on either side of the aisle from the door, facing the windows.
+    Returns (items, blocks, npcs, spots, the counters' x)."""
     it, blocks = [], []
     xs = [(i - (n_windows - 1) / 2) * 3.4 for i in range(n_windows)]
     for x in xs:                                               # (deep: you stand at it, 2 m from the clerk)
-        it += _counter(x, -3.125, 2.6, 1.25, 1.05, accent, "#f1ede4")
+        it += _counter(x, -3.125, 2.6, 1.25, 1.05, accent, top)
         it += _computer(x + 0.55, -3.42)
     seats = []
     for z in (1.9, 3.1):                                       # waiting chairs, with an aisle from the door to the windows
@@ -420,13 +424,93 @@ def _interior_office(quest, accent, n_windows, floor="#b8b4a8", wall="#e8e6de", 
             it += _waiting_row(sx * 2.5, z, 6)
             blocks.append((sx * 2.5 - 3 * SEAT_W, z - 0.25, sx * 2.5 + 3 * SEAT_W, z + 0.25))
             seats += [(sx * 2.5 + SEAT_W * (i - 2.5), z - 0.03, math.pi) for i in range(6)]
-    it += _rug(0.0, 0.2, 3.2, 2.0, "#7a8aa8")
     npcs = [_standing(x, -4.15, 0.0, "#f4f4f4", "#2f3a5a", HAIRS[i % 5]) for i, x in enumerate(xs)]   # (clear of the wall)
     npcs += [_standing(-1.0, 0.0, math.pi, "#e07fb0", "#3b3b3b", "#111111")]
     npcs += _npcs(seats, [4, 20])                              # two people waiting on the chairs
     spots = [(0.0, -1.9, 3.4, "sp_window", quest if isinstance(quest, tuple) else (quest,))]
+    return it, blocks, npcs, spots, xs
+
+
+def _interior_office(quest, accent, n_windows, floor="#b8b4a8", wall="#e8e6de", size=(12.0, 9.0)):
+    """An office with service windows - Chunghwa, the NIA, Service Center 1 (_office), a rug in the aisle, a floor of
+    small tiles."""
+    w, d = size
+    it, blocks, npcs, spots, _xs = _office(quest, accent, n_windows)
+    it += _rug(0.0, 0.2, 3.2, 2.0, "#7a8aa8")
     panels = [("n", 0.0, 2.2, 2.7, 4.0, "#d6dad6"), ("s", -3.5, 1.2, 2.0, 1.6, accent)]
     return _mk(w, d, floor, wall, it, spots, npcs, panels, blocks=blocks, tiles=0.6)
+
+
+POST_GREEN = "#1f8a4c"
+
+
+def _interior_postbank():
+    """The Post Bank, after photos of the real one: white counters (_office) under a green band from the ceiling - the
+    blue sign of the life insurance window on it, a red number and a queue display hung from it over each window -, a
+    wooden stool and a teal swivel stool; on the west wall the post's lockers and the lit wooden shelves of cards and
+    gifts, an ATM on the east wall; white walls, big grey floor tiles."""
+    w, d = 12.0, 9.0
+    it, blocks, npcs, spots, xs = _office("q4", "#eeefec", 3, "#f7f7f4")
+    glows, signs = [], []
+    steel = "#c4c8cc"
+    for x in xs:                                               # the glass between the windows: its frames
+        for sx in (-1, 1):
+            it.append(_bx(x + sx * 1.28, -2.56, 0.04, 0.04, 1.25, steel, 1.11, False))
+        it.append(_bx(x, -2.56, 2.6, 0.04, 0.04, steel, 2.32, False))
+    it.append(_bx(0.0, -2.5, w, 0.06, IN_H - 2.78, POST_GREEN, 2.78, False))     # the band over the windows, from the
+    glows.append(_bx(0.0, -2.5, w, 0.06, 0.035, "#fff6dc", 2.745, False))                 # ceiling (thin: no scene's camera looks
+    off = d / 2 - 2.455 + 0.01                                 # through it), its light; (words on it: so far from the wall)
+    it += [_bx(-3.4, -2.47, 2.5, 0.03, 0.5, "#2a3f9a", 2.87, False)]           # the blue sign of the life insurance window
+    for i, col in enumerate(("#d42a2e", "#f4f4f2", "#2a52b4")):
+        it.append(_bx(-2.05 + 0.09 * i, -2.462, 0.05, 0.02, 0.5, col, 2.87, False))
+    it += [_bx(-4.42, -2.462, 0.26, 0.02, 0.26, "#f4f4f2", 2.99, False)]
+    signs += [("n", -3.25, 3.2, "壽險業務櫃檯", 6, "#ffffff", off), ("n", -3.25, 2.98, "Life Insurance Services", 3.4, "#ffffff", off),
+              ("n", 3.0, 3.1, "中華郵政  Chunghwa Post", 6, "#ffffff", off - 0.02)]
+    for x, num in zip(xs, (9, 8, 7)):                          # the numbers of the windows, the queue displays
+        it += [_bx(x - 0.95, -2.47, 0.3, 0.03, 0.3, "#d42a2e", 2.26, False), _bx(x - 0.3, -2.47, 0.56, 0.04, 0.17, "#1a1a1a", 2.34, False)]
+        it += [_bx(x + dx, -2.47, 0.02, 0.02, 0.27, steel, 2.51, False) for dx in (-0.95, -0.5, -0.1)]   # (hung from the band)
+        glows.append(_bx(x - 0.3, -2.448, 0.46, 0.006, 0.08, "#ff3a30", 2.385, False))
+        signs.append(("n", x - 0.95, 2.41, str(num), 7, "#ffffff", off))
+    for x, teal in ((xs[0] - 0.85, False), (xs[-1] + 0.85, True)):              # a wooden stool, a teal swivel stool
+        z = -2.05
+        if teal:
+            it += [_bx(x, z, 0.5, 0.5, 0.03, "#2a2c30", 0.0, False), _bx(x, z, 0.07, 0.07, 0.58, "#2a2c30", 0.03, False),
+                   _bx(x, z, 0.44, 0.44, 0.08, "#1f8f86", 0.6, False), _bx(x, z + 0.2, 0.4, 0.06, 0.4, "#1f8f86", 0.72, False)]
+        else:
+            it += [_bx(x, z, 0.4, 0.4, 0.05, "#d29a5a", 0.55, False)] + \
+                  [_bx(x + dx, z + dz, 0.05, 0.05, 0.55, "#b8803f", 0.0, False) for dx in (-0.16, 0.16) for dz in (-0.16, 0.16)]
+        blocks.append((x - 0.25, z - 0.25, x + 0.25, z + 0.25))
+    x0, oak = -w / 2, "#c79a5a"                                # the lit wooden shelves (west wall): a back, shelves,
+    it += [_bx(x0 + 0.03, -0.9, 0.06, 2.6, 2.3, oak, 0.0, False), _bx(x0 + 0.2, -0.9, 0.4, 2.6, 0.15, oak, 0.0, False)]   # dividers
+    for j in range(6):
+        it.append(_bx(x0 + 0.2, -0.9, 0.4, 2.6, 0.04, oak, 0.15 + 0.43 * j - (0.04 if j == 5 else 0.0), False))
+    for i in range(6):
+        it.append(_bx(x0 + 0.2, -2.2 + 0.52 * i + (0.02 if i == 0 else -0.02 if i == 5 else 0.0), 0.4, 0.04, 2.3, oak, 0.0, False))
+    blocks.append((x0, -2.2, x0 + 0.4, 0.4))
+    goods = ("#e8d8b0", "#d9534f", "#4f86e0", "#f4f4f2", "#59b36b", "#e0b44f")
+    for i in range(5):                                         # ... lit from behind, cards and gifts on them
+        for j in range(5):
+            zc, y = -2.2 + 0.52 * (i + 0.5), 0.15 + 0.43 * j
+            glows.append(_bx(x0 + 0.062, zc, 0.004, 0.48, 0.39, "#fff0c8", y + 0.04, False))
+            if (i + j) % 3:
+                it.append(_bx(x0 + 0.24, zc + 0.08 * (j % 2) - 0.04, 0.12, 0.22, 0.2 + 0.05 * (i % 2), goods[(i * 2 + j) % len(goods)], y + 0.04, False))
+    it += [_bx(x0 + 0.35, 0.6, 0.36, 0.36, 0.45, "#f4f4f2"), _bx(x0 + 0.35, 0.6, 0.55, 0.55, 0.75, "#3f8a4a", 0.45, False)]   # a plant
+    it += [_bx(x0 + 0.275, 2.25, 0.55, 2.7, 2.0, "#f1f3ef")]                    # the post's lockers: white and green doors
+    for i in range(5):
+        for j in range(4):
+            col = ("#8cc63f", "#f4f6f2", "#2f8a4f")[(i + 2 * j) % 3]
+            it.append(_bx(x0 + 0.56, 0.9 + 0.54 * (i + 0.5), 0.02, 0.5, 0.44, col, 0.06 + 0.48 * j, False))
+    it += [_bx(x0 + 0.56, 2.25, 0.03, 2.7, 0.32, POST_GREEN, 2.0, False)]
+    signs.append(("w", 2.25, 2.16, "i郵箱", 7, "#ffffff", 0.6))
+    x1 = w / 2                                                 # the ATM (east wall, by the door)
+    it += [_bx(x1 - 0.28, 3.45, 0.55, 1.0, 1.75, "#b9c0bd"), _bx(x1 - 0.56, 3.45, 0.03, 0.9, 0.42, POST_GREEN, 1.28, False),
+           _bx(x1 - 0.565, 3.45, 0.02, 0.42, 0.3, "#20303a", 0.95, False), _bx(x1 - 0.62, 3.45, 0.14, 0.6, 0.04, "#cfd3d0", 0.9, False)]
+    signs.append(("e", 3.45, 1.5, "ATM", 5, "#ffffff", 0.6))
+    panels = [("s", -3.5, 1.2, 2.0, 1.6, POST_GREEN), ("s", 3.5, 1.3, 1.6, 1.2, "#dfe9e1")]
+    signs.append(("s", -3.5, 2.35, "中華郵政", 9, "#ffffff"))
+    wins = [("e", -1.875, 1.05, 1.8, 1.25), ("e", 1.2, 1.05, 1.8, 1.25)]
+    return _mk(w, d, "#cfcfcb", "#efefeb", it, spots, npcs, panels, wins=wins, blocks=blocks, tiles=0.6, signs=signs,
+               glows=glows)
 
 
 UNIQLO_COLS = ("#f2f2ee", "#27365e", "#c8382f", "#8c9096", "#cdb894", "#4f9a5e", "#4f86e0", "#26262a", "#e59ab8", "#f2c230")
@@ -532,17 +616,93 @@ CHURCH_PICKS = [(0, -1, 2), (0, 1, 0), (1, 1, 2), (1, -1, 3), (2, 1, 1), (2, -1,
                 (4, -1, 0), (4, 1, 2), (5, 1, 1), (5, -1, 3)]
 
 
+CHURCH_H, CHURCH_RIDGE = 5.0, 7.6                              # its walls, the ridge of its ceiling
+CHURCH_WINS = (0.0, 3.6, 7.2)                                  # the tall windows, along the east and west walls
+CHURCH_PIERS = (-5.4, -1.8, 1.8, 5.4)                          # the pilasters between them
+
+
+def _poly(cx, cy, rx, ry, n=8, a0=0.0, a1=2 * math.pi):
+    """Points round an ellipse (n of them from angle a0 to a1; a whole one without the last)."""
+    k = n if a1 - a0 >= 2 * math.pi - 1e-9 else n - 1
+    return [(cx + rx * math.cos(a0 + (a1 - a0) * i / k), cy + ry * math.sin(a0 + (a1 - a0) * i / k)) for i in range(n)]
+
+
+def _mosaic():
+    """The picture over the altar, in a pointed frame of grey stone (after the real one): a rainbow sky, a row of
+    people in robes - Mary in the middle - standing in a dark boat on blue waves."""
+    art = []
+
+    def add(pts, col, off):
+        art.append(("n", pts, col, off))
+    U, Y0, YS, YA = 2.7, 1.2, 4.85, 6.75                       # the picture: its half width, bottom, sides' top, point
+    add([(-3.1, 0.95), (3.1, 0.95), (3.1, 4.9), (0.0, 7.1), (-3.1, 4.9)], "#8e908c", 0.016)
+    add([(-U, Y0), (U, Y0), (U, YS), (0.0, YA), (-U, YS)], "#f0c24a", 0.02)      # (yellow light round its edges)
+
+    def top(u, t):                                             # t under its top edge
+        return YS - t + (YA - YS) * (1.0 - abs(u) / U)
+    ue = U - 0.3
+    last = 2.0
+    add([(-ue, 2.6), (ue, 2.6), (ue, top(ue, last)), (0.0, top(0.0, last)), (-ue, top(ue, last))], "#8cc8b4", 0.025)
+    for col, t0, t1 in (("#2f9a8a", 0.12, 0.42), ("#7a4f9a", 0.42, 0.66), ("#e48aa0", 0.66, 0.9), ("#f4ecd0", 0.9, 1.12),
+                        ("#5ab06a", 1.12, 1.52), ("#4fa8d8", 1.52, last)):
+        add([(-ue, top(ue, t1)), (0.0, top(0.0, t1)), (0.0, top(0.0, t0)), (-ue, top(ue, t0))], col, 0.03)
+        add([(0.0, top(0.0, t1)), (ue, top(ue, t1)), (ue, top(ue, t0)), (0.0, top(0.0, t0))], col, 0.03)
+    add([(0.0, 6.0), (0.2, 6.2), (0.0, 6.4), (-0.2, 6.2)], "#d8503a", 0.035)       # (the dove at the top)
+    add([(-ue + 0.05, 1.3), (ue - 0.05, 1.3), (ue - 0.05, 2.35), (-ue + 0.05, 2.35)], "#2f6fb8", 0.03)    # the sea
+    for i, (u, y, rx, ry) in enumerate(((-1.85, 1.45, 0.5, 0.26), (-0.8, 1.7, 0.45, 0.22), (0.4, 1.42, 0.55, 0.28),
+                                        (1.6, 1.62, 0.5, 0.24), (-1.5, 2.02, 0.36, 0.18), (1.95, 2.04, 0.3, 0.16),
+                                        (0.85, 2.08, 0.32, 0.14))):
+        add(_poly(u, y, rx, ry, 9, 0.0, math.pi), "#8fc8f0" if i % 2 else "#f2f6f8", 0.04)
+    robes = ("#b83a2e", "#3a5aa0", "#d89a3a", "#e8e4da", "#4a8a4a", "#1c2f66", "#e8e4da", "#8a3a6a", "#c8a040", "#3a7aa0", "#b85a2e")
+    for i, col in enumerate(robes):                            # the people, Mary in the middle
+        u = -2.25 + 0.45 * i
+        add([(u - 0.19, 2.95), (u + 0.19, 2.95), (u + 0.13, 4.0), (u - 0.13, 4.0)], col, 0.045)
+        add(_poly(u, 4.14, 0.16, 0.16, 10), "#f6dc6a", 0.05)
+        if i == 5:
+            add([(u - 0.15, 3.82), (u + 0.15, 3.82), (u + 0.14, 4.2), (u, 4.31), (u - 0.14, 4.2)], "#f4f4f0", 0.055)
+        add(_poly(u, 4.12, 0.085, 0.1, 8), "#e2b98e", 0.06)
+        if i != 5:
+            add([(u - 0.09, 4.16), (u + 0.09, 4.16), (u + 0.06, 4.23), (u - 0.06, 4.23)], "#3a2a1e", 0.065)
+    add([(-1.7, 2.15), (1.7, 2.15), (2.5, 3.05), (-2.5, 3.05)], "#4a4448", 0.07)    # the boat
+    add([(-2.55, 3.0), (2.55, 3.0), (2.55, 3.1), (-2.55, 3.1)], "#6e666a", 0.075)
+    return art
+
+
+def _chandelier(x, z, y_ceil, y=3.2, brass="#c9b27a"):
+    """A brass chandelier on its rod from the ceiling: a cross and a square of arms, eight lamps (items, glows)."""
+    it = [_bx(x, z, 0.03, 0.03, y_ceil - y - 0.1, brass, y + 0.1, False), _bx(x, z, 0.1, 0.1, 0.24, brass, y - 0.1, False),
+          _bx(x, z, 0.9, 0.03, 0.03, brass, y, False), _bx(x, z, 0.03, 0.9, 0.03, brass, y, False)]
+    for sx in (-1, 1):
+        it += [_bx(x + sx * 0.32, z, 0.025, 0.64, 0.025, brass, y + 0.005, False),
+               _bx(x, z + sx * 0.32, 0.64, 0.025, 0.025, brass, y + 0.005, False)]
+    glows = [_bx(x + dx, z + dz, 0.13, 0.13, 0.13, "#fff4dc", y + 0.03, False)
+             for dx, dz in ((0.45, 0.0), (-0.45, 0.0), (0.0, 0.45), (0.0, -0.45), (0.32, 0.32), (0.32, -0.32), (-0.32, 0.32), (-0.32, -0.32))]
+    return it, glows
+
+
 def _interior_church():
+    """After a photo of the real one: white walls, tall dark windows with curtains between pilasters, a red line along
+    the walls; a gable ceiling of white tiles, brass chandeliers; at the front the mosaic in its pointed stone frame,
+    the marble altar, two white statues, a low marble rail; a crucifix and a screen on the west wall; honey-coloured
+    pews either side of an aisle of black and white diamonds."""
     w, d = 14.0, 18.0
-    wood, dark = "#8a5a30", "#5e3d1f"
-    it = [_bx(0.0, -7.7, 10.4, 2.6, 0.2, "#a8885a", 0.0, False)]                                  # the chancel step
-    it += [_bx(0.0, -8.5, 3.4, 0.8, 0.9, "#8a6a4a", 0.2), _bx(0.0, -8.5, 3.5, 0.9, 0.05, "#f1ead6", 1.1, False)]    # altar table
-    it += [_bx(sx * 1.3, -8.5, 0.12, 0.12, 0.34, "#f4ecc8", 1.15, False) for sx in (-1, 1)]     # candles
-    it += [_bx(0.0, -8.93, 0.24, 0.12, 2.6, "#d8c060", 1.2, False), _bx(0.0, -8.93, 1.3, 0.12, 0.24, "#d8c060", 2.5, False)]   # cross
+    hw, H, RG = w / 2, CHURCH_H, CHURCH_RIDGE
+    wood, dark = "#e6b070", "#c48a4c"
+    it = [_bx(0.0, -7.7, 10.4, 2.6, 0.2, "#d8d2c4", 0.0, False)]                                  # the chancel step
+    it += [_bx(0.0, -7.45, 2.8, 1.0, 0.012, "#9a2a2a", 0.2, False)]                               # a red rug before the altar
+    it += [_bx(0.0, -8.5, 3.4, 0.8, 0.9, "#ebe7de", 0.2), _bx(0.0, -8.5, 3.5, 0.9, 0.06, "#f7f5f0", 1.1, False)]    # the altar
+    it += [_bx(0.0, -8.085, 0.6, 0.02, 0.45, "#a82a2c", 0.4, False), _bx(0.0, -8.07, 0.08, 0.02, 0.34, "#d8b850", 0.455, False),
+           _bx(0.0, -8.07, 0.26, 0.02, 0.07, "#d8b850", 0.6, False)]                               # (a gold cross on red)
+    it += [_bx(sx * 1.3, -8.5, 0.12, 0.12, 0.34, "#f4ecc8", 1.16, False) for sx in (-1, 1)]     # candles
     it += [_bx(0.0, -7.0, 0.9, 0.7, 1.15, "#7a5a3a", 0.2), _bx(0.0, -7.0, 0.55, 0.42, 0.06, "#f1ead6", 1.35, False)]            # lectern
     for sx in (-1, 1):
+        x = sx * 2.35                                                                               # the statues
+        it += [_bx(x, -8.6, 0.5, 0.5, 0.9, "#d6d2c8", 0.2), _bx(x, -8.6, 0.34, 0.26, 0.92, "#f2f0ea", 1.1, False),
+               _bx(x, -8.6, 0.16, 0.16, 0.2, "#f2f0ea", 2.02, False)]
         it += [_bx(sx * 5.4, -6.9, 0.7, 0.7, 0.7, "#6a4b30", 0.2), _bx(sx * 5.4, -6.9, 0.6, 0.6, 0.8, "#3f8a4a", 0.9, False)]  # plants
-    it += _rug(0.0, 0.7, 1.7, 13.2, "#8a2b2b")                                                    # red carpet down the aisle
+        it += [_bx(sx * 3.05, -6.35, 3.7, 0.2, 0.66, "#f0eee8"), _bx(sx * 3.05, -6.35, 3.8, 0.28, 0.06, "#fbfaf6", 0.66, False)]   # the rail
+    it += [_bx(2.35, -8.46, 0.3, 0.02, 0.08, "#6a9ad8", 1.55, False)]                              # (Mary's blue sash)
+    it += [_bx(4.6, -8.7, 0.8, 0.5, 1.0, "#6a4b30", 0.2), _bx(4.6, -8.7, 0.44, 0.36, 0.46, "#c9a040", 1.2, False)]   # the tabernacle
     for z in CHURCH_ROW_Z:
         for sx in (-1, 1):
             x = sx * 3.45
@@ -551,14 +711,43 @@ def _interior_church():
     it += _table(5.0, 7.3, 2.2, 0.9, "#caa15a")                                                   # free-food table by the entrance
     it += [_bx(5.0 + dx, 7.3 + dz, 0.3, 0.3, 0.12, col, 0.74, False) for dx, dz, col in
            ((-0.6, -0.15, "#e0b44f"), (0.0, 0.15, "#d9534f"), (0.6, -0.1, "#59b36b"))]            # trays of food
+    for sx in (-1, 1):                                          # the walls: pilasters, speakers on two of them
+        it += [_bx(sx * (hw - 0.125), u, 0.25, 0.5, H, "#f6f5f0", 0.0, False) for u in CHURCH_PIERS]
+        it += [_bx(sx * (hw - 0.42), -1.8, 0.34, 0.38, 0.55, "#1e1e22", 2.3, False)]
+    it += [_bx(-hw + 0.04, -7.6, 0.06, 0.1, 1.3, "#5a3a22", 2.4, False), _bx(-hw + 0.04, -7.6, 0.06, 0.78, 0.1, "#5a3a22", 3.28, False),
+           _bx(-hw + 0.08, -7.6, 0.04, 0.12, 0.62, "#e6d6bc", 2.68, False), _bx(-hw + 0.08, -7.6, 0.04, 0.62, 0.07, "#e6d6bc", 3.25, False)]   # crucifix
+    glows = [_bx(hw - 0.2, -7.6, 0.14, 0.14, 0.2, "#e0302a", 2.0, False)]                           # the red sanctuary lamp
+    it += [_bx(hw - 0.1, -7.6, 0.2, 0.04, 0.04, "#2a2a2a", 2.2, False)]
+    for sx in (-1, 1):                                          # the chandeliers, over the pews
+        x = sx * 3.45
+        for z in (-3.4, 0.6, 4.6):
+            a, g = _chandelier(x, z, H + (RG - H) * (1.0 - abs(x) / hw))
+            it += a
+            glows += g
+    art = _mosaic()
+    for wl in ("e", "w"):                                       # the red line, the curtains by the windows
+        art.append((wl, [(-d / 2, 2.0), (d / 2, 2.0), (d / 2, 2.05), (-d / 2, 2.05)], "#b8302a", 0.006))
+        for u in CHURCH_WINS:
+            for a0, a1 in ((u - 0.74, u - 0.46), (u + 0.46, u + 0.74)):
+                art.append((wl, [(a0, 1.02), (a1, 1.02), (a1, 4.3), (a0, 4.3)], "#e6dcc2", 0.07))
+            art.append((wl, [(u - 0.76, 4.06), (u + 0.76, 4.06), (u + 0.76, 4.32), (u - 0.76, 4.32)], "#d9ceb2", 0.075))
+    art.append(("e", _poly(-3.6, 2.9, 0.8, 0.8, 20), "#ebe1c8", 0.01))                              # (a pale round mural, a gold sun)
+    art.append(("e", _poly(-3.6, 2.9, 0.2, 0.2, 12), "#d8b040", 0.02))
+    floor_art = [([(-0.82, -6.2), (0.82, -6.2), (0.82, 7.85), (-0.82, 7.85)], "#1e2024", 0.011),   # the aisle: dark edges,
+                 ([(-0.66, -6.2), (0.66, -6.2), (0.66, 7.85), (-0.66, 7.85)], "#cfd0cb", 0.012)]    # black and white diamonds
+    for k in range(8):
+        zc = -5.3 + 1.75 * k
+        floor_art.append(([(0.0, zc - 0.9), (0.62, zc), (0.0, zc + 0.9), (-0.62, zc)], "#2a2c30", 0.013))
+        floor_art.append(([(0.0, zc - 0.62), (0.42, zc), (0.0, zc + 0.62), (-0.42, zc)], "#f2f1ec", 0.014))
     npcs = [(0.0, -7.75, 0.0, "#1c1c22", "#1c1c22", "#e6e6e6", False, "pastor")]                   # the pastor faces the congregation
     for n, (r, sx, i) in enumerate(CHURCH_PICKS):
         x, z = sx * (1.7 + i), CHURCH_ROW_Z[r]
         npcs.append((x, z + 0.06, math.pi, NPC_SHIRTS[(n * 3) % 8], NPC_PANTS[n % 4], HAIRS[n % 5], True, "nobag"))
     spots = [(0.0, -4.6, 2.4, "sp_pray", ("church",)), (5.0, 7.3, 1.8, "sp_churchfood", ("churchfood",))]
-    panels = [("e", -3.0, 1.3, 2.9, 1.0, "#d94a4a"), ("e", 3.0, 1.3, 2.9, 1.0, "#4a6ad9"),
-              ("w", -3.0, 1.3, 2.9, 1.0, "#e0b030"), ("w", 3.0, 1.3, 2.9, 1.0, "#4ab05a")]
-    r = _mk(w, d, "#a89880", "#eee8d6", it, spots, npcs, panels, windows=False, trim="#8a6a4a")
+    panels = [("w", -3.6, 1.5, 2.0, 1.2, "#f4f4f2")]                                                # the screen
+    wins = [(wl, u, 1.1, 1.3, 3.1) for wl in ("e", "w") for u in CHURCH_WINS]
+    r = _mk(w, d, "#86918a", "#f0eee8", it, spots, npcs, panels, windows=False, ceil="#f4f3ee", trim="#3e3e44",
+            h=H, gable=RG, wins=wins, art=art, floor_art=floor_art, glows=glows)
     r["seats"] = list(CHURCH_SEATS)
     return r
 
@@ -917,7 +1106,7 @@ INTERIOR = {
     "general": _interior_class(18.0, 12.0, 6),
     "cs": _interior_class(16.0, 12.0, 6),
     "library": _interior_library(),
-    "postbank": _interior_office("q4", "#2f7a4a", 3),
+    "postbank": _interior_postbank(),
     "chunghwa": _interior_office("q3", "#2f6aa8", 3, "#c4c8cc", "#e8eef4"),
     "nia": _interior_office("q2", "#3f9d62", 4, "#b8bcb0", "#e8ece4", (16.0, 11.0)),
     "service1": _interior_office(("ac", "actop"), "#6a7a8a", 2, "#b8bcc4", "#e6e8ec"),      # the dorm office: AC cards, top-ups

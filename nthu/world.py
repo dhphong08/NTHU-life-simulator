@@ -4,6 +4,7 @@ import math
 
 from . import bigcity as BC
 from . import chunghwa as CH
+from . import church as CU
 from . import delta as DL
 from . import eecs as EE
 from . import fengyun as FY
@@ -18,6 +19,7 @@ from . import library as LB
 from . import nanda as NA
 from . import nia as NI
 from . import physics as PH
+from . import postbank as PB
 from . import service1 as S1
 from . import shuimu as SM
 from . import sportsfield as SF
@@ -71,7 +73,7 @@ POS = {                                     # centre of every place (x, z)
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
     "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
-    "busstop": (-32.4, -14.3), "postbank": (-4.0, -10.0), "security": (12.5, -10.0),
+    "busstop": (-32.4, -14.3), "postbank": PB.POS, "security": (12.5, -10.0),
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
     # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
     "xcb": XB.POS,
@@ -80,7 +82,7 @@ POS = {                                     # centre of every place (x, z)
     "dorm": HS.POS, "service1": S1.POS, "shuimu": SM.POS, "fengyun": FY.POS,
     "gate": (17.0, 0.0),
     "chunghwa": CH.POS, "sukiya": SK.POS,
-    "bigcity": BC.POS, "church": (48.0, 19.0),
+    "bigcity": BC.POS, "church": CU.POS,
     "nanda": NA.POS, "nia": NI.POS,
     "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
     "hospital": HO.POS,                     # outside the campus, south of the south road (its door opens onto that sidewalk)
@@ -116,11 +118,11 @@ BUILD = {
     "lake":     dict(w=22, d=17, h=0.2),
     "gate":     dict(w=1.2, d=2 * GATE_DZ + 1.0, h=4.0),      # (the place over the road; what stands there: GATE_*)
     "security": dict(w=5, d=4, h=3.4, col="#f2f2ee", win=(3, 1)),       # (the gate's guard house: a white canopy)
-    "postbank": dict(w=5, d=4, h=4, col="#6fbf8a", win=(3, 1), roof=("#2f7a4a", 1.0)),
+    "postbank": dict(w=PB.WIDTH, d=PB.DEPTH, h=PB.HEIGHT, col="#b9b9b6"),     # (nthu/postbank.py)
     "chunghwa": dict(w=CH.WIDTH, d=CH.DEPTH, h=CH.HEIGHT, col="#a19d97"),     # (nthu/chunghwa.py)
     "sukiya":   dict(w=SK.WIDTH, d=SK.DEPTH, h=SK.HEIGHT, col="#a24a36", flip=True),     # (nthu/sukiya.py)
     "bigcity":  dict(w=BC.WIDTH, d=BC.DEPTH, h=BC.HEIGHT, col="#e9ecef"),     # (nthu/bigcity.py)
-    "church":   dict(w=5, d=8, h=4.5, col="#eee8d6", roof=("#4a4a5a", 2.6), win=(2, 1)),
+    "church":   dict(w=CU.WIDTH, d=CU.DEPTH, h=CU.HEIGHT, col="#a5a4a0"),     # (nthu/church.py)
     "nanda":    dict(w=NA.WIDTH, d=NA.DEPTH, h=NA.HEIGHT, col="#bdbab3"),     # (nthu/nanda.py: the gate, the building behind)
     "nia":      dict(w=NI.WIDTH, d=NI.DEPTH, h=NI.HEIGHT, col="#a69b8d", door_x=NI.DOOR_X),     # (nthu/nia.py)
     "hospital": dict(w=HO.WIDTH, d=HO.DEPTH, h=HO.HEIGHT, col="#e8e2d6", flip=True),     # (nthu/hospital.py)
@@ -133,7 +135,6 @@ KEYHASH = {k: sum(ord(c) * (i + 3) for i, c in enumerate(k)) for k in BUILD}
 LAKE_C, LAKE_R = POS["lake"], (11.0, 8.5)      # Cheng Kung Lake
 LAKE_PATH_MARGIN = 2.4                  # people keep this far from the water (benches stand in between)
 KUNMING_C, KUNMING_R = (-42.3, -33.0), (3.6, 5.0)     # Kun Ming Lake, between EECS and Gen III (only to look at)
-CHURCH_TOWER = (POS["church"][0] - 3.6, POS["church"][1] + 3.0, 2.2)      # (x, z, size): bell tower beside the hall
 
 # bus shelters (x, z, flip): flip = the open side faces north (towards the road).  You wait for the bus in front of it.
 # They look like the old seaside ones of northern Taiwan: white walls, an orange tiled roof between white gable ends,
@@ -441,8 +442,6 @@ def _solids():
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate
     SOLID_R.append((px - ps / 2, pz - ps / 2, px + ps / 2, pz + ps / 2))
     SOLID_R.extend(GATE_BEDS + GATE_WALLS + [GATE_IRON])
-    tx, tz, ts = CHURCH_TOWER
-    SOLID_R.append((tx - ts / 2, tz - ts / 2, tx + ts / 2, tz + ts / 2))
     SOLID_R.extend(NA.SOLID_R)                                    # Nanda: the lower parts of its gate, its pillars
     SOLID_R.extend(NI.SOLID_R)                                    # the NIA: the piers of its canopy
     for k, s in _SHELTER_PLACED.items():                         # (where they stood when lamps and trees were placed)

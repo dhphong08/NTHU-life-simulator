@@ -40,7 +40,7 @@ from nthu import xcb as XB
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
 from nthu.world import (
-    AMBULANCE, BENCHES, BUILD, CARR, CHURCH_TOWER, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
+    AMBULANCE, BENCHES, BUILD, CARR, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
     GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, POS, SHARED,
     SHELTER, SHELTER_D, SHELTER_FRONT, SHELTER_SIGN, SHELTER_W, SIDE, SIG_POLE_BACK, SIG_POLE_OUT, SIG_POLES_SKIP,
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
@@ -49,6 +49,7 @@ from nthu.world import (
 from .bigcity import build_bigcity
 from .camguard import CamGuard
 from .chunghwa import build_chunghwa
+from .church import build_church
 from .coords import U
 from .delta import build_delta
 from .eecs import build_eecs
@@ -65,6 +66,7 @@ from .library import build_library
 from .nanda import build_nanda
 from .nia import build_nia
 from .physics import build_physics
+from .postbank import build_postbank
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
 from .shuimu import build_shuimu
@@ -337,12 +339,10 @@ class WorldMixin:
         yaw = math.pi if b.get("flip") else 0.0
         roof = (b["roof"][0], b["roof"][1]) if "roof" in b else None
         kw = dict(yaw=yaw, win=b.get("win"), glass=b.get("glass", False), key=key, door_on=True)
-        if key == "church":
-            box(x, z, b["w"], b["d"], b["h"], col, roof=roof, **kw)
-            tx, tz, ts = CHURCH_TOWER
-            box(tx, tz, ts, ts, 7.0, hexrgb("#e6dfcc"), key=key, roof=("#4a4a5a", 3.6))
-            box(tx, tz, 0.18, 0.18, 1.6, hexrgb("#d8c060"), y0=10.6)
-            box(tx, tz, 0.9, 0.18, 0.18, hexrgb("#d8c060"), y0=11.4)
+        if key == "church":                                    # the Church (nthu/church.py, church.py)
+            build_church(self)
+        elif key == "postbank":                                  # the Post Bank (nthu/postbank.py, postbank.py)
+            build_postbank(self)
         elif key == "library":                                   # the Main Library (nthu/library.py, library.py)
             build_library(self)
         elif key == "bigcity":                                   # Big City (nthu/bigcity.py, bigcity.py)

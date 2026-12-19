@@ -50,8 +50,8 @@ class InteriorMixin:
                 it = (x, z, w, dd, h, hexrgb(col), y0)
                 (flat if (h <= 0.05 and y0 <= 0.05) else solid).append(it)
             panels = [(wl, u, y0, w, h, hexrgb(c)) for wl, u, y0, w, h, c in r["panels"]]
-            wins = []
-            if r["windows"]:                                    # windows on the east / west walls, away from the posters
+            wins = list(r["wins"]) if r.get("wins") is not None else []
+            if r["windows"] and r.get("wins") is None:          # windows on the east / west walls, away from the posters
                 for wl, ln in (("e", r["d"]), ("w", r["d"])):
                     n = 3 if ln >= 11 else 2
                     for i in range(n):
@@ -67,7 +67,8 @@ class InteriorMixin:
     def build_room(self, key):
         D = self.room_data(key)
         r = D["r"]
-        hw, hd, H = r["w"] / 2, r["d"] / 2, IN_H
+        hw, hd, H = r["w"] / 2, r["d"] / 2, r.get("h", IN_H)
+        ridge = r.get("gable")
         root = Entity(parent=self.world_root, name=f"room_{key}", enabled=False)
         solid, glow, sky, door = MeshBuilder(), MeshBuilder(), MeshBuilder(), MeshBuilder()
         guard = CamGuard(CLEAR_IN)
@@ -92,9 +93,14 @@ class InteriorMixin:
         solid.rect((-1.1, hd - 1.15, 1.1, hd - 0.12), 0.01, f4((62, 58, 52)))
         for x, z, ww, dd, h, col, y0 in D["flat"]:
             solid.rect((x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2), 0.015, f4(col))
+        for pts, col, y in r.get("floor_art", ()):           # patterns on the floor (the church's aisle)
+            solid.face([(x, y, z) for x, z in pts], f4(hexrgb(col)), (0, 1, 0))
         # ceiling with lights
-        glow.face(((-hw, H, -hd), (hw, H, -hd), (hw, H, hd), (-hw, H, hd)), f4(mix(D["ceil"], (30, 30, 40), 0.22)), (0, -1, 0))
-        if r.get("tiles"):                                  # small floor tiles: a suspended ceiling, its grid
+        if ridge:                                           # a gable: two slopes up to the ridge, a grid of tiles on them
+            self._gable_ceiling(glow, hw, hd, H, ridge, D["ceil"])
+        else:
+            glow.face(((-hw, H, -hd), (hw, H, -hd), (hw, H, hd), (-hw, H, hd)), f4(mix(D["ceil"], (30, 30, 40), 0.22)), (0, -1, 0))
+        if r.get("tiles") and not ridge:                    # small floor tiles: a suspended ceiling, its grid
             ts, g = r["tiles"], f4(mix(D["ceil"], (30, 30, 40), 0.34))
             for i in range(1, int(r["w"] / ts) + 1):
                 x = -hw + i * ts
@@ -106,7 +112,7 @@ class InteriorMixin:
                 if z < hd - 0.05:
                     glow.face(((-hw, H - 0.005, z - 0.012), (hw, H - 0.005, z - 0.012), (hw, H - 0.005, z + 0.012),
                                (-hw, H - 0.005, z + 0.012)), g, (0, -1, 0))
-        for lx in range(int(-hw + 2), int(hw - 1), 4):
+        for lx in (range(int(-hw + 2), int(hw - 1), 4) if not ridge else ()):     # (under a gable: its own lamps)
             for lz in range(int(-hd + 2), int(hd - 1), 4):
                 glow.face(((lx - 0.7, H - 0.02, lz - 0.25), (lx + 0.7, H - 0.02, lz - 0.25),
                            (lx + 0.7, H - 0.02, lz + 0.25), (lx - 0.7, H - 0.02, lz + 0.25)), f4((255, 250, 228)), (0, -1, 0))
@@ -129,8 +135,12 @@ class InteriorMixin:
                 quad(solid, wl, -0.95, 0.95, 2.35, H, wc)
             else:
                 quad(solid, wl, -a, a, 0.0, H, wc)
+            if ridge and wl in "ns":                                 # (the gable's end)
+                solid.face((wp(wl, -a, H), wp(wl, a, H), wp(wl, 0.0, ridge)), wc, inward[wl])
             quad(solid, wl, -a, a, 0.0, 0.16, tc, off=0.01)          # baseboard
             quad(solid, wl, -a, a, H - 0.14, H, tc, off=0.01)        # top band
+        for wl, pts, col, off in r.get("art", ()):                   # shapes on the walls (the church's mosaic ...)
+            solid.face([wp(wl, u, y, off) for u, y in pts], f4(hexrgb(col)), inward[wl])
         placed = []                                                  # posters / boards
         for wl, u, y0, pw, ph, pc in D["panels"]:
             box = (u - pw / 2 - 0.07, u + pw / 2 + 0.07, y0 - 0.07, y0 + ph + 0.07)
@@ -141,12 +151,13 @@ class InteriorMixin:
             placed.append((wl,) + box + (lv,))
             quad(solid, wl, box[0], box[1], box[2], box[3], f4(mix(pc, (0, 0, 0), 0.5)), off=0.02 + 0.03 * lv)
             quad(solid, wl, u - pw / 2, u + pw / 2, y0, y0 + ph, f4(pc), off=0.035 + 0.03 * lv)
-        for wl, u, y0, ww, wh in D["wins"]:                           # windows: frame + four panes of sky
-            quad(solid, wl, u - ww / 2 - 0.08, u + ww / 2 + 0.08, y0 - 0.08, y0 + wh + 0.08, tc, off=0.03)
+        for wl, u, y0, ww, wh in D["wins"]:                           # windows: frame + four panes of sky (more, up
+            quad(solid, wl, u - ww / 2 - 0.08, u + ww / 2 + 0.08, y0 - 0.08, y0 + wh + 0.08, tc, off=0.03)   # a tall one)
+            rows = max(2, round(wh / 0.8))
             for i in range(2):
-                for j in range(2):
+                for j in range(rows):
                     ua, ub = u - ww / 2 + i * ww / 2 + 0.03, u - ww / 2 + (i + 1) * ww / 2 - 0.03
-                    ya, yb = y0 + j * wh / 2 + 0.03, y0 + (j + 1) * wh / 2 - 0.03
+                    ya, yb = y0 + j * wh / rows + 0.03, y0 + (j + 1) * wh / rows - 0.03
                     quad(sky, wl, ua, ub, ya, yb, WHITE, off=0.05)
         if r["door"]:                                           # the doorway: bright outside, wooden posts, an EXIT sign
             door.face(((-0.95, 0, hd + 0.01), (0.95, 0, hd + 0.01), (0.95, 2.35, hd + 0.01), (-0.95, 2.35, hd + 0.01)), WHITE, (0, 0, -1))
@@ -159,6 +170,8 @@ class InteriorMixin:
         for x, z, ww, dd, h, col, y0 in D["solid"]:
             cor = solid.box(x, z, ww, dd, h, f4(col), y0=y0, tcol=f4(mix(col, (110, 110, 118), 0.5)))
             guard.box(cor, y0, y0 + h)
+        for x, z, ww, dd, h, col, y0, _sol in r.get("glows", ()):        # lamps (the church's chandeliers)
+            glow.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
         for x, z, col in r["beds"]:
             pillow(solid, x, 0.485, z - 1.17, 0.92, 0.48, 0.17, f4((246, 246, 248)))
         back = MeshBuilder()                                         # (what the mirrors hang on: their camera does not see it)
@@ -210,6 +223,28 @@ class InteriorMixin:
             room["shutters"].append((place, e))
         self.rooms[key] = room
         return room
+
+    @staticmethod
+    def _gable_ceiling(glow, hw, hd, H, ridge, ceil):
+        """The two slopes of a gable ceiling (seen from below), a grid of square tiles on them, the ridge."""
+        base, g = f4(mix(ceil, (30, 30, 40), 0.18)), f4(mix(ceil, (30, 30, 40), 0.36))
+        rise = ridge - H
+        sl = math.hypot(rise, hw)
+        for sx in (-1.0, 1.0):
+            nrm = (-sx * rise / sl, -hw / sl, 0.0)
+
+            def p(k, z, d=0.0):                                  # k: 0 at the wall .. 1 at the ridge; d: below the slope
+                return (sx * hw * (1.0 - k) + nrm[0] * d, H + rise * k + nrm[1] * d, z)
+            glow.face((p(0, -hd), p(1, -hd), p(1, hd), p(0, hd)), base, nrm)
+            n = max(1, round(sl / 0.9))
+            for i in range(1, n):                                # lines along the room ...
+                k, e = i / n, 0.012 / sl
+                glow.face((p(k - e, -hd, 0.005), p(k + e, -hd, 0.005), p(k + e, hd, 0.005), p(k - e, hd, 0.005)), g, nrm)
+            m = max(1, round(2 * hd / 0.9))
+            for j in range(1, m):                                # ... and across it
+                z = -hd + 2 * hd * j / m
+                glow.face((p(0, z - 0.012, 0.005), p(1, z - 0.012, 0.005), p(1, z + 0.012, 0.005), p(0, z + 0.012, 0.005)), g, nrm)
+        glow.box(0.0, 0.0, 0.3, 2 * hd, 0.16, f4(mix(ceil, (255, 255, 255), 0.3)), y0=ridge - 0.12)
 
     def build_rooms(self):
         """Build every room while the game loads (XCB alone took a third of a second, as you walked in)."""

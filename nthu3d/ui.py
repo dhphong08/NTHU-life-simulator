@@ -776,7 +776,7 @@ class UiMixin:
                 b = BUILD[key]
                 if math.hypot(x - px, z - pz) > 70 and key != navk:
                     continue
-                h = b["h"] + (b["roof"][1] if "roof" in b else 0) + (7.0 if key == "church" else 0) + 1.0
+                h = b["h"] + (b["roof"][1] if "roof" in b else 0) + 1.0
                 if key == "lake":
                     h = 1.0
                 p = self.proj(x, h, z)
