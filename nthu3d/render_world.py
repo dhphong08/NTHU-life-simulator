@@ -77,8 +77,11 @@ from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, rou
 from .util import f4, hexrgb, mix
 from .xcb import build_xcb
 
-# Heights of the painted / flat layers above the island top (y = 0), at least 1 cm apart so they never flicker.
-Y_ZONE, Y_ROAD, Y_FOOT, Y_RING, Y_LOT, Y_LAKE, Y_LOT2, Y_DASH, Y_ZEBRA = 0.01, 0.025, 0.04, 0.05, 0.055, 0.065, 0.07, 0.08, 0.09
+# Heights of the painted / flat layers above the island top (y = 0), at least 1 cm apart so they never flicker.  The
+# road's paint - the dash lines, the crossings' stripes - lies on the asphalt only (nothing else is drawn where it is),
+# 1 cm over it: the Ubike riders' tyres roll on top of it (people.rider), not through it.
+Y_ZONE, Y_ROAD, Y_PAINT, Y_FOOT, Y_RING, Y_LOT, Y_LAKE, Y_LOT2 = 0.01, 0.025, 0.035, 0.04, 0.05, 0.055, 0.065, 0.07
+Y_DASH = Y_ZEBRA = Y_PAINT
 Y_FIELD = 0.03                                         # the Sports Field: track, infield, pitch (+0.006 a layer), lines
 WHITE = f4((255, 255, 255))
 DOOR_W, DOOR_H = 1.9, 2.35                       # a building's front door (m): as the doorway you leave the room by

@@ -25,7 +25,7 @@ from nthu.world import BENCH_SEAT_Y, BENCHES, CURB, SEATED, SIDE, zone_of
 from .batch import BoxBatch, RoundBatch
 from .dogs3d import dog_look, dog_row
 from .humans import Humans, Look, q_swing
-from .render_world import Y_FOOT, Y_ROAD, Y_ZEBRA, Y_ZONE
+from .render_world import Y_FOOT, Y_PAINT, Y_ROAD, Y_ZEBRA, Y_ZONE
 from .ubike import PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
 from .util import hexrgb
 
@@ -558,24 +558,27 @@ class PeopleMixin:
                 fwd = (math.sin(head + yaw), 0.0, math.cos(head + yaw))
                 self.round.wheel(W(hub), fwd, up, BIKE_R * s, wheel, TYRE_W * s, TIRE, UB["spoke"] if detail else None, s)
 
-    def simple_bike(self, x, z, head):
-        """The far-away bike: a white frame, the orange cover at its back and two wheels."""
+    def simple_bike(self, x, z, head, lift=0.0):
+        """The far-away bike: a white frame, the orange cover at its back and two wheels (their bottom `lift` - SIT
+        up, as the full bike's)."""
         B = self.batch
         cs, sn = math.cos(head), math.sin(head)
-        B.ybox(x, z, 0.22, 1.9, 0.18, UB["frame"], 0.45, head)
-        B.ybox(x - 0.62 * sn, z - 0.62 * cs, 0.24, 0.62, 0.16, UB["orange"], 0.62, head)
+        y = lift - SIT
+        B.ybox(x, z, 0.22, 1.9, 0.18, UB["frame"], y + 0.45, head)
+        B.ybox(x - 0.62 * sn, z - 0.62 * cs, 0.24, 0.62, 0.16, UB["orange"], y + 0.62, head)
         for lz in (-0.85, 0.85):
             wx, wz = x + lz * sn, z + lz * cs
-            B.ybox(wx, wz, 0.08, 0.84, 0.30, TIRE, 0.27, head)
-            B.ybox(wx, wz, 0.08, 0.30, 0.84, TIRE, 0.0, head)
+            B.ybox(wx, wz, 0.08, 0.84, 0.30, TIRE, y + 0.27, head)
+            B.ybox(wx, wz, 0.08, 0.30, 0.84, TIRE, y, head)
 
     def rider(self, v, d):
         r = v["rider"]
         lk = self.look_for(("rider", r["loop"], r["off"]), r["shirt"], hexrgb("#2f3a5a"), r["hair"], ("m_tee", "f_tee", "m_long", "f_shorts", "m_plain", "f_long"), True)
         cr, st = r.get("cr", 0.0), r.get("steer", 0.0)
-        lift = Y_ROAD + SIT                                      # (the tyres on the road, not in it - and the rider with them)
+        lift = Y_PAINT + SIT                                     # (the tyres on the road's paint, never in it - 1 cm over
+        #                                                          the bare asphalt - and the rider with them)
         if d > 60:                                               # far away: the cheap bike
-            self.simple_bike(v["x"], v["z"], v["head"])
+            self.simple_bike(v["x"], v["z"], v["head"], lift)
             cr = round(cr * 2.0) / 2.0
         else:
             self.bike(v["x"], v["z"], v["head"], 1.0, r.get("ang", 0.0), cr, st, lift, d < 25)
