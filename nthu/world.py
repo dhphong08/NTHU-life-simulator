@@ -162,9 +162,11 @@ GATE_NAME = "國立清華大學"                 # (written down the pillar: Nat
 GATE_BEDS = [(14.3, 7.6, 16.6, 10.6), (15.5, -12.8, 16.6, -5.6)]      # flower beds (x0, z0, x1, z1), 0.35 m high
 GATE_WALLS = [(16.7, 7.5, 17.0, 12.6), (16.7, -13.0, 17.0, -5.4)]     # the stone walls, 1.1 m high
 GATE_IRON = (16.7, 5.2, 17.0, 7.5)      # the black iron gate (closed), in the line of the south wall
-UBIKE_RACKS = {"xcb": (-64.0, 7.2), "delta": (-50.5, -50.4), "busstop": (-43.5, -13.6), "gate": (21.8, -5.7)}
+UBIKE_RACKS = {"xcb": (-64.0, 7.2), "delta": (-50.5, -50.4), "busstop": (-43.5, -13.6), "gate": (20.7, -5.7)}
 # (the bus stop's lot lies between the raised sidewalk, z < -15.2, and Gen II's corner, z > -12.0: on the sidewalk
-#  the back wheels of its bikes would sink into the curb)
+#  the back wheels of its bikes would sink into the curb; the Main Gate's lot ends 2.5 m short of the Long Ka salon's
+#  pier: the way into the yard behind it - at x 21.8 the gap was 1.4 m, too narrow for the body's 0.75 m on both
+#  sides, and the yard was shut)
 RACK_W, RACK_D = 3.6, 1.2
 
 

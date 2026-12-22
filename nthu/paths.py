@@ -45,13 +45,18 @@ COSTS = {"walk": (1.6, 1.0, 40.0, 1.0), "bike": (2.6, 1.2, 0.8, 0.8)}     # per 
 CURB_WALK, PULL = 2.5, 40                                 # metres a route on foot may go along the edge of a carriageway at a
 #                                                           time; how many cells ahead a straight stretch may reach
 WALK_M = 0.8                                              # a route keeps this far from things (the body's 0.75 m, controls.py)
+EXTRA_PAD = 0.35                                          # and its straight stretches this much further from the things of
+#   add_blocker than the student must: one who follows the way cuts its corners (~0.3 m) - at the crossings by the Main
+#   Gate and by Feng Yun the way ran 0.1 m beside the guard of a traffic-light pole, and cutting the corner before it you
+#   walked head-on into the guard and stuck there
 _PATHS = {}
 _EXTRA = []                                               # more things in the way (add_blocker)
 
 
 def add_blocker(blocked):
     """Things the student cannot walk through that blocked_pt does not know: the 3D app's camera guard (low tree
-    crowns, sign posts, traffic-light poles ...).  Routes keep out of them too from now on."""
+    crowns, sign posts, traffic-light poles ...).  Routes keep out of them too from now on.  blocked(x, z, pad=0.0):
+    pad = how much further from them to keep."""
     if blocked in _EXTRA:
         return
     _EXTRA.append(blocked)
@@ -63,7 +68,7 @@ def add_blocker(blocked):
 
 
 def _solid(x, z, m):
-    return blocked_pt(x, z, m, PAVED_LAKE if terr_at(x, z) else LAKE_PATH_MARGIN) or any(b(x, z) for b in _EXTRA)
+    return blocked_pt(x, z, m, PAVED_LAKE if terr_at(x, z) else LAKE_PATH_MARGIN) or any(b(x, z, EXTRA_PAD) for b in _EXTRA)
 
 
 def clear_line(a, b, m=0.5, typed=False, foot=False):

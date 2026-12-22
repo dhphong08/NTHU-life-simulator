@@ -17,6 +17,7 @@ EYE_BAND = (0.6, 2.4)      # lowest eye (sitting 0.85, minus the near plane) .. 
 CLEAR = 0.45               # outdoors: > distance from the eye to the corners of its near plane (0.2 m ahead: ~0.31-0.37 m)
 CLEAR_IN = 0.25            # indoors the near plane is 0.1 m (corners ~0.16-0.19 m), rooms are tight
 _CELL = 4.0
+PAD_MAX = 0.5              # blocked(x, z, pad) may grow the shapes by at most this much (the routes' room: nthu/paths.py)
 
 
 class CamGuard:
@@ -62,16 +63,18 @@ class CamGuard:
                 x0, z0, x1, z1 = sh[1], sh[2], sh[3], sh[4]
             else:
                 x0, z0, x1, z1 = sh[1] - sh[3], sh[2] - sh[3], sh[1] + sh[3], sh[2] + sh[3]
+            x0, z0, x1, z1 = x0 - PAD_MAX, z0 - PAD_MAX, x1 + PAD_MAX, z1 + PAD_MAX
             for i in range(int(math.floor(x0 / _CELL)), int(math.floor(x1 / _CELL)) + 1):
                 for j in range(int(math.floor(z0 / _CELL)), int(math.floor(z1 / _CELL)) + 1):
                     self._grid.setdefault((i, j), []).append(sh)
 
-    def blocked(self, x, z):
-        """Would the eye standing at (x, z) be too close to something?"""
+    def blocked(self, x, z, pad=0.0):
+        """Would the eye standing at (x, z) be too close to something?  (pad: with that much more room round each
+        shape - the routes keep it, so that one who cuts a corner of the way does not walk into a pole's guard.)"""
         for sh in self._grid.get((int(math.floor(x / _CELL)), int(math.floor(z / _CELL))), ()):
             if sh[0] == "r":
-                if sh[1] <= x <= sh[3] and sh[2] <= z <= sh[4]:
+                if sh[1] - pad <= x <= sh[3] + pad and sh[2] - pad <= z <= sh[4] + pad:
                     return True
-            elif (x - sh[1]) ** 2 + (z - sh[2]) ** 2 < sh[3] * sh[3]:
+            elif (x - sh[1]) ** 2 + (z - sh[2]) ** 2 < (sh[3] + pad) ** 2:
                 return True
         return False
