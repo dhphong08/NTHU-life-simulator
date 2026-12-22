@@ -20,10 +20,12 @@ from . import nanda as NA
 from . import nia as NI
 from . import physics as PH
 from . import postbank as PB
+from . import security as SE
 from . import service1 as S1
 from . import shuimu as SM
 from . import sportsfield as SF
 from . import sukiya as SK
+from . import union as SU
 from . import xcb as XB
 from .data import SHOPS
 from .trees import TREES as _TREES
@@ -72,8 +74,8 @@ POS = {                                     # centre of every place (x, z)
     "delta": DL.POS, "gym": GY.POS, "cs": EE.POS, "gen3": G3.POS, "library": LB.POS,
     # between the north road and the main road: the sports field, the Student Union (the clubs meet there: its key is
     # "club"), Physics, Gen II (the bus stop at its door), the Post Bank and, by the Main Gate, the Security Office
-    "grass": (SF.FX, SF.FZ), "club": (-63.0, -10.0), "general": PH.POS, "gen2": G2.POS,
-    "busstop": (-32.4, -14.3), "postbank": PB.POS, "security": (12.5, -10.0),
+    "grass": (SF.FX, SF.FZ), "club": SU.POS, "general": PH.POS, "gen2": G2.POS,
+    "busstop": (-32.4, -14.3), "postbank": PB.POS, "security": SE.POS,
     # south of the main road: XCB (the snack bar: a McDonald's, a 7-Eleven and the canteen's six stalls under one
     # roof - data.SHOPS), Cheng Kung Lake and, east of it along the edge of the campus, Gen IV (its front towards the lake)
     "xcb": XB.POS,
@@ -113,11 +115,13 @@ BUILD = {
     #             white block and the entrance hall; the round building is WINGS and LB.SOLID_C)
     "grass":    dict(w=2 * max(SF.FX - SF.RECT[0], SF.RECT[2] - SF.FX), d=2 * max(SF.FZ - SF.RECT[1], SF.RECT[3] - SF.FZ),
                      h=0.05, col="#5ab15f"),    # the Sports Field, west of the campus (nthu/sportsfield.py: all of it)
-    "club":     dict(w=8, d=7, h=6, col="#f2b072", win=(4, 2), roof=("#a8503a", 1.6)),      # the Student Union
+    "club":     dict(w=SU.WIDTH, d=SU.DEPTH, h=SU.HEIGHT, col="#ecece7", door_x=SU.DOOR_X - SU.POS[0]),   # the Student
+    #             Union (nthu/union.py)
     "gym":      dict(w=GY.WIDTH, d=GY.DEPTH, h=GY.HEIGHT, col="#e9ebec"),     # 4 floors (nthu/gym.py)
     "lake":     dict(w=22, d=17, h=0.2),
     "gate":     dict(w=1.2, d=2 * GATE_DZ + 1.0, h=4.0),      # (the place over the road; what stands there: GATE_*)
-    "security": dict(w=5, d=4, h=3.4, col="#f2f2ee", win=(3, 1)),       # (the gate's guard house: a white canopy)
+    "security": dict(w=SE.WIDTH, d=SE.DEPTH, h=SE.HEIGHT, col="#f2f2ee", door_x=SE.DOOR_X - SE.POS[0]),   # the gate's
+    #             guard house (nthu/security.py)
     "postbank": dict(w=PB.WIDTH, d=PB.DEPTH, h=PB.HEIGHT, col="#b9b9b6"),     # (nthu/postbank.py)
     "chunghwa": dict(w=CH.WIDTH, d=CH.DEPTH, h=CH.HEIGHT, col="#a19d97"),     # (nthu/chunghwa.py)
     "sukiya":   dict(w=SK.WIDTH, d=SK.DEPTH, h=SK.HEIGHT, col="#a24a36", flip=True),     # (nthu/sukiya.py)
@@ -437,6 +441,10 @@ def _solids():
     SOLID_R.extend(G3.SOLID_R)                                    # Gen III: its wings, landing, steps, the cars ...
     SOLID_R.extend(PH.SOLID_R)                                    # Physics: the shed at the back, the canopy's columns,
     SOLID_C.extend(PH.SOLID_C)                                    # the cypresses
+    SOLID_R.extend(SU.SOLID_R)                                    # the Student Union: the name's block, the planter, the
+    SOLID_C.extend(SU.SOLID_C)                                    # tower, the bicycles; the steel cage's posts
+    SOLID_R.extend(SE.SOLID_R)                                    # the Security Office: the car park's machines, the
+    SOLID_C.extend(SE.SOLID_C)                                    # no-entry sign
     SOLID_C.extend(LB.SOLID_C)                                    # the Main Library: its round building, the flag pole
     SOLID_C.extend(LK.SOLID_C)                                    # Cheng Kung Lake: the pavilion's table, the stone tables
     px, pz, ps, _ph = GATE_PILLAR                                  # the Main Gate: its pillar, beds, walls, iron gate

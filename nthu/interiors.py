@@ -127,7 +127,7 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
-        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=()):
+        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=()):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -148,12 +148,13 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     h = how high the walls are; gable = the ridge of a ceiling that rises from them (north - south, as a church's);
     wins = the windows [(wall, u, y0, w, h)] (None: where they fit, if `windows`); art = flat shapes on the walls
     [(wall, [(u, y) ...], colour, off)] and floor_art on the floor [([(x, z) ...], colour, y)] - convex, drawn in turn;
+    ceil_art: the same on the ceiling [([(x, z) ...], colour, how far under it)] (the Student Union's coffers);
     glows = boxes that shine (lamps), as the items but never solid."""
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 tiles=tiles, h=h, gable=gable, wins=None if wins is None else list(wins), art=list(art),
-                floor_art=list(floor_art), glows=list(glows),
+                floor_art=list(floor_art), glows=list(glows), ceil_art=list(ceil_art),
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
@@ -763,25 +764,122 @@ def _interior_nanda():
     return _mk(w, d, "#b8b2c4", "#e2dee8", it, [], npcs, panels)
 
 
+def _ellipse(cu, cy, ru, ry, n=14):
+    return [(cu + ru * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def _bar2(a, b, t):
+    """A strip t wide from a to b (2D points) - as four points for art / floor_art / ceil_art."""
+    du, dv = b[0] - a[0], b[1] - a[1]
+    ln = math.hypot(du, dv) or 1.0
+    nu, nv = -dv / ln * t / 2, du / ln * t / 2
+    return [(a[0] + nu, a[1] + nv), (b[0] + nu, b[1] + nv), (b[0] - nu, b[1] - nv), (a[0] - nu, a[1] - nv)]
+
+
+def _union_mural(u0, u1, off):
+    """The wishing wall of the Student Union's lobby (its photo): "梅竹祈福" over a branch of plum blossom, speech
+    bubbles of wishes written all over it, a pink band, a panda in a scarf waving, and "NTHU" in the corner.  For the
+    west wall: u = z, the left end (as you face it) is u1."""
+    art, signs, k = [], [], [0]
+
+    def put(pts, col):
+        k[0] += 1
+        art.append(("w", pts, col, off + 0.004 * k[0]))
+    put([(u0, 0.86), (u1, 0.86), (u1, 1.5), (u0, 1.5)], "#f4cbc5")                     # the pink band
+    put([(u0, 0.72), (u1, 0.72), (u1, 0.8), (u0, 0.8)], "#cde6ee")                      # a pale blue line
+    put([(u1, 0.47), (u0, 0.6), (u0, 0.7), (u1, 0.57)], "#f6b27c")                       # the orange stripe
+    branch = [(u1 - 0.15, 2.05), (u1 - 0.9, 1.86), (u1 - 1.7, 1.98), (u1 - 2.4, 1.8)]
+    for a, b in zip(branch, branch[1:]):                                                 # the branch, its blossoms
+        put(_bar2(a, b, 0.03), "#6a4a3a")
+    put(_bar2((u1 - 0.9, 1.86), (u1 - 1.1, 1.62), 0.022), "#6a4a3a")
+    for i, (bu, by) in enumerate(((u1 - 0.5, 1.97), (u1 - 1.25, 1.9), (u1 - 1.05, 1.66), (u1 - 2.0, 1.9), (u1 - 2.3, 1.83))):
+        put(_ellipse(bu, by, 0.05, 0.05, 6), ("#e98aa6", "#f2b4c6")[i % 2])
+    rnd = 7
+    for i in range(34):                                                                  # the wishes, written by hand
+        rnd = (rnd * 1103515245 + 12345) % 2147483648
+        cu = u0 + 0.25 + (u1 - u0 - 1.2) * ((rnd >> 8) % 1000) / 1000.0
+        cy = 0.95 + 1.15 * ((rnd >> 18) % 1000) / 1000.0
+        ln = 0.1 + 0.15 * ((rnd >> 4) % 10) / 10.0
+        put(_bar2((cu, cy), (cu - ln, cy + 0.01 * (i % 3 - 1)), 0.012), "#77767e")
+    bubbles = ((u1 - 1.0, 2.2, "#f2a9c4"), (u1 - 2.1, 2.25, "#f2a9c4"), (u1 - 2.9, 2.05, "#c7b2e6"), (u0 + 0.6, 2.18, "#9fcdf0"),
+               (u1 - 1.6, 1.62, "#9fcdf0"), (u1 - 2.6, 1.68, "#f2a9c4"), (u0 + 1.3, 1.82, "#c7b2e6"), (u0 + 0.5, 1.55, "#9fcdf0"),
+               (u1 - 1.3, 1.15, "#9fcdf0"), (u1 - 2.2, 1.25, "#c7b2e6"), (u0 + 1.4, 1.2, "#f2a9c4"), (u1 - 3.3, 1.45, "#9fcdf0"))
+    for i, (bu, by, col) in enumerate(bubbles):                                          # speech bubbles
+        ru, ry = 0.2 + 0.04 * (i % 3), 0.13 + 0.02 * (i % 2)
+        tip = -1 if i % 2 else 1
+        put([(bu + tip * 0.06, by - ry * 0.7), (bu + tip * 0.2, by - ry - 0.09), (bu + tip * 0.14, by - ry * 0.6)], "#8a8a98")
+        put(_ellipse(bu, by, ru + 0.018, ry + 0.018), "#8a8a98")
+        put(_ellipse(bu, by, ru, ry), col)
+        put(_bar2((bu + ru * 0.55, by + 0.03), (bu - ru * 0.55, by + 0.03), 0.014), "#6a6a76")
+        put(_bar2((bu + ru * 0.45, by - 0.03), (bu - ru * 0.35, by - 0.03), 0.014), "#6a6a76")
+    pu = u1 - 0.75                                                                       # the panda in a scarf
+    put(_ellipse(pu, 0.62, 0.26, 0.37), "#1c1c22")
+    put(_ellipse(pu, 0.62, 0.23, 0.34), "#fbfbf8")
+    for du in (-0.09, 0.09):
+        put(_ellipse(pu + du, 0.3, 0.08, 0.06, 8), "#1c1c22")
+    put(_ellipse(pu + 0.24, 0.66, 0.06, 0.16, 8), "#1c1c22")                             # (one arm down, the other
+    put(_bar2((pu - 0.17, 0.82), (pu - 0.36, 1.24), 0.09), "#1c1c22")                   # waving)
+    put(_ellipse(pu - 0.37, 1.28, 0.06, 0.06, 8), "#1c1c22")
+    for du in (-0.14, 0.14):
+        put(_ellipse(pu + du, 1.3, 0.065, 0.065, 8), "#1c1c22")
+    put(_ellipse(pu, 1.12, 0.21, 0.19), "#1c1c22")
+    put(_ellipse(pu, 1.12, 0.19, 0.17), "#fbfbf8")
+    for du in (-0.07, 0.07):
+        put(_ellipse(pu + du, 1.13, 0.045, 0.06, 8), "#1c1c22")
+    put(_ellipse(pu, 1.05, 0.03, 0.02, 6), "#1c1c22")
+    put([(pu + 0.22, 0.88), (pu - 0.22, 0.88), (pu - 0.2, 0.98), (pu + 0.2, 0.98)], "#d9a441")   # the scarf
+    put([(pu + 0.16, 0.55), (pu + 0.04, 0.55), (pu + 0.06, 0.92), (pu + 0.17, 0.92)], "#c99231")
+    signs.append(("w", u1 - 0.8, 2.22, "梅竹祈福", 7, "#2a2224", off + 0.004 * k[0] + 0.01))
+    signs.append(("w", u0 + 0.75, 0.58, "梅竹工作會", 3, "#3a3434", off + 0.004 * k[0] + 0.01))
+    signs.append(("w", u0 + 0.75, 0.3, "NTHU", 14, "#1a1a1e", off + 0.004 * k[0] + 0.01, True))
+    return art, signs
+
+
 def _interior_club():
-    """Student Union, where the clubs meet: a sign-up counter, meeting tables, a basketball hoop and the clubs' posters."""
+    """Student Union, where the clubs meet - its lobby after the photo: a terrazzo floor, a suspended ceiling with
+    four sunken pyramid coffers in the middle, a wall of glass in navy frames round the door, the wishing wall
+    "梅竹祈福" (_union_mural) by the west wall; the clubs' sign-up counter, meeting tables, a basketball hoop, a guitar
+    and the clubs' posters."""
     w, d = 16.0, 11.0
-    it = _counter(-4.5, -4.3, 4.4, 1.0, 1.0, "#c8742a", "#f4ead6")
+    navy = "#1f2a48"
+    it = _counter(-4.5, -4.3, 4.4, 1.0, 1.0, "#2c3a5e", "#f2f2ee")
     it += [_bx(-4.5, -4.75, 0.9, 0.08, 0.5, "#1c1c24", 1.1, False)]
     items, stools = _dining([-5.5, -2.0, 2.0, 5.5], [0.4, 3.0], 0.72, "#b9966a")
     it += items
-    it += _rug(0.0, -1.7, 5.4, 2.0, "#7a6aa8") + _rug(-5.5, -1.8, 3.0, 2.2, "#c8742a")
     it += [_bx(7.55, -2.2, 0.12, 0.12, 3.0, "#555560"), _bx(7.4, -2.2, 0.08, 1.3, 0.9, "#f4f4f4", 2.3, False),
            _bx(7.2, -2.2, 0.4, 0.4, 0.05, "#e8742a", 2.35, False)]                                  # basketball hoop
     it += [_bx(4.6, -4.7, 0.9, 0.5, 0.7, "#5a3e28"), _bx(4.6, -4.7, 0.3, 0.12, 1.0, "#d9a05a", 0.7, False)]   # a guitar on a stand
     it += _shelf(7.4, 2.4, 0.6, 3.2, 1.6, "#5a3e28", ("#4f86e0", "#59b36b", "#d9534f", "#e0b44f"))
+    mz0, mz1 = 0.5, 4.7                                        # the wishing wall: a white wall standing by the west wall
+    it += [_bx(-w / 2 + 0.2, (mz0 + mz1) / 2, 0.3, mz1 - mz0, 2.5, "#f6f4ee")]
+    art, signs = _union_mural(mz0 + 0.05, mz1 - 0.05, 0.352)
+    ceil = []                                                  # the coffers: each a square sunk into the ceiling, its
+    for cx in (-0.85, 0.85):                                   # four sides sloping up to a flat top (shades of grey)
+        for cz in (-1.85, -0.15):
+            o, i_ = 0.8, 0.36
+            O = [(cx - o, cz - o), (cx + o, cz - o), (cx + o, cz + o), (cx - o, cz + o)]
+            I = [(cx - i_, cz - i_), (cx + i_, cz - i_), (cx + i_, cz + i_), (cx - i_, cz + i_)]
+            for j, col in enumerate(("#b4b4b0", "#9c9c99", "#a8a8a5", "#c2c2be")):     # north, east, south, west sides
+                ceil.append(([O[j], O[(j + 1) % 4], I[(j + 1) % 4], I[j]], col, 0.008))
+            ceil.append((I, "#cfcfcb", 0.008))
+    ceil.append(([(-1.72, -2.72), (1.72, -2.72), (1.72, 0.72), (-1.72, 0.72)], "#e2e2de", 0.006))   # (their frame)
+    for vx, vz in ((-4.2, 3.2), (4.2, -4.55), (4.2, 3.2)):    # air vents
+        ceil.append(([(vx - 0.55, vz - 0.28), (vx + 0.55, vz - 0.28), (vx + 0.55, vz + 0.28), (vx - 0.55, vz + 0.28)], "#8e9094", 0.008))
+        for j in range(6):
+            sx = vx - 0.45 + j * 0.18
+            ceil.append(([(sx - 0.03, vz - 0.22), (sx + 0.03, vz - 0.22), (sx + 0.03, vz + 0.22), (sx - 0.03, vz + 0.22)], "#c9cbce", 0.011))
+    for lx, lz in ((-3.4, -0.9), (3.4, -0.9), (0.0, 2.6), (0.0, -4.4), (-4.2, -4.4)):   # round downlights
+        ceil.append((_ellipse(lx, lz, 0.13, 0.13, 10), "#fff4d8", 0.01))
+    wins = [("s", u, 0.12, 2.0, 2.56) for u in (-6.7, -4.5, -2.3, 2.3, 4.5, 6.7)]      # the glass wall, its transoms
+    wins += [("s", u, 2.84, 2.0, 0.34) for u in (-6.7, -4.5, -2.3, 2.3, 4.5, 6.7)]
     npcs = [_standing(-4.5, -5.15, 0.0, "#f4f4f4", "#3b3b3b", "#2b2118")] + _npcs(stools, [1, 4, 10, 13])
     spots = [(-4.5, -2.9, 2.4, "sp_clubjoin", ("clubjoin",)),
              (0.0, -1.5, 3.6, "sp_clubmeet", ("club_code", "club_sport", "club_music", "club_intl"))]
-    panels = [("n", -4.5, 1.9, 3.4, 0.9, "#c8742a"), ("n", 2.4, 1.3, 2.4, 1.6, "#4f86e0"), ("n", 5.4, 1.3, 2.2, 1.6, "#f08a4b"),
+    panels = [("n", -4.5, 1.9, 3.4, 0.9, "#2c3a5e"), ("n", 2.4, 1.3, 2.4, 1.6, "#4f86e0"), ("n", 5.4, 1.3, 2.2, 1.6, "#f08a4b"),
               ("w", -1.0, 1.3, 2.6, 1.4, "#a65fd0"), ("e", 2.4, 1.3, 2.6, 1.4, "#59b36b")]
-    signs = [("n", -4.5, 2.35, "CLUBS", 12)]
-    return _mk(w, d, "#d8c4a0", "#f6ead6", it, spots, npcs, panels, trim="#a8503a", signs=signs)
+    signs += [("n", -4.5, 2.35, "CLUBS", 12)]
+    return _mk(w, d, "#8f8682", "#ebe8da", it, spots, npcs, panels, trim=navy, signs=signs, wins=wins, tiles=0.6,
+               ceil="#f2f1ec", art=art, ceil_art=ceil)
 
 
 # ---------- the Gymnasium: four floors, the same size, joined by the stairs in the south-west corner ----------

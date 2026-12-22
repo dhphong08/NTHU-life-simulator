@@ -112,6 +112,8 @@ class InteriorMixin:
                 if z < hd - 0.05:
                     glow.face(((-hw, H - 0.005, z - 0.012), (hw, H - 0.005, z - 0.012), (hw, H - 0.005, z + 0.012),
                                (-hw, H - 0.005, z + 0.012)), g, (0, -1, 0))
+        for pts, col, dy in r.get("ceil_art", ()):           # shapes on the ceiling (the Student Union's coffers)
+            glow.face([(x, H - dy, z) for x, z in pts], f4(hexrgb(col)), (0, -1, 0))
         for lx in (range(int(-hw + 2), int(hw - 1), 4) if not ridge else ()):     # (under a gable: its own lamps)
             for lz in range(int(-hd + 2), int(hd - 1), 4):
                 glow.face(((lx - 0.7, H - 0.02, lz - 0.25), (lx + 0.7, H - 0.02, lz - 0.25),

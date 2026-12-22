@@ -32,10 +32,12 @@ from nthu import library as LB
 from nthu import nanda as NA
 from nthu import nia as NI
 from nthu import physics as PH
+from nthu import security as SE
 from nthu import service1 as S1
 from nthu import shuimu as SM
 from nthu import sportsfield as SF
 from nthu import sukiya as SK
+from nthu import union as SU
 from nthu import xcb as XB
 from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
@@ -67,10 +69,12 @@ from .nanda import build_nanda
 from .nia import build_nia
 from .physics import build_physics
 from .postbank import build_postbank
+from .security import build_security
 from .meshes import Chunks, MeshBuilder
 from .service1 import build_service1
 from .shuimu import build_shuimu
 from .sukiya import build_sukiya
+from .union import build_union
 from .shaders import LAMP_REACH, tile_shader, world_shader
 from .trees import build_trees
 from .ubike import dock_parts, PAL as UB, parts as ubike_parts, SIT, TYRE_W, round_tube
@@ -106,7 +110,7 @@ _DISC_N = 10                                     # vertices of one lamp disc (Me
 ZONE_EDGES = {"GF": [(1.0, 0.0, ZONE_CUT_X, 1.0)],
               "OUT": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, 1.0, -ZONE_CUT_Z, 1.0)],
               "ND": [(-1.0, 0.0, -ZONE_CUT_X, 1.0), (0.0, -1.0, ZONE_CUT_Z, 1.0)]}
-LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS + SK.LIGHTS + NA.LIGHTS + NI.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
+LAMPS_ON = {zn: [l for l in LAMPS + HS.LIGHTS + S1.LIGHTS + FY.LIGHTS + EE.LIGHTS + G4.LIGHTS + XB.LIGHTS + SM.LIGHTS + G2.LIGHTS + G3.LIGHTS + PH.LIGHTS + DL.LIGHTS + GY.LIGHTS + LB.LIGHTS + BC.LIGHTS + HO.LIGHTS + CH.LIGHTS + SK.LIGHTS + NA.LIGHTS + NI.LIGHTS + SU.LIGHTS + SE.LIGHTS if zone_of(*l) == zn] for zn in ZONES_ALL}     # the lamps of each map
 
 
 def lamp_map(lamps, ext):
@@ -334,7 +338,7 @@ class WorldMixin:
             return
         if key == "busstop":
             return
-        box, bl = self._box, self._bl
+        box = self._box
         col = hexrgb(b["col"]) if "col" in b else (200, 200, 200)
         if key == "gate":                                      # the pillar with the name, beds, walls: build_gate
             self.build_gate()
@@ -402,12 +406,10 @@ class WorldMixin:
             build_chunghwa(self)
         elif key == "sukiya":                                    # Sukiya (nthu/sukiya.py, sukiya.py)
             build_sukiya(self)
-        elif key == "security":                                  # the guard house by the Main Gate: white, a wide
-            box(x, z, b["w"], b["d"], b["h"], col, **kw)         # flat canopy over it with a thin grey edge
-            box(x, z, b["w"] + 1.6, b["d"] + 1.4, 0.24, hexrgb("#f7f7f4"), y0=b["h"], tcol=hexrgb("#f2f2ee"))
-            box(x, z, b["w"] + 1.64, b["d"] + 1.44, 0.05, hexrgb("#9aa0a8"), y0=b["h"] - 0.03)
-            px, pz = bl(key, 0.0, b["d"] / 2 + 0.06)
-            box(px, pz, 1.6, 0.06, 0.32, hexrgb("#2f5a8a"), y0=b["h"] - 0.55)   # (its sign over the door)
+        elif key == "security":                                  # the Security Office (nthu/security.py, security.py)
+            build_security(self)
+        elif key == "club":                                      # the Student Union (nthu/union.py, union.py)
+            build_union(self)
         else:
             box(x, z, b["w"], b["d"], b["h"], col, roof=roof, **kw)
 
