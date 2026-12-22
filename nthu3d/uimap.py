@@ -156,6 +156,10 @@ class MapMixin:
                                        ignore=True) for zn in ZONES_ALL}
         self.map_ground = self.map_grounds["GF"]
         self.map_hov = Entity(parent=self.map_root, model="quad", z=-0.01, scale=11 * PX, color=color.white, enabled=False, ignore=True)
+        # (the Sports Field on the big map has no square - its track shows there - so the mouse over it gets a white
+        # frame, not the white square behind a place's own square that would hide the whole field)
+        self.map_hov_frame = [Entity(parent=self.map_root, model="quad", z=-0.0119, color=color.white, enabled=False,
+                                     ignore=True) for _ in range(4)]
         self.map_marks, self.map_edges = {}, {}
         places = [k for k in LOC if k in POS]   # (not the shops inside XCB: data.SHOPS - XCB's square is theirs)
         for key in places:
@@ -615,14 +619,23 @@ class MapMixin:
                     lab = self.map_labels[key]
                     lab.set(lab.text, lab.tx.x, lab.tx.y, lc)
         self.draw_map_quests()
+        frame = hov in self._map_sz and self.show_map and hov == "grass"
         if hov in self._map_sz:
             mw, mh = self._map_sz[hov]
             ring = (6 if self.show_map else 4) * PX
-            self.map_hov.position = (*self.map_pt(*POS[hov]), -0.01)
-            self.map_hov.scale = (mw + ring, mh + ring)
-            en(self.map_hov, True)
-        else:
-            en(self.map_hov, False)
+            cx, cy = self.map_pt(*POS[hov])
+            if frame:
+                th = 2 * PX
+                hw, hh = mw / 2 + th, mh / 2 + th
+                for e, (x, y, sx, sy) in zip(self.map_hov_frame, ((cx, cy + hh, 2 * hw + th, th), (cx, cy - hh, 2 * hw + th, th),
+                                                                  (cx - hw, cy, th, 2 * hh), (cx + hw, cy, th, 2 * hh))):
+                    e.position, e.scale = (x, y, e.z), (sx, sy)
+            else:
+                self.map_hov.position = (cx, cy, -0.01)
+                self.map_hov.scale = (mw + ring, mh + ring)
+        en(self.map_hov, hov in self._map_sz and not frame)
+        for e in self.map_hov_frame:
+            en(e, frame)
         if self._map_tick % 3 and not self.show_map:
             return                                               # (the small map's dots move 20 times a second)
         dots = []                                                 # (x, z, diameter px, colour, edge colour)
