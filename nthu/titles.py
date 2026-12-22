@@ -130,7 +130,7 @@ class TitleEvaluator:
                 rarity="Rare",
                 description="Consistently delivered high-grade work right before the clock ran out.",
                 priority=75,
-                # (studying evenly puts ~23% of the work in the CRAM_DAYS before an exam: at least 35% there is cramming)
+                # (studying evenly puts ~15-20% of the work in the CRAM_DAYS before an exam: at least 35% there is cramming)
                 condition=lambda s: s.on_time_submission_rate <= 0.65 and s.gpa >= 3.5,
             )
         )

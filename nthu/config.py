@@ -3,12 +3,14 @@
 
 # ====================== CONFIG (tweak the balance here) ======================
 # ----- the length of the game -----
-# The full semester was 90 days (exams on days 30 / 60 / 90, the ARC card due on day 30).  This short one can be played
-# through in about 10 minutes.  What else counts in days (the allowance, hospital stays, loans, cramming, the end-of-game
-# titles) is scaled with per_semester(); the study points an exam asks for follow the days it covers (Sim.need).
-TOTAL_DAYS = 30                            # the semester is over when day 30 begins: the results
+# The full semester was 90 days (exams on days 30 / 60 / 90, the ARC card due on day 30), then 30 (exams on days 10 / 18
+# / 27).  This short one is three weeks of classes, an exam at the end of each.  What else counts in days (the allowance,
+# hospital stays, loans, the end-of-game titles) is scaled with per_semester(); the study points an exam asks for follow
+# the days it covers (Sim.need).
+TOTAL_DAYS = 21                            # the semester is over when day 21 begins: the Final, then the results
 FIRST_WEEKDAY = 5                          # day 1 is a Saturday (0 = Monday): the paperwork weekend; classes start on day 3
-EXAM_DAYS = {10: "Midterm 1", 18: "Midterm 2", 27: "Final Exam"}
+EXAM_DAYS = {7: "Midterm 1", 14: "Midterm 2", 21: "Final Exam"}   # the Fridays (each covers 7 days); the Final is
+                                                                  # on the last day: its scores, then the semester's
 ARC_DEADLINE = 3                           # entering day 3 without an ARC card -> deported (do it on day 1 or 2)
 # grades (every course on its own; the table of letters and grade points is data.GRADES)
 PASS_SCORE = 60                            # C-: the passing grade for undergraduates (Quest 6: pass every course)
@@ -19,9 +21,10 @@ CLASS_BONUS = 5
 CURVE_MAX = 5                              # after the Final every course's average gets a random 0 ... CURVE_MAX points
 PE_RUN_M = 400                             # Physical Education: running this far on the Sports Field's track in a PE class
                                            # attends it (so does any sport there or in the Gymnasium: data.SPORTS)
-# How much there is to learn, set so that the semester can be played in about 10 minutes: one session of study at
-# your desk per course before each exam is enough to pass (a C), two of them - or the library, a class - make an A.
-NEED_DAY = 1.6                             # study points a day that an exam asks for, all your courses together (4 courses)
+# How much there is to learn, set so that one session of study at your desk per course before each exam is enough to
+# pass (a C), two of them - or the library, the classes - make an A.  (An exam every 7 days asks 3.5 points of each
+# course: about what the 30-day semester's 8-10 days at 1.6 a day asked.)
+NEED_DAY = 2.0                             # study points a day that an exam asks for, all your courses together (4 courses)
 STUDY_PER_HOUR = 2.0                       # study points an hour at the library with every quiz answer right (your desk: x0.7)
 CLASS_GAIN = 1.5                           # study points of one class (and +1 at the next exam for being there)
 NOTES_LOST = 1.5                           # study points of one course the strong wind may blow away on a bus trip
@@ -29,7 +32,7 @@ NOTES_LOST = 1.5                           # study points of one course the stro
 
 def course_need(period, n):
     """Study points each course asks for at an exam that covers `period` days, when you take n courses: NEED_DAY a
-    day in all with 4 courses, an eighth more with 5 (with 4 courses and a 10-day period: 4 each)."""
+    day in all with 4 courses, an eighth more with 5 (with 4 courses and a 7-day period: 3.5 each)."""
     n = n or 4
     return NEED_DAY * (1 + 0.125 * (n - 4)) * period / n
 SEMESTER_SCALE = TOTAL_DAYS / 90.0         # this semester / the full 90-day one
@@ -40,8 +43,9 @@ def per_semester(n, step=1):
     return max(step, int(round(n * SEMESTER_SCALE / step)) * step)
 
 
-ALLOWANCE_DAYS = tuple(per_semester(d) for d in (15, 45, 75))   # money from your parents: days 5, 15, 25 ...
-ALLOWANCE = per_semester(10000, 500)                            # ... 3,500 NTD each time (90 days: 10,000)
+ALLOWANCE_DAYS = tuple(int((2 * k + 1) * TOTAL_DAYS / 6 + 0.5) for k in range(3))   # money from your parents in the
+#                                            middle of each third of the semester: days 4, 11, 18 (the Tuesdays) ...
+ALLOWANCE = per_semester(10000, 500)       # ... 2,500 NTD each time (90 days: 10,000; about 350 NTD a day either way)
 START_MONEY = 15000
 COST_ARC, COST_SIM, COST_PERMIT = 1000, 300, 100   # SIM price is not in the GDD (chosen: 300)
 BUS_FIRST, BUS_LAST, BUS_EVERY = 7, 23, 10   # first bus 07:00 from the GuangFu Campus stop, then every 10 min, last departure 23:00
@@ -61,7 +65,9 @@ CLASS_EARLY, CLASS_LATE = 0.25, 0.5       # a class of your timetable (data.TIME
 SLEEP_EARLY = 18                           # going to bed before 18:00: the "Go to sleep?" question warns that the rest of the day is lost
 SLEEP_COUNT_MAX = 12                       # (end-of-game titles) the most hours one night counts as: the clock always wakes you at 05:00,
                                            # so going to bed at 07:00 would otherwise count as 22 hours of sleep
-CRAM_DAYS = per_semester(7)                # (titles) study points earned in the last CRAM_DAYS days before an exam count as cramming
+CRAM_DAYS = 1                              # (titles) study points earned in the last CRAM_DAYS days before an exam count as
+#                                            cramming (the day before: with an exam every 7 days, about 1/6 of the work
+#                                            of somebody who studies evenly - classes included - falls on it)
 FARE = 10                                  # NTD per bus / Ubike ride WITHOUT an Easy Card (free with one)
 EASYCARD_PRICE = 100                       # Easy Card, sold only at 7-Eleven (XCB) and the FamilyMarts (Gen IV, Shui Mu)
 # AC card (Service Center 1): a prepaid card that pays for the power of your dorm room (desk lamp, computer, air

@@ -40,18 +40,18 @@ The code lives in two packages:
     settings .......................... Settings: How to play (the in-game guide), display mode, mouse sensitivity,
                                         key bindings
 
-Goal: survive one 30-day semester (about 10 minutes of play; the length, the exam days and how much there is to
-study are set in nthu/config.py). Day 1 is a Saturday: the weekend is for the 5 starting quests (the ARC residence
+Goal: survive one 21-day semester - three weeks of classes (the length, the exam days and how much there is to study
+are set in nthu/config.py). Day 1 is a Saturday: the weekend is for the 5 starting quests (the ARC residence
 card MUST be done before day 3 or you are deported), and classes start on Monday, day 3.  Keep Stamina and Stress
 under control (at 100 stress you collapse: 2 days in the hospital for 7,000 NTD; before something that would use up
 your last stamina the game asks first), make friends (the higher your friend level the better group study works,
-and friends lend money when you are broke), join a club, pet the stray dogs, and pass Midterm 1 (day 10), Midterm 2
-(day 18) and the Final (day 27) in every course you take.  Each course has its own study points (its quiz subject
-at a desk, its classes in its building at the hours of your weekly timetable; Physical Education: running during PE
-class) and its own exam scores: one session of study per course before each exam is enough to pass, two make an A.
-When day 30 begins the semester is over: every course gets the average of its exams + a random 0-5 points, then its
-NTHU letter grade and grade points (4.3 scale), and you get your GPA and a title.  Quest 6: pass every course
-(C- = 60 or better).
+and friends lend money when you are broke), join a club, pet the stray dogs, and pass Midterm 1 (day 7), Midterm 2
+(day 14) and the Final (day 21) - the three Fridays - in every course you take.  Each course has its own study
+points (its quiz subject at a desk, its classes in its building at the hours of your weekly timetable; Physical
+Education: running during PE class) and its own exam scores: one session of study per course before each exam is
+enough to pass, two make an A.  Day 21 begins with the Final, and then the semester is over: every course gets the
+average of its exams + a random 0-5 points, then its NTHU letter grade and grade points (4.3 scale), and you get your
+GPA and a title.  Quest 6: pass every course (C- = 60 or better).
 
 The world is three separate maps - GuangFu campus, outside the campus (the Outside School stop) and Nanda.  Only the
 map you are on is there (past its edges the world fades into mist); the bus (GuangFu Campus - Outside School - Nanda) takes

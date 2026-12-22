@@ -19,7 +19,8 @@ from .interiors import FLOORS, int_free, INTERIOR, ROOMS
 from .social import FRIENDS
 from .world import BENCHES
 
-SAVE_VERSION = 2                        # (2: every course has its own study points and scores)
+SAVE_VERSION = 3                        # (2: every course has its own study points and scores; 3: the 21-day semester -
+#                                         a save from the 30-day one, its exams on other days, is not read)
 AUTO, SLOTS = "auto", ("1", "2", "3")
 STATE_KEYS = (
     # the clock, the weather, you
