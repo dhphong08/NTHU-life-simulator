@@ -2,7 +2,7 @@
 
 Looking in one (nthu/wardrobe.py): the camera looks at you as the mirror does, the dialog stands beside you, and you turn
 round (the left / right keys, or drag) - in your dorm room (also when a new game starts: who are you?), in UNIQLO's
-fitting room and in the chair at Long ca.
+fitting room and in the chair at Long Ka.
 
 And the glass itself (the rooms' mirrors: interiors._mk) shows the room, and you in it: a second camera, the player's
 eyes mirrored at the glass, draws what it sees into a texture - only while you are near a mirror and before it.  Your
@@ -29,6 +29,11 @@ MIRRORS = {"dorm": ("dorm", 3.1, 1.2, math.pi / 2), "create": ("dorm", 3.1, 1.2,
 VIEW_FAR, VIEW_NEAR = 3.1, 1.15                # metres from the camera to you: all of you / your face
 SEE = 9.0                                      # how near a mirror you must be for it to show anything
 SIZE = (1280, 720)                             # of the picture in the glass
+
+
+def _same_plane(a, b):
+    """Do the glasses of two mirrors (interiors._mk) lie in one plane?  Then one camera serves both."""
+    return abs(a[3] - b[3]) < 1e-3 and abs(a[4] - b[4]) < 1e-3 and abs((a[0] - b[0]) * b[3] + (a[2] - b[2]) * b[4]) < 0.01
 
 
 class MirrorMixin:
@@ -190,8 +195,9 @@ class MirrorMixin:
             seen = None
         if getattr(self, "_mirror_buf", None) is not None:
             self._mirror_buf.set_active(bool(seen))
-        for i, e in enumerate(glass):
-            on = 1.0 if seen and seen[0] == i else 0.0
+        ms = ROOMS[self.room]["mirrors"] if room else []
+        for i, e in enumerate(glass):                      # (the mirrors in the same plane - Long Ka's three - show it too)
+            on = 1.0 if seen and (seen[0] == i or _same_plane(ms[i], seen[1])) else 0.0
             if getattr(e, "refl", None) != on:
                 e.refl = on
                 e.set_shader_input("refl_on", on)

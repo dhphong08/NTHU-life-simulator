@@ -40,7 +40,7 @@ LOC = {
     "sukiya":   ("Sukiya",                      (610, 430), "OUT", "#e67864"),
     "bigcity":  ("Big City Mall",             (665, 540), "OUT", "#dc64c8"),
     "uniqlo":   ("UNIQLO (Big City)",         (675, 540), "OUT", "#e0161e"),   # (a shop inside Big City: SHOPS)
-    "salon":    ("Long ca Hair Salon",        (610, 330), "OUT", "#b48ad0"),   # (haircuts: wardrobe.py)
+    "salon":    ("Long Ka Hair Salon",        (610, 330), "OUT", "#b48ad0"),   # (haircuts: wardrobe.py)
     "church":   ("Church",                     (740, 640), "OUT", "#f0e696"),
     "nanda":    ("Nanda Campus",          (625, 120), "ND",  "#9678c8"),
     "nia":      ("NIA Immigration Agency", (740, 160), "ND", "#5abe78"),
@@ -72,7 +72,7 @@ OPEN_HOURS = {
     "shuimu": (8, 23), "fengyun": (7, 21), **{s: (7, 21) for s in STALLS},               # campus canteens, XCB's stalls
     "sukiya": (17, 22),                                                                   # the restaurant off campus
     "bigcity": (11, 22), "uniqlo": (11, 22),                                              # Big City Mall, its UNIQLO
-    "salon": (10, 21),                                                                    # Long ca, the hair salon
+    "salon": (10, 21),                                                                    # Long Ka, the hair salon
     "church": (BUS_FIRST, BUS_LAST),                                                      # Church: while the buses run
     "seven": (0, 24),                                                                     # 7-Eleven: 24 h
     "gen4": (8, 23), "family": (8, 23), "family_sm": (8, 23),                             # Gen IV, the FamilyMarts

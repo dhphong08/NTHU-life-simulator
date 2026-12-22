@@ -1,7 +1,7 @@
 """You: what you look like, what you wear, what is in your wardrobe - and the places where you see to it.
 
 `me` is what you look like (man or woman, the shape of the face, the colour of the skin, the hair and its colour): chosen when a
-new game starts (open_creator), the hair also at Long ca, the hair salon on the Outside School map.  `outfit` is what you
+new game starts (open_creator), the hair also at Long Ka, the hair salon on the Outside School map.  `outfit` is what you
 wear (a top, trousers, shoes, and a hat and glasses or none), `wardrobe` what you own; UNIQLO (in Big City) sells more.
 
 A piece of clothing is (kind, model, colour); its id is "model:#rrggbb" ("model" for shoes, hats and glasses, which come
@@ -33,7 +33,7 @@ HAIR_COLORS = (("Black", "#17151a"), ("Dark brown", "#2b2118"), ("Brown", "#4a33
                ("Grey", "#8a8a8e"), ("Red", "#8a2f22"), ("Blue", "#2f4f8a"), ("Purple", "#6a3f8a"), ("Pink", "#c0668a"))
 START_ME = {"sex": "m", "face": "oval", "skin": "asian", "hair": "fringe", "hair_col": "#2b2118"}
 START_HAIR = {"m": "fringe", "f": "wavy"}
-CUT_COST, DYE_COST, SALON_HOURS, SALON_STRESS = 350, 900, 1.0, -6      # at Long ca
+CUT_COST, DYE_COST, SALON_HOURS, SALON_STRESS = 350, 900, 1.0, -6      # at Long Ka
 
 # ---------- clothes ----------
 TOP_COLORS = (("White", "#f2f2ee"), ("Black", "#26262a"), ("Grey", "#8c9096"), ("Navy", "#27365e"), ("Blue", "#4f86e0"),
@@ -240,7 +240,7 @@ class WardrobeMixin:
         p.row(None, [(tr("me_random"), self.look_random, True), (tr("me_ok"), self.close_mirror, True)], 2)
         self._show(p, [tr("me_hint"), tr("cl_turn")])
 
-    # ---------- Long ca: the hair salon ----------
+    # ---------- Long Ka: the hair salon ----------
     def salon_total(self):
         lk = self.mirror["look"]
         return (CUT_COST if lk["hair"] != self.me["hair"] else 0) + (DYE_COST if lk["hair_col"] != self.me["hair_col"] else 0)

@@ -127,7 +127,7 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
-        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=()):
+        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=(), lamps=True, rails=()):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -149,12 +149,14 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     wins = the windows [(wall, u, y0, w, h)] (None: where they fit, if `windows`); art = flat shapes on the walls
     [(wall, [(u, y) ...], colour, off)] and floor_art on the floor [([(x, z) ...], colour, y)] - convex, drawn in turn;
     ceil_art: the same on the ceiling [([(x, z) ...], colour, how far under it)] (the Student Union's coffers);
+    lamps = the usual lamps on the ceiling (False: the room has its own, as glows / ceil_art); rails = thin bars from
+    point to point [((x, y, z), (x, y, z), thick, colour)] - sloping ones too (a stair's railing), never solid;
     glows = boxes that shine (lamps), as the items but never solid."""
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 tiles=tiles, h=h, gable=gable, wins=None if wins is None else list(wins), art=list(art),
-                floor_art=list(floor_art), glows=list(glows), ceil_art=list(ceil_art),
+                floor_art=list(floor_art), glows=list(glows), ceil_art=list(ceil_art), lamps=lamps, rails=list(rails),
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
@@ -1055,47 +1057,166 @@ def _interior_hospital():
                stages={"doctor": (3.75, -2.5, math.pi / 2), "counsel": (-5.5, 2.0, 0.0)})
 
 
-SALON_SEAT = (0.0, -2.5)                        # your chair at Long ca (you face the mirror on the north wall)
+SALON_STATIONS = (0.4, 1.8, 3.2)               # Long Ka's three chairs, each before its mirror on the north wall
+SALON_SEAT = (SALON_STATIONS[1], -2.5)          # yours: the middle one (you face the mirror)
+SALON_GOLD = "#d9a93e"
 
 
 def _salon_chair(x, z):
-    """A barber's chair facing north: a steel foot, a thick seat, arm rests, a back with a head rest."""
-    return [_bx(x, z, 0.56, 0.56, 0.06, "#b8bcc4", 0.0, False), _bx(x, z, 0.14, 0.14, 0.34, "#9aa0a8", 0.06, False),
-            _bx(x, z, 0.62, 0.60, 0.14, "#2a2430", 0.36), _bx(x, z + 0.32, 0.56, 0.10, 0.62, "#2a2430", 0.48, False),
-            _bx(x, z + 0.33, 0.30, 0.09, 0.16, "#3a3244", 1.12, False), _bx(x, z - 0.42, 0.4, 0.2, 0.05, "#b8bcc4", 0.12, False)] + \
-           [_bx(x + s * 0.33, z, 0.07, 0.46, 0.06, "#b8bcc4", 0.70, False) for s in (-1, 1)]
+    """A barber's chair facing north: a round chrome foot, a black seat with its arms, a high black back."""
+    return [_bx(x, z, 0.56, 0.56, 0.04, "#c4c8ce", 0.0, False), _bx(x, z, 0.12, 0.12, 0.32, "#b8bcc4", 0.04, False),
+            _bx(x, z, 0.62, 0.6, 0.14, "#1b1b1f", 0.36), _bx(x, z + 0.3, 0.6, 0.12, 0.6, "#1b1b1f", 0.48, False),
+            _bx(x, z - 0.42, 0.4, 0.2, 0.05, "#b8bcc4", 0.12, False)] + \
+           [_bx(x + s * 0.31, z + 0.03, 0.08, 0.5, 0.22, "#1b1b1f", 0.5, False) for s in (-1, 1)]
+
+
+def _salon_logo(cu, cy, k, off):
+    """The winged gold logo of Long Ka (as on its sign: nthu3d/salon.py) as art for the north wall: a ring, a crown
+    on it, five feathers each side.  -> art entries."""
+    art, n = [], [0]
+
+    def put(pts):
+        n[0] += 1
+        art.append(("n", pts, SALON_GOLD, off + 0.002 * n[0]))
+    ring = 24
+    for i in range(ring):
+        a0, a1 = 2 * math.pi * i / ring, 2 * math.pi * (i + 1) / ring
+        put([(cu + 0.17 * k * math.cos(a0), cy + 0.17 * k * math.sin(a0)), (cu + 0.205 * k * math.cos(a0), cy + 0.205 * k * math.sin(a0)),
+             (cu + 0.205 * k * math.cos(a1), cy + 0.205 * k * math.sin(a1)), (cu + 0.17 * k * math.cos(a1), cy + 0.17 * k * math.sin(a1))])
+    cb = cy + 0.215 * k
+    put([(cu - 0.12 * k, cb), (cu + 0.12 * k, cb), (cu + 0.12 * k, cb + 0.05 * k), (cu - 0.12 * k, cb + 0.05 * k)])
+    for dx, h in ((-0.1, 0.1), (0.0, 0.14), (0.1, 0.1)):
+        put([(cu + (dx - 0.035) * k, cb + 0.05 * k), (cu + (dx + 0.035) * k, cb + 0.05 * k), (cu + dx * k, cb + (0.05 + h) * k)])
+    for sg in (-1, 1):
+        for i in range(5):
+            iu, iy = cu + sg * 0.19 * k, cy + (0.12 - 0.05 * i) * k
+            ou, oy = cu + sg * (0.75 - 0.08 * i) * k, cy + (0.34 - 0.07 * i) * k
+            put([(iu, iy - 0.045 * k), (ou, oy - 0.025 * k), (ou, oy + 0.025 * k), (iu, iy + 0.045 * k)])
+    return art
+
+
+def _salon_stairs(x0, x1, z_front, n, rise, run):
+    """The stairs up to the flats, along the west wall: dark grey steps from the front of the room towards the back
+    (into the ceiling), a wall under them, and on their open side the wrought-iron railing - balusters, a hand rail,
+    a lower rail and a lattice of slanting bars between them.  -> (items, rails, the steps' rectangle)."""
+    it, rails = [], []
+    cx, w = (x0 + x1) / 2, x1 - x0
+    xr = x1 - 0.03                                             # (the railing, on the room's side)
+    top = lambda i: rise * (i + 1)                            # noqa: E731  (the top of step i, 0 = the lowest)
+    zc = lambda i: z_front - run * (i + 0.5)                  # noqa: E731
+    for i in range(n):
+        it.append(_bx(cx, zc(i), w, run, top(i), "#45484d"))
+        it.append(_bx(cx, zc(i) + run / 2 - 0.015, w, 0.03, 0.02, "#70747a", top(i), False))
+    z_back = z_front - run * n
+    iron, hi = "#34363a", IN_H - 0.04
+    for i in range(n):                                         # balusters, one a step
+        y0 = top(i)
+        if y0 + 0.2 < hi:
+            rails.append(((xr, y0, zc(i)), (xr, min(y0 + 0.92, hi), zc(i)), 0.022, iron))
+    a, b = (xr, top(0) + 0.92, zc(0)), (xr, top(n - 1) + 0.92, zc(n - 1))
+    k = min(1.0, (hi - a[1]) / (b[1] - a[1]))                  # (the hand rail: up to the ceiling)
+    rails.append((a, (xr, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k), 0.045, iron))
+    rails.append(((xr, top(0) + 0.12, zc(0)), (xr, top(n - 1) + 0.12, zc(n - 1)), 0.03, iron))
+    for i in range(n - 1):                                     # (the curls of the iron: slanting bars between)
+        lo, up = top(i) + 0.2, top(i) + 0.78
+        if up + rise < hi:
+            p, q = ((xr, lo, zc(i)), (xr, up + rise, zc(i + 1))) if i % 2 else ((xr, up, zc(i)), (xr, lo + rise, zc(i + 1)))
+            rails.append((p, q, 0.018, iron))
+    rails.append(((xr, 0.0, z_front - 0.1), (xr, 1.15, z_front - 0.1), 0.07, iron))     # the newel post
+    it.append(_bx(xr, z_front - 0.1, 0.1, 0.1, 0.1, iron, 1.15, False))
+    return it, rails, (x0, z_back, x1, z_front)
 
 
 def _interior_salon():
-    """Long ca, the hair salon: three chairs before a wall of mirrors, two basins, the till, people waiting."""
-    w, d = 12.0, 9.0
-    it, hd = [], d / 2
-    it += [_bx(0.0, -hd + 0.20, 8.8, 0.36, 0.06, "#e9e2ec", 0.86, False), _bx(0.0, -hd + 0.14, 8.8, 0.24, 0.80, "#f4eef6", 0.0)]   # the shelf
-    for i, x in enumerate((-2.9, 0.0, 2.9)):
-        it += _salon_chair(x, SALON_SEAT[1])
-        for k, c in enumerate(("#c8407a", "#4a2a66", "#e6b94a", "#4f9ac0", "#f6f6f6")):                # bottles, a brush, a dryer
-            it.append(_bx(x - 0.75 + 0.13 * k, -hd + 0.22, 0.07, 0.07, 0.16 + 0.03 * (k % 3), c, 0.92, False))
-        it += [_bx(x + 0.62, -hd + 0.26, 0.22, 0.10, 0.10, "#2c2c34", 0.92, False), _bx(x + 0.5, -hd + 0.26, 0.08, 0.08, 0.06, "#c8407a", 0.92, False)]
-        it += [_bx(x + s * 1.08, -hd + 0.06, 0.10, 0.06, 1.6, "#fff6dc", 0.98, False) for s in (-1, 1)]           # lights by the mirrors
-    for z in (-1.2, 0.6):                                                                          # the basins, east
-        it += [_bx(5.55, z, 0.7, 0.9, 0.80, "#f4eef6"), _bx(5.5, z, 0.46, 0.56, 0.06, "#cfe6ee", 0.80, False),
-               _bx(5.8, z, 0.08, 0.08, 0.28, "#b8bcc4", 0.80, False), _bx(4.75, z, 0.8, 0.6, 0.42, "#2a2430")]
-    it += _counter(-4.4, 1.9, 1.0, 2.2, 1.0, "#4a2a66", "#f0e6f4")                                  # the till, west
-    it += [_bx(-4.4, 1.4, 0.4, 0.4, 0.3, "#2c2c34", 1.06, False), _bx(-4.4, 2.5, 0.3, 0.3, 0.22, "#c8407a", 1.06, False)]
-    it += [_bx(3.6, 3.75, 3.0, 0.6, 0.45, "#8a5a9a"), _bx(3.6, 4.1, 3.0, 0.14, 0.5, "#7a4a8a", 0.4, False)]      # a sofa
-    it += [_bx(3.6, 2.6, 1.2, 0.6, 0.36, "#e9e2ec"), _bx(3.4, 2.6, 0.4, 0.28, 0.03, "#c8407a", 0.36, False)]      # magazines
-    it += [_bx(-5.4, -3.6, 0.5, 0.5, 0.5, "#6a4b30"), _bx(-5.4, -3.6, 0.6, 0.6, 0.8, "#3f8a4a", 0.5, False)]      # a plant
-    it += _shelf(-5.7, -0.9, 0.45, 2.4, 1.8, "#e9e2ec", ("#c8407a", "#4a2a66", "#e6b94a", "#4f9ac0"))            # products
-    it += _rug(0.0, 1.6, 3.6, 2.2, "#8a5a9a")
-    npcs = [_standing(0.72, -1.75, math.pi + 0.35, "#26262a", "#26262a", "#b89058"),                       # Long ca
-            _standing(-3.65, -1.85, math.pi - 0.4, "#c8407a", "#2a2a2e", "#6a3f8a"),
-            (-2.9, SALON_SEAT[1], math.pi, "#f2f2ee", "#38506b", "#17151a", True, "nobag"),
-            (3.2, 3.7, math.pi, "#4f86e0", "#3b3b3b", "#2b2118", True, "nobag")]
-    spots = [(0.0, -1.2, 1.7, "sp_salon", ("salon",))]
-    panels = [("e", 3.0, 1.2, 1.2, 1.7, "#c8407a"), ("w", -2.8, 1.2, 1.2, 1.7, "#e6b94a"), ("s", -3.4, 1.2, 2.2, 1.4, "#4a2a66")]
-    signs = [("n", 0.0, 2.72, "Long ca", 22, "#4a2a66"), ("s", -3.4, 2.0, "Long ca", 13, "#ffffff"), ("s", -3.4, 1.55, "10:00 - 21:00", 6, "#f0d890")]
-    return _mk(w, d, "#d9cfe0", "#f2ebf5", it, spots, npcs, panels, trim="#6a4a80", signs=signs, owners=["salon"] * 4,
-               mirrors=[(0.0, 1.62, -hd + 0.05, 0, 1, 8.6, 1.36)])
+    """Long Ka, the hair salon, after a photo of the real one: a grey wood floor, a grey-blue ceiling with beams,
+    tube lights and round downlights; the dark stairs to the flats along the west wall with their wrought-iron railing,
+    a glass cabinet of hair extensions before them, the reception counter (dark wood, a mint band), the gold winged logo
+    on the back wall and a hood dryer; three mirrors with black chairs (yours in the middle), an air conditioner and a
+    clock; a black leather sofa by the east wall for those who wait; the glass front with the door."""
+    w, d = 8.0, 9.0
+    hd, hw, H = d / 2, w / 2, IN_H
+    it, behind, glows, signs, blocks = [], [], [], [], []
+    for x in SALON_STATIONS:                                   # the three places: a shelf, drawers, bottles, a dryer;
+        it += _salon_chair(x, SALON_SEAT[1])                   # the mirror's frame (behind: its camera does not see it)
+        it += [_bx(x, -hd + 0.2, 0.78, 0.36, 0.04, "#f1f0ec", 0.82, False), _bx(x - 0.24, -hd + 0.2, 0.28, 0.34, 0.8, "#eceae4")]
+        it += [_bx(x - 0.24, -hd + 0.375, 0.2, 0.01, 0.012, "#a9a49c", y, False) for y in (0.27, 0.54)]
+        for k, c in enumerate(("#f2c230", "#f6f6f4", "#2a2a2e", "#d9534f")):
+            it.append(_bx(x + 0.05 + 0.1 * k, -hd + 0.2, 0.06, 0.06, 0.14 + 0.03 * (k % 2), c, 0.86, False))
+        it.append(_bx(x - 0.22, -hd + 0.22, 0.2, 0.12, 0.09, "#26262a", 0.86, False))
+        behind.append(_bx(x, -hd + 0.03, 0.7, 0.05, 1.44, "#8a8e94", 0.9, False))
+    mirrors = [(x, 1.62, -hd + 0.06, 0, 1, 0.6, 1.32) for x in SALON_STATIONS]
+    it += [_bx(2.5, -hd + 0.16, 1.0, 0.26, 0.3, "#f3f1ea", 2.62, False),                           # the air conditioner
+           _bx(2.5, -hd + 0.295, 0.9, 0.01, 0.03, "#c9c6be", 2.66, False)]
+    art = _salon_logo(-1.4, 2.55, 1.1, 0.01)                   # the logo on the back wall, the clock
+    art += [("n", [(3.78 + 0.17 * math.cos(t * math.pi / 8), 1.95 + 0.17 * math.sin(t * math.pi / 8)) for t in range(16)], "#2a2a2e", 0.01),
+            ("n", [(3.78 + 0.15 * math.cos(t * math.pi / 8), 1.95 + 0.15 * math.sin(t * math.pi / 8)) for t in range(16)], "#f6f6f4", 0.012),
+            ("n", [(3.775, 1.95), (3.785, 1.95), (3.785, 2.07), (3.775, 2.07)], "#1a1a1a", 0.014),
+            ("n", [(3.78, 1.945), (3.86, 1.945), (3.86, 1.955), (3.78, 1.955)], "#1a1a1a", 0.014)]
+    signs += [("n", -1.4, 2.55, "LK", 7, SALON_GOLD, 0.06, True), ("n", -1.4, 1.98, "LONG KA", 11, SALON_GOLD, 0.03, True),
+              ("n", -1.4, 1.75, "Hair Salon", 5, SALON_GOLD, 0.03)]
+    it += [_bx(-0.2, -3.7, 0.5, 0.5, 0.05, "#2a2a2e", 0.0, False), _bx(-0.2, -3.7, 0.05, 0.05, 1.28, "#9aa0a8", 0.05, False),   # the
+           _bx(-0.2, -3.56, 0.5, 0.46, 0.3, "#6a6e76", 1.25, False), _bx(-0.2, -3.6, 0.36, 0.34, 0.12, "#6a6e76", 1.55, False),  # hood
+           _bx(-0.2, -3.32, 0.46, 0.02, 0.05, "#9a9ea6", 1.26, False),
+           _bx(-0.7, -3.95, 0.4, 0.4, 0.8, "#1c1c20")]                                                           # dryer, a trolley
+    wood, mint = "#3b2a22", "#dfe8d6"                          # the reception counter: dark wood, a mint band, its top
+    it += [_bx(-1.25, -1.0, 1.7, 0.55, 1.02, wood), _bx(-1.25, -0.715, 1.62, 0.02, 0.3, mint, 0.45, False),
+           _bx(-1.25, -1.0, 1.78, 0.62, 0.04, "#2e211b", 1.02, False), _bx(-0.3, -1.6, 0.5, 0.75, 1.02, wood),
+           _bx(-0.3, -1.6, 0.56, 0.8, 0.04, "#2e211b", 1.02, False), _bx(-0.9, -1.1, 0.12, 0.12, 0.1, "#e8742a", 1.06, False)]
+    cx, cz, oak = -2.35, 0.9, "#e4ddd0"                        # the glass cabinet of hair extensions
+    it += [_bx(cx + s * 0.48, cz, 0.04, 0.45, 1.95, oak) for s in (-1, 1)]
+    it += [_bx(cx, cz - 0.2, 1.0, 0.04, 1.95, oak, 0.0, False), _bx(cx, cz, 1.0, 0.45, 0.05, oak, 1.9, False),
+           _bx(cx, cz, 1.0, 0.45, 0.25, oak, 0.0, False)] + [_bx(cx, cz, 0.92, 0.4, 0.03, oak, y, False) for y in (0.75, 1.3)]
+    it += [_bx(cx + dx, cz + 0.215, 0.05, 0.02, 1.65, oak, 0.25, False) for dx in (-0.47, 0.0, 0.47)]
+    it += [_bx(cx, cz + 0.215, 0.96, 0.02, 0.05, oak, y, False) for y in (0.25, 1.05, 1.85)]
+    it += [_bx(cx + dx, cz + 0.235, 0.02, 0.02, 0.18, "#1a1a1a", 1.0, False) for dx in (-0.06, 0.06)]
+    hair = ("#2a1f18", "#8a6a3c", "#d8c08a", "#1a1a1a", "#6a3f2a", "#c8a066")
+    for y in (0.78, 1.33):
+        it += [_bx(cx - 0.36 + 0.144 * j, cz - 0.08, 0.035, 0.03, 0.42, hair[(j + int(y * 10)) % 6], y + 0.08, False) for j in range(6)]
+    blocks.append((cx - 0.5, cz - 0.225, cx + 0.5, cz + 0.225))
+    st, rails, rect = _salon_stairs(-hw, -hw + 1.1, hd - 0.55, 12, 0.27, 0.31)   # the stairs, a wall behind their top
+    it += st
+    it.append(_bx(-hw + 0.55, (-hd + rect[1]) / 2, 1.1, rect[1] + hd, H, "#b4bac2"))
+    blocks.append(rect)
+    sx, sz, sl = 3.55, 1.75, 2.3                               # the black leather sofa
+    it += [_bx(sx, sz, 0.85, sl, 0.42, "#18181b"), _bx(sx + 0.33, sz, 0.2, sl, 0.92, "#1d1d21"),
+           _bx(sx, sz - sl / 2 + 0.09, 0.85, 0.18, 0.62, "#1d1d21"), _bx(sx, sz + sl / 2 - 0.09, 0.85, 0.18, 0.62, "#1d1d21")]
+    it += [_bx(sx - 0.06, sz + (k - 1) * 0.68, 0.66, 0.65, 0.08, "#232327", 0.42, False) for k in range(3)]
+    beam, H2 = "#aab3bf", H - 0.28                             # the ceiling: beams (under 0.3 m: no scene's camera
+    it += [_bx(0.0, z, w, 0.32, 0.28, beam, H2, False) for z in (-1.0, 2.0)]   # minds them), tube lights, downlights
+    it.append(_bx(-2.3, 0.0, 0.32, d, 0.28, beam, H2, False))
+    for x, z in ((1.0, -3.0), (1.0, 0.45), (2.2, 3.4), (-1.0, 3.3)):
+        it.append(_bx(x, z, 1.3, 0.09, 0.04, "#d8dde2", H - 0.05, False))
+        glows.append(_bx(x, z, 1.22, 0.05, 0.035, "#f4fbff", H - 0.085, False))
+    it += [_bx(1.6, -3.85, 1.8, 0.05, 0.04, "#1a1a1c", H - 0.06, False)]                    # the spotlights' track
+    for j in range(4):
+        it.append(_bx(0.95 + 0.43 * j, -3.85, 0.08, 0.1, 0.12, "#202024", H - 0.18, False))
+        glows.append(_bx(0.95 + 0.43 * j, -3.88, 0.06, 0.03, 0.03, "#ffe9b8", H - 0.2, False))
+    ceil = [(_ellipse(x, z, 0.1, 0.1, 10), "#fff3d6", 0.01)
+            for x, z in ((-1.4, -3.2), (-0.4, -1.9), (1.0, -1.7), (2.8, -0.3), (0.2, 2.9), (3.0, 3.6), (-1.4, 1.1), (3.3, -3.3))]
+    fl = [([(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)], "#aaa49d", 0.005)]   # the floor: grey wooden boards
+    rnd = 11
+    for i in range(1, int(w / 0.18) + 1):
+        x = -hw + 0.18 * i
+        if x < hw - 0.05:
+            fl.append(([(x - 0.006, -hd), (x + 0.006, -hd), (x + 0.006, hd), (x - 0.006, hd)], "#8f8983", 0.006))
+        for _ in range(3):
+            rnd = (rnd * 1103515245 + 12345) % 2147483648
+            z = -hd + 0.3 + (d - 0.6) * ((rnd >> 8) % 1000) / 1000.0
+            fl.append(([(x - 0.18, z - 0.006), (x, z - 0.006), (x, z + 0.006), (x - 0.18, z + 0.006)], "#8f8983", 0.006))
+    panels = [("e", 1.75, 1.5, 1.3, 0.85, "#1a1a1c")]             # the price list over the sofa
+    signs += [("e", 1.75, 2.12, "價目表", 6, SALON_GOLD), ("e", 1.75, 1.88, "Haircut - Hair dye", 3.2, "#f4ead2"),
+              ("e", 1.75, 1.66, "10:00 - 21:00", 3.6, "#f4ead2")]
+    art += [("w", [(rect[3], 0.0), (rect[1] - 0.0, 0.0), (rect[1], H), (rect[3], H)], "#a7aeb8", 0.004)]   # (the stairs' wall)
+    sxm = SALON_SEAT[0]
+    npcs = [_standing(sxm + 0.72, -1.75, math.pi + 0.35, "#26262a", "#26262a", "#b89058"),             # Long Ka
+            _standing(-1.25, -1.75, 0.0, "#c8407a", "#2a2a2e", "#6a3f8a"),                            # at the counter
+            (SALON_STATIONS[0], SALON_SEAT[1], math.pi, "#f2f2ee", "#38506b", "#17151a", True, "nobag"),
+            (3.42, sz, -math.pi / 2, "#4f86e0", "#3b3b3b", "#2b2118", True, "nobag")]
+    spots = [(sxm, -1.2, 1.7, "sp_salon", ("salon",))]
+    wins = [("s", -2.55, 0.08, 2.3, 2.7), ("s", 2.55, 0.08, 2.3, 2.7)]       # the glass front, both sides of the door
+    return _mk(w, d, "#a8a29b", "#f3f4f6", it, spots, npcs, panels, trim="#2c2d31", signs=signs, owners=["salon"] * 4,
+               mirrors=mirrors, behind=behind, wins=wins, art=art, floor_art=fl, ceil="#c4ccd6", ceil_art=ceil,
+               glows=glows, blocks=blocks, lamps=False, rails=rails)
 
 
 FM_BLUE, FM_GREEN = "#0b68b2", "#12a04a"         # FamilyMart's colours (its sign: blue over green on white)

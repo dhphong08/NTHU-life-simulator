@@ -20,6 +20,7 @@ from . import nanda as NA
 from . import nia as NI
 from . import physics as PH
 from . import postbank as PB
+from . import salon as LC
 from . import security as SE
 from . import service1 as S1
 from . import shuimu as SM
@@ -86,7 +87,7 @@ POS = {                                     # centre of every place (x, z)
     "chunghwa": CH.POS, "sukiya": SK.POS,
     "bigcity": BC.POS, "church": CU.POS,
     "nanda": NA.POS, "nia": NI.POS,
-    "salon": (28.0, -9.0),                  # Long ca, the hair salon: north of the main road, opposite Sukiya
+    "salon": LC.POS,                        # Long Ka, the hair salon: north of the main road, opposite Sukiya
     "hospital": HO.POS,                     # outside the campus, south of the south road (its door opens onto that sidewalk)
 }
 
@@ -130,7 +131,7 @@ BUILD = {
     "nanda":    dict(w=NA.WIDTH, d=NA.DEPTH, h=NA.HEIGHT, col="#bdbab3"),     # (nthu/nanda.py: the gate, the building behind)
     "nia":      dict(w=NI.WIDTH, d=NI.DEPTH, h=NI.HEIGHT, col="#a69b8d", door_x=NI.DOOR_X),     # (nthu/nia.py)
     "hospital": dict(w=HO.WIDTH, d=HO.DEPTH, h=HO.HEIGHT, col="#e8e2d6", flip=True),     # (nthu/hospital.py)
-    "salon":    dict(w=6, d=4, h=3.8, col="#f4eef6", win=(3, 1)),
+    "salon":    dict(w=LC.WIDTH, d=LC.DEPTH, h=LC.HEIGHT, col="#d8b6a2", door=LC.DOOR_SPOT),   # (nthu/salon.py)
 }
 WINGS = {"dorm": HS.WINGS_ROUGH, "fengyun": FY.BLOCKS, "cs": EE.WINGS, "gen4": G4.WINGS, "gen2": G2.WINGS, "gen3": G3.WINGS, "library": LB.WINGS}            # parts of a building beside its BUILD box (x0, z0, x1, z1): they hide things too
 LATE = ("salon",)                           # built after the lamps and trees were placed: they stand where they always stood
@@ -661,11 +662,12 @@ for _k in LATE:
     for _t in [t for t in TREES if _r[0] - 1.7 < t[0] < _r[2] + 1.7 and _r[1] - 1.7 < t[1] < _r[3] + 4.6]:
         TREES.remove(_t)
         SOLID_C.remove(tree_solid(_t))
+    _fz = max(_dz, _r[3] + 1.4)                                  # (Long Ka's door is under its walk: what is before the walk)
     for _l in [p for p in LAMPS if (_r[0] - 0.8 < p[0] < _r[2] + 0.8 and _r[1] - 0.8 < p[1] < _r[3] + 0.8)
-               or math.hypot(p[0] - _dx, p[1] - _dz) < LAMP_DOOR_GAP or (abs(p[0] - _dx) < 1.3 and _dz - 0.5 < p[1] < _dz + 2.2)]:
+               or math.hypot(p[0] - _dx, p[1] - _dz) < LAMP_DOOR_GAP or (abs(p[0] - _dx) < 1.3 and _fz - 0.5 < p[1] < _fz + 2.2)]:
         LAMPS.remove(_l)
         SOLID_C.remove((_l[0], _l[1], 0.25))
-    SOLID_R.append(_r)
+    SOLID_R.extend(LC.SOLID_R if _k == "salon" else [_r])     # (Long Ka: its covered walk is open)
 
 # the edges of the maps: invisible walls along the cuts, wide enough that you stop ~1.5 m before the edge of whichever
 # map you are on (solid for people and dogs, and for the way-finding; the buses drive through).  Added last, so that

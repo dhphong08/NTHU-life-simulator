@@ -114,7 +114,7 @@ class InteriorMixin:
                                (-hw, H - 0.005, z + 0.012)), g, (0, -1, 0))
         for pts, col, dy in r.get("ceil_art", ()):           # shapes on the ceiling (the Student Union's coffers)
             glow.face([(x, H - dy, z) for x, z in pts], f4(hexrgb(col)), (0, -1, 0))
-        for lx in (range(int(-hw + 2), int(hw - 1), 4) if not ridge else ()):     # (under a gable: its own lamps)
+        for lx in (range(int(-hw + 2), int(hw - 1), 4) if not ridge and r.get("lamps", True) else ()):   # (a gable: its own)
             for lz in range(int(-hd + 2), int(hd - 1), 4):
                 glow.face(((lx - 0.7, H - 0.02, lz - 0.25), (lx + 0.7, H - 0.02, lz - 0.25),
                            (lx + 0.7, H - 0.02, lz + 0.25), (lx - 0.7, H - 0.02, lz + 0.25)), f4((255, 250, 228)), (0, -1, 0))
@@ -172,6 +172,8 @@ class InteriorMixin:
         for x, z, ww, dd, h, col, y0 in D["solid"]:
             cor = solid.box(x, z, ww, dd, h, f4(col), y0=y0, tcol=f4(mix(col, (110, 110, 118), 0.5)))
             guard.box(cor, y0, y0 + h)
+        for p0, p1, th, col in r.get("rails", ()):                    # thin bars, sloping ones too (Long Ka's stair rail)
+            solid.obox(p0, p1, th, th, f4(hexrgb(col)))
         for x, z, ww, dd, h, col, y0, _sol in r.get("glows", ()):        # lamps (the church's chandeliers)
             glow.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
         for x, z, col in r["beds"]:

@@ -482,7 +482,7 @@ S_EXTRA = {
         "• Big City Mall (11:00-22:00): shopping and fun, 2.5 h, 300 NTD, a lot less stress. Its UNIQLO sells clothes: try "
         "them on in the fitting room, buy what you like. At home, the mirror on your wardrobe shows you what you look "
         "like and lets you change into anything you own.\n"
-        "• Long ca (10:00-21:00, north of the main road on the Outside School map): a haircut 350 NTD, hair dye 900 NTD.\n"
+        "• Long Ka (10:00-21:00, north of the main road on the Outside School map): a haircut 350 NTD, hair dye 900 NTD.\n"
         "• Church (07:00-23:00, as the buses run): sit in a pew for the 2-hour sermon (+10 stress, tiring; the last "
         "one starts at 21:00), then take the free meal at the table by the entrance."),
     "gd_tab_weather": "Weather & events",

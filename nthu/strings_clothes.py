@@ -1,15 +1,15 @@
-"""Sentences of the new game's look at yourself, the wardrobe, the mirrors, UNIQLO and Long ca (nthu/wardrobe.py)."""
+"""Sentences of the new game's look at yourself, the wardrobe, the mirrors, UNIQLO and Long Ka (nthu/wardrobe.py)."""
 
 S_CLOTHES = {
     "sp_mirror": "Press {k_interact} to look in the mirror (your character, your clothes)",
     "sp_uniqlo": "Press {k_interact} to try on and buy clothes at UNIQLO",
-    "sp_salon": "Press {k_interact} to sit down for a haircut at Long ca",
+    "sp_salon": "Press {k_interact} to sit down for a haircut at Long Ka",
     "a_mirror": "Look in the mirror / change clothes",
     "a_uniqlo": "Try on and buy clothes",
     "a_salon": "Haircut ({c} NTD), hair dye ({d} NTD)",
     "cl_title_dorm": "The mirror in your room",
     "cl_title_uniqlo": "UNIQLO - fitting room",
-    "cl_title_salon": "Long ca - hair salon",
+    "cl_title_salon": "Long Ka - hair salon",
     "cl_title_create": "Who are you?",
     "cl_tab_top": "Tops",
     "cl_tab_trousers": "Trousers",
@@ -36,7 +36,7 @@ S_CLOTHES = {
     "cl_worn": "You put on your clothes.",
     "cl_bought": "You bought: {what} (-{p} NTD). New clothes - you feel better!",
     # --- a new game ---
-    "me_hint": "Your looks. You can change your hair later (Long ca, the hair salon outside school) and your clothes (UNIQLO).",
+    "me_hint": "Your looks. You can change your hair later (Long Ka, the hair salon outside school) and your clothes (UNIQLO).",
     "me_sex": "You are",
     "me_m": "A man",
     "me_f": "A woman",
@@ -46,11 +46,11 @@ S_CLOTHES = {
     "me_hair_col": "Hair colour: {c}",
     "me_random": "Surprise me",
     "me_ok": "That's me!",
-    # --- Long ca ---
-    "sl_hello": "Long ca: \"Sit down, sit down! What shall it be today?\"",
+    # --- Long Ka ---
+    "sl_hello": "Long Ka: \"Sit down, sit down! What shall it be today?\"",
     "sl_style": "Haircut ({c} NTD)",
     "sl_colour": "Hair dye ({c} NTD): {n}",
     "sl_pay": "Do it ({p} NTD)",
     "sl_none": "Do it",
-    "sl_done": "A new look from Long ca (-{p} NTD). You feel like a new person!",
+    "sl_done": "A new look from Long Ka (-{p} NTD). You feel like a new person!",
 }
