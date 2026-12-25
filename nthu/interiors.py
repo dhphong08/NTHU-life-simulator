@@ -127,7 +127,8 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
-        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=(), lamps=True, rails=()):
+        beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=(), lamps=True, rails=(),
+        bed_w=None, bed_y=0.0):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -151,22 +152,24 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     ceil_art: the same on the ceiling [([(x, z) ...], colour, how far under it)] (the Student Union's coffers);
     lamps = the usual lamps on the ceiling (False: the room has its own, as glows / ceil_art); rails = thin bars from
     point to point [((x, y, z), (x, y, z), thick, colour)] - sloping ones too (a stair's railing), never solid;
-    glows = boxes that shine (lamps), as the items but never solid."""
+    glows = boxes that shine (lamps), as the items but never solid.
+    bed_w, bed_y = how wide the beds are (None: BED_W) and how high they stand (a loft bed over a desk: what stands under
+    it is solid, the bed itself not)."""
+    bw = BED_W if bed_w is None else bed_w
     return dict(w=w, d=d, floor=floor, wall=wall, items=list(items), spots=list(spots), npcs=list(npcs),
                 panels=list(panels), windows=windows, ceil=ceil, trim=trim, bed=bed, door=door, stairs=stairs,
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 tiles=tiles, h=h, gable=gable, wins=None if wins is None else list(wins), art=list(art),
                 floor_art=list(floor_art), glows=list(glows), ceil_art=list(ceil_art), lamps=lamps, rails=list(rails),
+                bed_w=bw, bed_y=bed_y,
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
                         for it in list(items) + list(behind) if it[7] and it[4] > 0.4] + list(staff) +
-                       [(x - BED_W / 2, z - 0.3 - BED_L / 2, x + BED_W / 2, z - 0.3 + BED_L / 2) for x, z, _c in beds] +
+                       [(x - bw / 2, z - 0.3 - BED_L / 2, x + bw / 2, z - 0.3 + BED_L / 2) for x, z, _c in beds if bed_y < 0.5] +
                        list(blocks))
 
 
 BED_Z = -2.7                                    # the `bed` point of a bed (its middle, 0.3 m down from the mattress's)
-DORM_KEYS = (4.8, -3.6)                         # the keyboard on your desk (where your hands go to type: nthu/activities.py)
-DORM_KEYS_D = 0.22                              # (how deep it is: your notebook lies beyond it)
 BED_W, BED_L = 1.7, 2.5                         # a bed's frame (m)
 
 
@@ -176,23 +179,116 @@ def _bed(x, frame, sheet, board):
             _bx(x, -4.2, BED_W + 0.1, 0.14, 1.2, board)]
 
 
-def _interior_dorm():
-    w, d = 14.0, 10.0
+LOFT_Y, LOFT_W, LOFT_L = 1.45, 1.0, 2.5         # Hsin Dorm's loft beds: how high one stands (its mattress's top 0.5 m higher), how
+#                                                 wide and long it is
+DORM_W, DORM_D = 5.6, 7.0
+DESK_D, SEAT_V = 0.75, 0.8                      # the desk under a loft, along the side wall: how deep; where the chair is (from the end wall)
+
+
+def _du(s, u):
+    """x of a point u metres from a Hsin Dorm room's side wall (s = -1: the west wall, 1: the east one)."""
+    return s * (DORM_W / 2 - u)
+
+
+DORM_BED = (_du(-1, 0.05 + LOFT_W / 2), -DORM_D / 2 + 0.05 + LOFT_L / 2 + 0.3)   # your bed's `bed` point: the loft by the west wall, head north
+DORM_KEYS = (_du(-1, 0.05 + DESK_D - 0.12), -DORM_D / 2 + SEAT_V)   # the keyboard on your desk (where your hands go to type:
+DORM_KEYS_D = 0.22                              # nthu/activities.py) and how deep it is (your notebook lies beyond it)
+DORM_MONITOR = (_du(-1, 0.17), -DORM_D / 2 + SEAT_V, 0.56, 0.82, 0.31, math.pi / 2)   # its screen: the middle of its front,
+#                                                 how wide, its bottom, how high, the way it faces (east: nthu3d/people.monitor)
+
+
+def _loft_unit(s, north, sheet, mine=False):
+    """One student's corner of a Hsin Dorm room, after the photos: a loft bed along the side wall (s = -1 west, 1 east)
+    over - from the end wall (north or south) on - a desk facing the wall with two shelves over it and a drawer unit
+    under it, a wardrobe that opens to the room, and the wooden steps up to the bed (the rail is open over them).
+    Light oak, white metal posts and rails.  Returns (items, the rectangle nobody walks into, the chair (x, z, heading))."""
+    wood, wood_d, white = "#cbbba3", "#b3a289", "#ecece8"
+    D, top = DORM_D / 2, LOFT_Y + 0.22                          # (the underside of the loft)
+    f = -1.0 if north else 1.0                                  # (towards the end wall)
+
+    def z(v):                                                   # (z of a point v metres from the end wall)
+        return f * (D - v)
+
+    def x(u):
+        return _du(s, u)
+
     it = []
-    it += _bed(-4.8, "#8a6a4a", "#dfe4ec", "#8a6a4a")
-    it += _table(4.8, -4.0, 2.8, 1.0, "#c9a36b", 0.76)
-    it += [_bx(4.8, -4.3, 1.0, 0.08, 0.55, "#1c1c24", 0.84, False), _bx(4.8, -4.36, 0.32, 0.08, 0.28, "#3a3a46", 0.76, False),
-           _bx(*DORM_KEYS, 0.7, DORM_KEYS_D, 0.03, "#2c2c34", 0.76, False)]                        # (the keyboard, on the desk)
-    it += _stool(4.8, -2.9, "#55555e")
-    it += [_bx(-6.3, 1.5, 0.6, 3.0, 1.9, "#6a4b30")]
-    it += [_bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#e0b44f", 1.4, False), _bx(-6.3, 1.5, 0.66, 3.05, 0.2, "#4f86e0", 0.9, False)]
-    behind = [_bx(6.2, 1.2, 0.8, 2.2, 2.2, "#8a6040"), _bx(5.77, 1.2, 0.05, 0.92, 2.02, "#3a2a1e", 0.08, False)]     # the wardrobe
-    mirrors = [(5.735, 1.09, 1.2, -1, 0, 0.80, 1.90)]                                          # ... and the mirror on its door
-    it += _rug(0.0, 0.5, 4.0, 3.0, "#a85a5a")
-    spots = [(-4.8, -1.2, 2.4, "sp_bed", ("sleep",)), (4.8, -2.3, 2.4, "sp_desk", ("study", "game", "q1", "q5")),
-             (4.5, 1.2, 1.5, "sp_mirror", ("mirror",))]            # (the mirror on the wardrobe's door)
-    panels = [("s", -3.0, 1.1, 2.2, 1.5, "#d9534f"), ("n", 0.5, 1.4, 2.4, 1.1, "#e8d9a8")]
-    return _mk(w, d, "#b79a73", "#e6dcc4", it, spots, [], panels, bed=(-4.8, BED_Z), mirrors=mirrors, behind=behind, beds=[(-4.8, BED_Z, "#4f74b4")])
+    # the desk: its top, its side by the wardrobe, the drawer unit under it by the end wall
+    it += [_bx(x(0.05 + DESK_D / 2), z(0.65), DESK_D, 1.2, 0.05, wood, 0.71), _bx(x(0.05 + DESK_D / 2), z(1.23), DESK_D, 0.04, 0.71, wood_d),
+           _bx(x(0.3), z(0.28), 0.5, 0.4, 0.62, "#e2ded3")]
+    it += [_bx(x(0.552), z(0.28), 0.004, 0.32, 0.012, "#a9a59a", y, False) for y in (0.2, 0.42)]     # (its drawers)
+    # the shelves over it: the back, the sides, two shelves, a divider; books; a lamp under the lower shelf
+    it += [_bx(x(0.06), z(0.65), 0.02, 1.2, top - 0.76, wood, 0.76, False)]
+    it += [_bx(x(0.2), z(v), 0.3, 0.025, top - 0.76, wood, 0.76, False) for v in (0.07, 1.23)]
+    it += [_bx(x(0.2), z(0.65), 0.3, 1.2, 0.025, wood, y, False) for y in (1.2, 1.43)]
+    it += [_bx(x(0.2), z(0.75), 0.3, 0.02, top - 1.2, wood, 1.2, False)]
+    for i, (col, hb) in enumerate((("#a83a3a", 0.19), ("#3a5aa8", 0.17), ("#c9a43a", 0.18), ("#3a8a5a", 0.15),
+                                   ("#6a4a8a", 0.18), ("#e0e0d8", 0.16))):
+        it.append(_bx(x(0.2), z(0.12 + 0.05 * i), 0.2, 0.042, hb, col, 1.455 if i > 2 else 1.225, False))
+    glow = _bx(x(0.3), z(0.65), 0.06, 0.9, 0.02, "#fbf8ea", 1.18, False)
+    # the chair, facing the wall
+    cz = z(SEAT_V)
+    it += [_bx(x(1.1), cz, 0.42, 0.42, 0.5, "#8aa0b0"), _bx(x(1.3), cz, 0.04, 0.42, 0.42, "#8aa0b0", 0.52, False)]
+    if not mine:                                                # (a laptop on a room-mate's desk)
+        it += [_bx(x(0.5), cz, 0.24, 0.34, 0.02, "#3a3c42", 0.76, False), _bx(x(0.38), cz, 0.02, 0.34, 0.22, "#2c2e34", 0.78, False)]
+    # the wardrobe, its two doors to the room
+    it += [_bx(x(0.35), z(1.65), 0.6, 0.8, top - 0.02, wood), _bx(x(0.652), z(1.65), 0.004, 0.012, top - 0.12, "#9a8a72", 0.05, False)]
+    it += [_bx(x(0.665), z(1.65 + dv), 0.02, 0.02, 0.18, "#d8d8d4", 0.7, False) for dv in (-0.05, 0.05)]
+    # the steps up: each shorter than the one under it, the tall end by the wardrobe
+    for i in range(4):
+        ln = 0.45 - 0.1125 * i
+        it.append(_bx(x(0.35), z(2.05 + ln / 2), 0.6, ln, 0.36, wood if i % 2 == 0 else wood_d, i * 0.36))
+    # the loft: its board, the mattress, the side of its frame, the posts and the rails
+    mx, bz = x(0.05 + LOFT_W / 2), z(0.05 + LOFT_L / 2)
+    it += [_bx(mx, bz, LOFT_W, LOFT_L, 0.06, wood, top, False), _bx(x(1.035), bz, 0.03, LOFT_L, 0.2, wood_d, LOFT_Y + 0.1, False)]
+    if mine:
+        it.append(_bx(mx, bz, LOFT_W - 0.04, LOFT_L - 0.04, 0.22, sheet, LOFT_Y + 0.28, False))   # (the blanket: nthu3d/bed.py)
+    else:                                                       # (a made bed: the mattress, a folded quilt, a pillow)
+        it += [_bx(mx, bz, LOFT_W - 0.04, LOFT_L - 0.04, 0.2, "#e6e8ee", LOFT_Y + 0.28, False),
+               _bx(mx, z(LOFT_L - 0.7), LOFT_W - 0.12, 0.6, 0.12, sheet, LOFT_Y + 0.48, False),
+               _bx(mx, z(0.4), 0.55, 0.35, 0.12, "#f4f4f6", LOFT_Y + 0.48, False)]
+    for v in (0.08, LOFT_L + 0.02):
+        it.append(_bx(x(1.03), z(v), 0.05, 0.05, LOFT_Y + 0.86, white))
+    it += [_bx(x(1.03), z(0.6), 0.04, 1.1, 0.04, white, LOFT_Y + 0.8, False),       # (along the room: open over the steps)
+           _bx(x(1.03), z(1.15), 0.04, 0.04, 0.58, white, LOFT_Y + 0.24, False),
+           _bx(mx, z(LOFT_L + 0.02), LOFT_W, 0.04, 0.04, white, LOFT_Y + 0.8, False)]   # (across its foot)
+    x0, x1 = sorted((x(0.0), x(1.06)))
+    z0, z1 = sorted((z(0.0), z(LOFT_L + 0.06)))
+    return it, (x0, z0, x1, z1), (x(1.1), cz, s * math.pi / 2), glow
+
+
+def _interior_dorm():
+    """Your room in Hsin Dorm, after the photos: four students, a loft bed in each corner over a desk, a wardrobe and
+    the steps up; a white tiled floor, white walls, the window at the far end with its air conditioner over it."""
+    w, d = DORM_W, DORM_D
+    it, blocks, chairs, glows = [], [], [], []
+    for s, north, sheet, mine in ((-1, True, "#dfe4ec", True), (1, True, "#7a9ac4", False), (-1, False, "#c48a7a", False),
+                                  (1, False, "#8ab48a", False)):
+        a, b, c, g = _loft_unit(s, north, sheet, mine)
+        it += a
+        blocks.append(b)
+        chairs.append(c)
+        glows.append(g)
+    mx, mz = DORM_MONITOR[0], DORM_MONITOR[1]                   # your computer's screen (facing east) and keyboard
+    it += [_bx(mx - 0.06, mz, 0.12, 0.22, 0.012, "#2a2c30", 0.76, False), _bx(mx - 0.06, mz, 0.03, 0.05, 0.1, "#2a2c30", 0.76, False),
+           _bx(mx - 0.025, mz, 0.04, 0.6, 0.35, "#1c1c24", 0.80, False),
+           _bx(*DORM_KEYS, DORM_KEYS_D, 0.46, 0.03, "#2c2c34", 0.76, False)]
+    it += [_bx(0.0, -d / 2 + 0.13, 0.95, 0.24, 0.3, "#f4f4f1", 2.62, False),                  # the air conditioner
+           _bx(0.0, -d / 2 + 0.255, 0.85, 0.01, 0.04, "#b9b9b4", 2.66, False)]
+    it += [_bx(w / 2 - 0.33, 0.0, 0.55, 0.55, 0.85, "#e8e8e6"),                                # a fridge
+           _bx(w / 2 - 0.61, 0.12, 0.02, 0.02, 0.3, "#b9b9b4", 0.45, False)]
+    behind = [_bx(-w / 2 + 0.025, 0.0, 0.04, 0.92, 1.97, "#cbbba3", 0.12)]                   # a tall mirror on the west wall
+    mirrors = [(-w / 2 + 0.052, 1.08, 0.0, 1, 0, 0.80, 1.85)]
+    npcs = _npcs([chairs[1]], [0])                              # (a room-mate at the desk across from yours)
+    spots = [(_du(-1, 1.6), DORM_BED[1] + 0.5, 1.1, "sp_bed", ("sleep",)),
+             (_du(-1, 1.65), DORM_KEYS[1], 1.1, "sp_desk", ("study", "game", "q1", "q5")),
+             (_du(-1, 1.3), 0.0, 1.1, "sp_mirror", ("mirror",))]
+    skirt = [(wl, [(u0, 0.0), (u1, 0.0), (u1, 0.12), (u0, 0.12)], "#6a4438", 0.013)       # the dark brown skirting (the
+             for wl, u0, u1 in (("n", -w / 2, w / 2), ("e", -d / 2, d / 2), ("w", -d / 2, d / 2),   # other trims are white)
+                                ("s", -w / 2, -1.0), ("s", 1.0, w / 2))]
+    return _mk(w, d, "#e9e7e1", "#f4f3ef", it, spots, npcs, [], ceil="#f7f7f4", trim="#e4e1d8", tiles=0.45, art=skirt,
+               wins=[("n", 0.0, 0.95, 1.9, 1.5)], bed=DORM_BED, mirrors=mirrors, behind=behind, glows=glows,
+               beds=[(DORM_BED[0], DORM_BED[1], "#4f74b4")], bed_w=LOFT_W, bed_y=LOFT_Y, blocks=blocks)
 
 
 def _interior_canteen(floor, wall, counter_col, extra=()):
@@ -395,21 +491,115 @@ def _interior_class(w, d, cols):
     return _mk(w, d, "#a8a2a0", "#e4e2dc", it, spots, npcs, panels)
 
 
-def _interior_library():
-    w, d = 18.0, 13.0
+LIB_STUDY = (-2.2, 2.5)                         # where you press E to study in the library: the free chair nearest it is yours
+#                                                 (nthu/activities.py)
+LIB_WHITE, LIB_WOOD = "#f0f0ec", "#dcc39c"
+BOOKS = ("#a83a3a", "#3a5aa8", "#c9a43a", "#3a8a5a", "#7a3a8a", "#d8d2c0", "#2a2a30", "#c26a3a")
+
+
+def _lib_stack(x, n, panel, label, ink):
+    """A double-sided stack of the library, after the photos: white, five shelves of books, running north - south from
+    the north wall, its end to the room a coloured panel (yellow or blue) with its number.  Returns (items, sign)."""
+    z0, z1 = -6.1, -1.9
+    it = [_bx(x, (z0 + z1) / 2, 0.6, z1 - z0, 2.1, LIB_WHITE)]
+    k = int((z1 - z0) / 0.7)
+    for lv in range(5):                                         # (the books: runs of colours, three to a bay between
+        for j in range(k):                                      #  the white uprights, not all as tall)
+            for i in range(3):
+                q = n * 3 + lv * 5 + j * 7 + i * 4
+                it.append(_bx(x, z0 + 0.13 + 0.7 * j + 0.22 * i, 0.62, 0.2, 0.2 + 0.04 * (q % 3), BOOKS[q % len(BOOKS)],
+                              0.1 + 0.4 * lv, False))
+    it += [_bx(x, z1 + 0.02, 0.66, 0.04, 2.1, panel), _bx(x, z1 + 0.045, 0.46, 0.01, 0.3, LIB_WHITE if ink != LIB_WHITE else panel, 1.62, False)]
+    return it, ("n", x, 1.77, label, 5, ink, 6.5 + z1 + 0.06, True)
+
+
+def _lib_desk(x, z):
+    """A reading desk, after the photos: a light wooden top on a white frame, a frosted screen along its middle under a
+    white lamp bar; four white chairs, two on either side.  Returns (items, the lamp, the chairs)."""
+    W, D = 2.4, 1.2
+    it = [_bx(x, z, W, D, 0.04, LIB_WOOD, 0.72)]
+    it += [_bx(x + sx * (W / 2 - 0.07), z, 0.05, D - 0.12, 0.72, LIB_WHITE) for sx in (-1, 1)]     # (the frame's ends)
+    it += [_bx(x, z, W - 0.2, 0.02, 0.27, "#dfe8ea", 0.76, False)]                               # (low: seen over)
+    it += [_bx(x + sx * (W / 2 - 0.1), z, 0.04, 0.04, 0.3, LIB_WHITE, 0.76, False) for sx in (-1, 1)]
+    it += [_bx(x, z, W - 0.14, 0.12, 0.04, LIB_WHITE, 1.06, False)]
+    lamp = _bx(x, z, W - 0.3, 0.07, 0.008, "#fffbe6", 1.051, False)
+    chairs = []
+    for dz in (-0.85, 0.85):
+        for dx in (-0.6, 0.6):
+            cz = z + dz
+            it += [_bx(x + dx, cz, 0.42, 0.42, 0.5, "#e6e7eb"),                                  # (find_seat's stool)
+                   _bx(x + dx, cz + math.copysign(0.2, dz), 0.42, 0.04, 0.45, "#cfd2d8", 0.52, False)]
+            chairs.append((x + dx, cz, math.pi if dz > 0 else 0.0))
+    return it, lamp, chairs
+
+
+def _round_sofa(x, z, r=1.0):
+    """The red round sofa of the photos with the white back in its middle - as boxes that round off one another (each a
+    little higher than the last, no two tops at one height)."""
     it = []
-    for x in (-6.0, -2.0, 2.0, 6.0):                           # tall book stacks along the north wall
-        it += _shelf(x, -5.9, 3.2, 0.6, 2.4, "#5a3e28", ("#a83a3a", "#3a5aa8", "#c9a43a", "#3a8a5a", "#7a3a8a"))
-    it += _shelf(-3.5, -2.0, 5.0, 0.6, 2.0, "#5a3e28", ("#3a5aa8", "#c9a43a", "#a83a3a")) \
-        + _shelf(3.5, -2.0, 5.0, 0.6, 2.0, "#5a3e28", ("#3a8a5a", "#7a3a8a", "#a83a3a"))
-    items, stools = _dining([-5.5, -2.0], [2.2, 4.4], 0.72, "#b9966a")
-    it += items
-    it += _counter(6.4, 3.4, 3.4, 1.0, 1.0, "#6a4b30", "#d9c9a8")
-    it += [_bx(7.4, 3.6, 0.8, 0.1, 0.5, "#1c1c24", 1.06, False)]          # (its screen: beside where forms go over)
-    npcs = [_standing(6.4, 4.3, math.pi, "#e8e8e8", "#38506b", "#2b2118")] + _npcs(stools, [0, 3, 5, 6])
-    spots = [(-3.7, 3.3, 3.6, "sp_study", ("study",)), (6.4, 2.2, 2.6, "sp_service", ("q1", "q4", "q5"))]
-    panels = [("s", -4.0, 1.2, 2.2, 1.8, "#c9a43a"), ("e", 2.0, 1.4, 2.4, 1.2, "#8a6a4a")]
-    return _mk(w, d, "#8a6a4a", "#d8c9a8", it, spots, npcs, panels, trim="#4a3524")
+    for i, (a, b) in enumerate(((2.0, 1.2), (1.2, 2.0), (1.72, 1.72))):
+        it.append(_bx(x, z, a * r, b * r, 0.42 + 0.004 * i, "#c4262b"))
+    for i, (a, b) in enumerate(((0.9, 0.56), (0.56, 0.9), (0.78, 0.78))):
+        it.append(_bx(x, z, a * r, b * r, 0.86 + 0.004 * i, "#f2efe6"))
+    return it
+
+
+def _lounge_chair(x, z, face):
+    """A red lounge chair on a steel foot, facing east (face = 1) or west (-1)."""
+    red = "#b8252a"
+    return [_bx(x, z, 0.08, 0.08, 0.3, "#9a9ca0"), _bx(x, z, 0.72, 0.72, 0.16, red, 0.28),
+            _bx(x - face * 0.31, z, 0.12, 0.72, 0.46, red, 0.44), _bx(x, z - 0.32, 0.6, 0.1, 0.2, red, 0.44, False),
+            _bx(x, z + 0.32, 0.6, 0.1, 0.2, red, 0.44, False)]
+
+
+def _interior_library():
+    """The Main Library, after the photos: white stacks with yellow and blue ends on grey carpet to the north; light
+    wooden reading desks with white lamp bars, tall black-framed windows on the west; the red round sofa and red
+    lounge chairs between white pillars to the east; a dark ceiling of wooden slats with strips of light; the counter
+    by the door."""
+    w, d = 18.0, 13.0
+    hw, H = w / 2, IN_H
+    it, glows, signs, blocks = [], [], [], []
+    for n, x in enumerate((-8.0, -6.3, -4.6, -2.9)):            # the stacks: yellow ends to the west, blue to the east
+        a, sg = _lib_stack(x, n, "#e8c22e", "A%d" % (n + 1), "#2a2a30")
+        it += a
+        signs.append(sg)
+    for n, x in enumerate((2.9, 4.6, 6.3, 8.0)):
+        a, sg = _lib_stack(x, n + 4, "#2f5fb8", "602%d" % (n + 1), LIB_WHITE)
+        it += a
+        signs.append(sg)
+    chairs = []
+    for x, z in ((-6.9, 0.8), (-3.9, 0.8), (-6.9, 4.2), (-3.9, 4.2)):    # the reading desks
+        a, lamp, c = _lib_desk(x, z)
+        it += a
+        glows.append(lamp)
+        chairs += c
+    for x in (-1.9, 1.9):                                       # white pillars (rounded: two boxes across each other)
+        it += [_bx(x, -0.9, 0.7, 0.5, H, "#f4f4f0"), _bx(x, -0.9, 0.5, 0.7, H, "#f4f4f0")]
+    it += _round_sofa(6.4, 0.4)                                 # the lounge
+    for cz in (-0.25, 1.15):
+        it += _lounge_chair(3.4, cz, 1)
+        blocks.append((3.04, cz - 0.36, 3.76, cz + 0.36))
+    it += [_bx(4.15, 0.45, 0.06, 0.06, 0.5, "#c8c8c8", 0.0, False), _bx(4.15, 0.45, 0.5, 0.5, 0.025, LIB_WHITE, 0.5, False)]
+    blocks.append((3.9, 0.2, 4.4, 0.7))
+    it += _counter(6.0, 4.4, 3.4, 1.0, 1.0, "#ecebe6", "#cdb38c")    # the counter by the door, its screen
+    it += [_bx(7.0, 4.6, 0.8, 0.1, 0.5, "#1c1c24", 1.06, False)]
+    npcs = [_standing(6.0, 5.3, math.pi, "#e8e8e8", "#38506b", "#2b2118")] + _npcs(chairs, [0, 2, 5, 10, 15])
+    spots = [(LIB_STUDY[0], LIB_STUDY[1], 3.0, "sp_study", ("study",)), (6.0, 3.2, 2.6, "sp_service", ("q1", "q4", "q5"))]
+    panels = [("s", 6.0, 2.25, 2.8, 0.55, "#2f4f8a"), ("e", 0.6, 1.2, 2.6, 1.3, "#e8c22e")]
+    signs += [("s", 6.0, 2.52, "Circulation 流通櫃台", 6), ("e", 0.6, 1.95, "NTHU Library", 7, "#2a2a30"),
+              ("e", 0.6, 1.55, "國立清華大學圖書館", 6, "#2a2a30")]
+    wins = [("w", u, 0.3, 1.5, 2.7) for u in (-4.6, -2.6, -0.6, 1.4, 3.4, 5.4)]
+    ceil_art = [([(-hw, z - 0.07), (hw, z - 0.07), (hw, z + 0.07), (-hw, z + 0.07)], "#9a6440", 0.1)    # wooden slats
+                for z in [-6.3 + 0.42 * i for i in range(31)]]
+    for z in (-5.0, -3.0, -1.0, 1.0, 3.0, 5.0):                 # strips of light under them
+        for x in (-6.0, 0.0, 6.0):
+            glows.append(_bx(x, z, 3.2, 0.07, 0.03, "#fff6dc", H - 0.2, False))
+    floor_art = [([(-8.6, -0.7), (-2.4, -0.7), (-2.4, 5.6), (-8.6, 5.6)], "#2c2d31", 0.006),          # dark carpet: the reading
+                 ([(-8.6, 2.35), (-2.4, 2.35), (-2.4, 2.65), (-8.6, 2.65)], "#5c5e63", 0.007),        # area (a grey stripe),
+                 ([(2.6, -1.3), (8.7, -1.3), (8.7, 2.4), (2.6, 2.4)], "#3a3b40", 0.006)]               # the lounge
+    return _mk(w, d, "#64666b", "#ecebe6", it, spots, npcs, panels, ceil="#3d3833", trim="#2a2b2e", tiles=20.0,
+               wins=wins, signs=signs, glows=glows, ceil_art=ceil_art, floor_art=floor_art, lamps=False, blocks=blocks)
 
 
 def _office(quest, accent, n_windows, top="#f1ede4"):

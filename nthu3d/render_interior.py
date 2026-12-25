@@ -176,8 +176,9 @@ class InteriorMixin:
             solid.obox(p0, p1, th, th, f4(hexrgb(col)))
         for x, z, ww, dd, h, col, y0, _sol in r.get("glows", ()):        # lamps (the church's chandeliers)
             glow.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
+        by, bw = r["bed_y"], r["bed_w"]                               # (a loft bed: higher, narrower)
         for x, z, col in r["beds"]:
-            pillow(solid, x, 0.485, z - 1.17, 0.92, 0.48, 0.17, f4((246, 246, 248)))
+            pillow(solid, x, by + 0.485, z - 1.17, min(0.92, bw - 0.3), 0.48, 0.17, f4((246, 246, 248)))
         back = MeshBuilder()                                         # (what the mirrors hang on: their camera does not see it)
         for x, z, ww, dd, h, col, y0, _sol in r["behind"]:
             cor = back.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
@@ -191,7 +192,7 @@ class InteriorMixin:
         e = room["behind"] = back.entity(root, world_shader, name="room_behind")
         if e is not None:
             e.hide(MIRROR_MASK)
-        room["blankets"] = [(x, z, Blanket(root, x, z, hexrgb(col))) for x, z, col in r["beds"]]
+        room["blankets"] = [(x, z, Blanket(root, x, z, hexrgb(col), by, bw)) for x, z, col in r["beds"]]
         room["glass"] = [self.build_glass(root, m) for m in r["mirrors"]]
         signs = [("s", 0.0, 2.74, tr("exit_sign"), 10)] if r["door"] else []
         turn = {"s": 180, "n": 0, "w": -90, "e": 90}                # (the words face into the room)
