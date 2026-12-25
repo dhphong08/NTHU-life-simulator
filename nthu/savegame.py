@@ -41,8 +41,8 @@ STATE_KEYS = (
     "notices", "stay",
     # friends, loans, clubs
     "fpts", "met", "intro", "fdaily", "debts", "popular_seen", "broke_warned", "clubs", "club_att", "club_today",
-    # your record in the computer game (Blue Magpie)
-    "arcade_best",
+    # your records in the computer game (Blue Magpie) and at penalties
+    "arcade_best", "pen_best",
     # your clothes
     "me", "outfit", "wardrobe",
     # the log of the menu panel

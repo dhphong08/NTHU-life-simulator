@@ -9,7 +9,7 @@ from .config import (
     AC_DAY_COST, AC_TOPUP, CHURCH_DRAIN, CHURCH_HOURS, CLASS_BONUS, CLASS_GAIN, CLOCK_RATE, CLUB_MAX, COST_AC,
     COST_ARC, COST_PERMIT, COST_SIM, COUNSEL_COST, course_need, CRAM_DAYS, CURVE_MAX, DOCTOR_COST, EASYCARD_PRICE,
     EXAM_BASE, EXAM_DAYS, EXAM_STUDY, EXAM_STUDY_MAX, FARE, FIVE_BONUS, HOSPITAL_EXAM_MALUS, INVITE_CHANCE,
-    INVITE_GAP_DAYS, NOTES_LOST, PASS_SCORE, PE_RUN_M, SLEEP_COUNT_MAX, SLEEP_EARLY, STAM_COST, STAM_LOW,
+    INVITE_GAP_DAYS, NOTES_LOST, PASS_SCORE, PE_RUN_M, PEN_HOURS, PEN_KICKS, PEN_STAM, SLEEP_COUNT_MAX, SLEEP_EARLY, STAM_COST, STAM_LOW,
     STAM_PER_UNIT, START_MONEY, STRESS_WARN, STUDY_PER_HOUR, TOTAL_DAYS, WALK_UPH,
 )
 from .data import CONVENIENCE, COURSES, FOODS, JOBS, LOC, OPEN_HOURS, SHOPS_IN, SPORTS, TYPHOON_SHUT, WEATHER_WEIGHTS
@@ -23,6 +23,7 @@ QUIZ_CHEAT_CODE = "2203"
 QUIZ_ROUNDS = 3
 QUIZ_COL_RIGHT = (46, 160, 90)
 QUIZ_COL_WRONG = (176, 60, 60)
+from .penalty import PenaltyMixin
 from .sim_arcade import ArcadeMixin
 from .sim_clubs import ClubMixin
 from .sim_hospital import HospitalMixin
@@ -34,7 +35,7 @@ from .wardrobe import CUT_COST, DYE_COST, WardrobeMixin
 
 
 # ====================== GAME LOGIC ======================
-class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, WardrobeMixin):
+class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, TimetableMixin, WardrobeMixin):
     def __init__(self):
         self.reset()
 
@@ -44,6 +45,7 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
         self.hospital_reset()
         self.social_reset()
         self.arcade_reset()
+        self.penalty_reset()
         self.timetable_reset()
         self.wardrobe_reset()
         self.stamina, self.stress, self.money = 100.0, 10.0, START_MONEY
@@ -877,6 +879,8 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
             return JOBS[loc][3]
         if tag in SPORTS:
             return max(0, -SPORTS[tag][3])
+        if tag == "field_pen":
+            return PEN_STAM
         for c in CLUBS.values():
             if tag == c["tag"]:
                 return max(0, -c["stam"])
@@ -1035,6 +1039,11 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, TimetableMixin, Wa
                        or ("" if here else tr("w_gym_floor", f=tr(f"gym_fl{fl}"))))
                 add(tr("a_" + tg, h=hrs, s=-st) + (tr("a_sport_pe") if pe_open else ""), (lambda t=tg: self.act_sport(t)),
                     opened(loc) and not again and here and not storm, why, tg)
+            if loc == "grass":                                   # penalties at the north goal (nthu/penalty.py)
+                again = "field_pen" in self.sports_today and not pe_open
+                why = (closed_msg(loc) or (tr("w_field_typhoon") if self.typhoon else "") or (tr("w_gym_done") if again else ""))
+                add(tr("a_field_pen", n=PEN_KICKS, h=PEN_HOURS, s=PEN_STAM) + (tr("a_sport_pe") if pe_open else ""),
+                    self.act_penalty, opened(loc) and not again and not self.typhoon, why, "field_pen")
         if loc == "hospital":
             add(tr("a_doctor", c=DOCTOR_COST), self.act_doctor, self.sick and m >= DOCTOR_COST,
                 tr("w_healthy") if not self.sick else tr("w_money"), "doctor")

@@ -296,6 +296,7 @@ class UiMixin:
         self.make_map()
         self.make_panel()
         self.make_arcade()                             # (the computer game: arcade.py)
+        self.make_penalty()                            # (penalties: penalty.py)
 
     # ---------- text helpers ----------
     def text_w(self, s, scale):
@@ -359,10 +360,10 @@ class UiMixin:
             if self.toast[1] <= 0:
                 self.toast = None
         self.fade = max(0.0, self.fade - dt * 1.6)
-        playing = not self.act
+        playing = not self.act and not self.pen
         self.update_compass(playing)
         for e in self.cross:
-            en(e, self.cam.fp and not self.act and not self.show_map)
+            en(e, self.cam.fp and not self.act and not self.pen and not self.show_map)
         self.update_labels(playing and not self.show_map)
         self.update_map()
         self.update_panel()
@@ -373,6 +374,7 @@ class UiMixin:
         self.update_fx()
         self.update_tooltip()
         self.update_arcade()
+        self.update_penalty()
         self.update_dialog()
         self.sync_mouse()
 
@@ -687,6 +689,8 @@ class UiMixin:
         if not self.onscreen:
             return
         want = self.cam.fp and not self.modal and not self.over and not self.show_map and not self.show_panel
+        if self.pen and self.pen_on():                 # (penalties: the hidden cursor moves the aim)
+            want = not self.show_panel
         if mouse.locked != want:
             mouse.locked = want
 
@@ -1008,7 +1012,7 @@ class UiMixin:
     # ================= dialogs (port of draw_modal) =================
     def update_dialog(self):
         m = self.modal
-        if m is None or m.get("kind") == "arcade":              # (a try of the computer game: arcade.py draws it)
+        if m is None or m.get("kind") in ("arcade", "penalty"):  # (the computer game, penalties: their own screens)
             if self._modal_ui is not None:
                 destroy(self._modal_ui)
                 self._modal_ui, self._modal_key = None, None

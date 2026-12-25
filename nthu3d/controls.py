@@ -7,6 +7,7 @@
     Space ..... jump (on a trip: skip it)                    Ctrl .... sit down / stand up
     Tab ....... map                                          Esc ..... settings / close  0-9 ..... quiz cheat code (fixed)
     In the computer game (Blue Magpie, arcade.py): Space (the jump key) / W / Up / a click flap, Esc stops playing.
+    At penalties (penalty.py): the mouse / the walking keys aim, hold the click or the jump key and let go to shoot.
     Left click  a building, its name tag or a place on the map: show the way there (you walk it yourself; click
                 it again to hide it); any key or click skips a scene
 
@@ -51,6 +52,8 @@ class ControlsMixin:
             return self.capture_key(key)
         if self.modal and self.modal.get("kind") == "arcade":      # the computer game: flap, or Esc to stop
             return self.arcade_key(key)
+        if self.modal and self.modal.get("kind") == "penalty":     # penalties: load the kick, shoot, or Esc to stop
+            return self.pen_key(key)
         if self.mirror and key in ("scroll up", "scroll down"):    # the mirror: closer / further away
             return self.mirror_scroll(1 if key == "scroll up" else -1)
         act = self.action_of(key)
@@ -157,6 +160,10 @@ class ControlsMixin:
         v = mouse.velocity                                       # (screen heights moved since the last frame)
         k = self.sens                                            # (Settings: mouse sensitivity)
         if mouse.locked:
+            if self.pen and self.pen_on():                       # (penalties: the mouse moves the aim)
+                if v[0] or v[1]:
+                    self.pen_look(v)
+                return
             if v[0] or v[1]:
                 self.look(v[0] * MOUSE_YAW * k, v[1] * MOUSE_PITCH * k)
             return

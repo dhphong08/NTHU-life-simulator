@@ -241,6 +241,8 @@ class PeopleMixin:
         self.act_words = []
         if self.act:
             self.act_actor()
+        elif self.pen:
+            self.pen_draw()                                     # (penalties: you, the keeper, the ball - penalty.py)
         if self.inside:
             self.draw_room_people()
         else:
