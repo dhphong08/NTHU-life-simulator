@@ -661,7 +661,9 @@ class MapMixin:
                     x, z = POS[loc]
                     sc = self._map_m[2]
                     up = self._map_sz[loc][1] / 2 if self.show_map and loc in self._map_sz else 7 * PX   # (on the top edge)
-                    dots.append((x + (-5 + 5 * k) * PX / sc, z - up / sc, 6, TIER_COL[self.friend_level(fid)], (20, 20, 26)))
+                    big = self.admin_friends                      # (admin: bigger, with a white edge - easy to see)
+                    dots.append((x + (-5 + 5 * k) * PX / sc, z - up / sc, 9 if big else 6, TIER_COL[self.friend_level(fid)],
+                                 (255, 255, 255) if big else (20, 20, 26)))
         while len(self.map_dots) < len(dots):
             self.map_dots.append((Entity(parent=self.map_root, model="circle", z=-0.014, ignore=True),
                                   Entity(parent=self.map_root, model="circle", z=-0.015, ignore=True)))
