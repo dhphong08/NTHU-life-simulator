@@ -8,6 +8,8 @@
     Tab ....... map                                          Esc ..... settings / close  0-9 ..... quiz cheat code (fixed)
     In the computer game (Blue Magpie, arcade.py): Space (the jump key) / W / Up / a click flap, Esc stops playing.
     At penalties (penalty.py): the mouse / the walking keys aim, hold the click or the jump key and let go to shoot.
+    Free throws (freethrow.py): the same.  The ball on the Sports Field (fieldball.py): walk into it to dribble;
+                near it, hold the left button and let go to kick it where you look.
     Left click  a building, its name tag or a place on the map: show the way there (you walk it yourself; click
                 it again to hide it); any key or click skips a scene
 
@@ -54,6 +56,8 @@ class ControlsMixin:
             return self.arcade_key(key)
         if self.modal and self.modal.get("kind") == "penalty":     # penalties: load the kick, shoot, or Esc to stop
             return self.pen_key(key)
+        if self.modal and self.modal.get("kind") == "freethrow":   # free throws: the same
+            return self.ft_key(key)
         if self.mirror and key in ("scroll up", "scroll down"):    # the mirror: closer / further away
             return self.mirror_scroll(1 if key == "scroll up" else -1)
         act = self.action_of(key)
@@ -65,6 +69,9 @@ class ControlsMixin:
         if self.act and (key in ("left mouse down", "right mouse down") or
                          (not key.endswith(" up") and "mouse" not in key and "scroll" not in key)):
             self.skip_act()                                        # any click or key ends the scene
+            return
+        if key in ("left mouse down", "left mouse up") and self.fb_mouse(key):
+            self._down, self._dragging = None, False                # (the ball on the field: a kick)
             return
         if key == "left mouse down":
             self._down = None if (mouse.hovered_entity or not self.onscreen) else self.ui_mouse()
@@ -167,6 +174,10 @@ class ControlsMixin:
             if self.pen and self.pen_on():                       # (penalties: the mouse moves the aim)
                 if v[0] or v[1]:
                     self.pen_look(v)
+                return
+            if self.ft and self.ft_on():                         # (free throws: the mark over the rim)
+                if v[0]:
+                    self.ft_look(v)
                 return
             if v[0] or v[1]:
                 self.look(v[0] * MOUSE_YAW * k, v[1] * MOUSE_PITCH * k)

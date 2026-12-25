@@ -1135,7 +1135,7 @@ def _gym_stairs(floor):
     return it
 
 
-def _gym_floor(floor, base, wall, it, spots, npcs, panels, stages, mirrors=()):
+def _gym_floor(floor, base, wall, it, spots, npcs, panels, stages, mirrors=(), **kw):
     """A floor of the Gymnasium: its sport's room, the stairwell, the floor's sign by the stairs - and on the ground
     floor the entrance hall along the south wall (reception, the board of the floors, a drinks machine, benches)."""
     signs = [("w", 1.6, 1.85, GYM_NAMES[floor], 10)]
@@ -1151,7 +1151,7 @@ def _gym_floor(floor, base, wall, it, spots, npcs, panels, stages, mirrors=()):
         panels += [("s", -4.0, 1.12 + 0.4 * i, 2.3, 0.3, GYM_COL[i]) for i in range(4)]
         signs += [("s", -4.0, 1.27 + 0.4 * i, GYM_NAMES[i], 7) for i in range(4)] + [("s", 6.5, 2.31, "GYMNASIUM", 13)]
     return _mk(GYM_W, GYM_D, base, wall, it, spots, npcs, panels, trim="#3f6a96", door=floor == 0,
-               stairs=GYM_STAIRS, stages=stages, signs=signs, label=f"gym_fl{floor}", mirrors=mirrors)
+               stairs=GYM_STAIRS, stages=stages, signs=signs, label=f"gym_fl{floor}", mirrors=mirrors, **kw)
 
 
 def _gym_fitness(floor):
@@ -1186,26 +1186,67 @@ def _gym_fitness(floor):
                       mirrors=[(GYM_W / 2 - 0.06, 1.5, -1.0, -1, 0, 5.9, 2.42)])
 
 
+# The basketball hall (4F) is taller than the other floors, its hoops as real ones (rig.HEIGHT: people are 1.83 m): the
+# rim 3.05 m up, 0.45 m across, its middle 0.375 m out from the backboard, which hangs 1.2 m inside the baseline; the
+# free-throw line 4.6 m out from the board.  The free throws (nthu/freethrow.py) are at the west hoop; the rings and
+# the nets are drawn every frame (nthu3d/freethrow.py: they move when the ball goes through).
+BB_FLOOR, BB_H = 3, 6.5                        # the floor of the basketball hall, how high it is
+BB_CZ = -2.4                                   # the middle of the court (z); it is x -10.7 ... 10.7, z -6.6 ... 1.8
+BB_BASE, BB_BOARD = 10.7, 9.5                  # |x| of the baselines, of the backboards' faces
+BB_HOOP = BB_BOARD - 0.375                     # |x| of the middle of a rim
+BB_RIM_Y, BB_RIM_R = 3.05, 0.234               # the rim: how high, its radius (to the middle of its bar)
+BB_BOARD_Y, BB_BOARD_HW, BB_BOARD_H = 2.9, 0.9, 1.05   # the backboard: its bottom edge, half its width, its height
+BB_FT = BB_BOARD - 4.6                         # |x| of the free-throw lines
+
+
+def _bb_arc(cx, cz, r, a0, a1, n, w=0.08, y=0.017, col="#f4f4f4"):
+    """A painted arc on the floor, as floor_art quads."""
+    out = []
+    for i in range(n):
+        t0, t1 = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        pts = [(cx + (r - w / 2) * math.cos(t0), cz + (r - w / 2) * math.sin(t0)), (cx + (r + w / 2) * math.cos(t0), cz + (r + w / 2) * math.sin(t0)),
+               (cx + (r + w / 2) * math.cos(t1), cz + (r + w / 2) * math.sin(t1)), (cx + (r - w / 2) * math.cos(t1), cz + (r - w / 2) * math.sin(t1))]
+        out.append((pts, col, y))
+    return out
+
+
 def _gym_basketball(floor):
-    """The indoor basketball court, with bleachers, a scoreboard and a rack of balls."""
-    cz, line = -2.4, "#f4f4f4"                                 # the court: x -9 ... 9, z -6.6 ... 1.8 (cz: its middle)
-    it = [_bx(0.0, z, 18.1, 0.1, 0.015, line, 0.0, False) for z in (-6.6, 1.8)]
-    it += [_bx(x, cz, 0.1, 8.3, 0.015, line, 0.0, False) for x in (-9.0, 0.0, 9.0)]
-    it += [_bx(sx * 7.575, cz, 2.75, 2.6, 0.015, "#c0603e", 0.0, False) for sx in (-1, 1)]     # the keys under the hoops
-    for sx in (-1, 1):                                         # a hoop at each end
-        it += [_bx(sx * 10.55, cz, 0.12, 0.12, 3.0, "#555560"), _bx(sx * 10.4, cz, 0.08, 1.3, 0.9, "#f4f4f4", 2.3, False),
-               _bx(sx * 10.2, cz, 0.4, 0.4, 0.05, "#e8742a", 2.35, False)]
+    """The indoor basketball hall: the court with its keys and free-throw lines, a hoop on a bracket from each end wall,
+    bleachers, a scoreboard and a rack of balls."""
+    cz, line, metal, red = BB_CZ, "#f4f4f4", "#555560", "#d9402e"
+    it = [_bx(0.0, z, 2 * BB_BASE + 0.08, 0.08, 0.015, line, 0.0, False) for z in (-6.6, 1.8)]       # sidelines
+    it += [_bx(x, cz, 0.08, 8.48, 0.015, line, 0.0, False) for x in (-BB_BASE, 0.0, BB_BASE)]        # baselines, middle
+    key_l = BB_BASE - BB_FT
+    for sx in (-1, 1):
+        it += [_bx(sx * (BB_FT + key_l / 2), cz, key_l, 3.6, 0.015, "#c0603e", 0.0, False),         # the key
+               _bx(sx * BB_FT, cz, 0.08, 3.6, 0.018, line, 0.0, False)]                              # the free-throw line
+        it += [_bx(sx * (BB_FT + key_l / 2), cz + sz * 1.8, key_l, 0.08, 0.018, line, 0.0, False) for sz in (-1, 1)]
+        it += [_bx(sx * (11.0 - 0.05), cz, 0.1, 1.0, 0.85, metal, 3.1, False)]                      # the bracket: a plate on
+        back = BB_BOARD + 0.09                                                                       # the wall, its arms to
+        for dz in (-0.45, 0.45):                                                                     # the back of the board
+            it += [_bx(sx * (back + 11.0) / 2, cz + dz, 11.0 - back, 0.08, 0.1, metal, y, False) for y in (3.2, 3.75)]
+        it += [_bx(sx * (BB_BOARD + 0.06), cz, 0.03, 2 * BB_BOARD_HW + 0.06, BB_BOARD_H + 0.06, "#1c1c24", BB_BOARD_Y - 0.03, False),
+               _bx(sx * (BB_BOARD + 0.025), cz, 0.05, 2 * BB_BOARD_HW, BB_BOARD_H, "#f4f6f8", BB_BOARD_Y, False)]   # the board
+        fx = sx * (BB_BOARD - 0.006)                                                                 # its square, round
+        it += [_bx(fx, cz, 0.01, 0.59, 0.05, red, y, False) for y in (BB_RIM_Y, BB_RIM_Y + 0.4)]     # the rim's place
+        it += [_bx(fx, cz + dz, 0.01, 0.05, 0.45, red, BB_RIM_Y, False) for dz in (-0.27, 0.27)]
+        it += [_bx(sx * (BB_BOARD - 0.07), cz, 0.14, 0.16, 0.06, "#e8742a", BB_RIM_Y - 0.06, False)]   # the rim's bracket
     it += [_bx(0.0, -7.6, 12.0, 0.7, 0.8, "#6a7a90"), _bx(0.0, -7.0, 12.0, 0.5, 0.45, "#8a9ab0")]   # bleachers
-    it += [_bx(10.4, 0.6, 0.6, 1.4, 0.7, "#555560")]                                                  # a rack of balls
-    it += [_bx(10.4, 0.2 + 0.4 * i, 0.3, 0.3, 0.3, "#e8742a", 0.7, False) for i in range(3)]
+    it += [_bx(10.4, 4.0, 0.6, 1.4, 0.7, metal)]                                                     # a rack of balls
+    it += [_bx(10.4, 3.6 + 0.4 * i, 0.3, 0.3, 0.3, "#e8742a", 0.7, False) for i in range(3)]
     it += [_bx(3.0, 7.45, 2.4, 0.5, 0.45, "#6a6a72")]
-    npcs = [_standing(-3.0, -4.2, 2.2, "#d9534f", "#2f3a5a", "#111111"), _standing(-5.5, -1.0, 1.0, "#e0b44f", "#3b3b3b", "#6b4a2b"),
-            _standing(1.5, 0.2, -2.5, "#4f86e0", "#3b3b3b", "#2b2118"),
+    art = _bb_arc(0.0, cz, 1.8, 0.0, 2 * math.pi, 32)                                                # the centre circle,
+    for sx in (-1, 1):                                                                               # the free-throw circles
+        art += _bb_arc(sx * BB_FT, cz, 1.8, math.pi / 2, 3 * math.pi / 2, 16) if sx > 0 else _bb_arc(sx * BB_FT, cz, 1.8, -math.pi / 2, math.pi / 2, 16)
+    npcs = [_standing(-1.8, -5.6, 2.6, "#d9534f", "#2f3a5a", "#111111"), _standing(1.2, 0.9, -2.2, "#e0b44f", "#3b3b3b", "#6b4a2b"),
+            _standing(2.4, -0.2, -2.5, "#4f86e0", "#3b3b3b", "#2b2118"),
             (-2.5, -7.0, 0.0, NPC_SHIRTS[2], NPC_PANTS[1], HAIRS[3], True), (3.5, -7.0, 0.0, NPC_SHIRTS[5], NPC_PANTS[0], HAIRS[1], True)]
-    spots = [(4.6, cz, 2.6, "sp_bball", ("gym_bball",))]
-    panels = [("n", 0.0, 2.1, 3.2, 1.0, "#1c1c24"), ("n", -0.9, 2.35, 0.8, 0.5, "#e84a3a"), ("n", 0.9, 2.35, 0.8, 0.5, "#e84a3a"),
-              ("n", -7.5, 2.2, 2.0, 0.9, "#d9534f"), ("n", 7.5, 2.2, 2.0, 0.9, "#4f86e0")]          # scoreboard, banners
-    return _gym_floor(floor, "#c99a5e", "#e4e8ee", it, spots, npcs, panels, {"exercise": (5.0, cz, math.pi / 2)})
+    spots = [(4.6, cz, 2.6, "sp_bball", ("gym_bball",)), (-(BB_FT - 0.25), cz, 1.6, "sp_ft", ("gym_ft",))]
+    panels = [("n", 0.0, 3.9, 3.2, 1.0, "#1c1c24"), ("n", -0.9, 4.15, 0.8, 0.5, "#e84a3a"), ("n", 0.9, 4.15, 0.8, 0.5, "#e84a3a"),
+              ("n", -7.5, 3.9, 2.0, 0.9, "#d9534f"), ("n", 7.5, 3.9, 2.0, 0.9, "#4f86e0")]          # scoreboard, banners
+    wins = [(wl, u, 4.3, 1.8, 1.4) for wl in ("e", "w") for u in (-6.3, 1.4, 5.4)]                  # high windows
+    return _gym_floor(floor, "#c99a5e", "#e4e8ee", it, spots, npcs, panels, {"exercise": (5.0, cz, math.pi / 2)},
+                      h=BB_H, floor_art=art, wins=wins)
 
 
 def _gym_volleyball(floor):

@@ -12,7 +12,7 @@ S_EXTRA = {
                 "classroom from {n_early} min before it starts until {n_late} min after; you then stay until it ends. "
                 "No classes at the weekend."),
     "tb_pe": ("PE has no exam: go to EVERY PE class - miss one and you fail PE. You attend it by doing a sport while it "
-              "is on: the fitness room, table tennis, volleyball or basketball in the Gymnasium, or on the Sports Field "
+              "is on: the fitness room, table tennis, volleyball, basketball or free throws in the Gymnasium, or on the Sports Field "
               "laps of the track (or {n_pe_m} m of running there, {k_run}), football or penalties."),
     "tb_pe_rec": "PE so far: {a} of {h} classes attended.",
     "tb_pe_none": "PE so far: no class yet.",
@@ -144,6 +144,29 @@ S_EXTRA = {
     "pen_over_l2": "The kicks took {h} h and {s} stamina; the goals take {x} stress away.",
     "pen_done": "OK",
     "pen_say": "Penalties at the north goal: {g} of {n} in the net.",
+    # --- free throws in the Gymnasium's basketball hall (nthu/freethrow.py) ---
+    "sp_ft": "Press {k_interact} to take free throws",
+    "a_gym_ft": "Take {n} free throws ({h} h, -{s} stamina)",
+    "ft_name": "FREE THROWS",
+    "ft_title": "Free throw {i} of {n}",
+    "ft_score": "Baskets: {g}   ·   your record: {b}",
+    "ft_hint": "Mouse / {k_left} {k_right}: aim at the hoop   ·   hold the click or {k_jump}, let go in the green   ·   Esc: stop",
+    "ft_swish": "SWISH!",
+    "ft_bank": "BANK SHOT!",
+    "ft_in": "IN!",
+    "ft_rim": "OFF THE RIM!",
+    "ft_board": "OFF THE BOARD!",
+    "ft_air": "AIRBALL!",
+    "ft_over_title": "Free throws: the end",
+    "ft_over_l1": "You made {g} of {n}   ·   your record: {r}",
+    "ft_record": "A new record!",
+    "ft_over_l2": "The shots took {h} h and {s} stamina; the baskets take {x} stress away.",
+    "ft_done": "OK",
+    "ft_say": "Free throws in the basketball hall: {g} of {n} through the hoop.",
+    # --- the ball on the Sports Field (nthu/fieldball.py) ---
+    "fb_hint": "Hold the left mouse button to kick - the ball goes where you look",
+    "fb_goal": "GOAL!",
+    "fb_say": "A goal on the Sports Field! ({n} today)",
     # --- clubs ---
     "sp_clubjoin": "Press {k_interact} at the club desk",
     "sp_clubmeet": "Press {k_interact} to join the club meeting",
@@ -336,6 +359,8 @@ S_EXTRA = {
         "you can do here, the log)  ·  {k_map}: big map\n"
         "• Left click a building, its name tag or a place on the map: the way there is drawn in pink - walk it "
         "yourself. Click it again to hide it.\n"
+        "• Penalties, free throws: the mouse or {k_move} aims; hold the click or {k_jump}, let go to shoot. The ball "
+        "on the Sports Field: walk into it to dribble; near it, hold the click and let go to kick it where you look.\n"
         "• While the menu panel or the map is open the mouse cursor is free: drag with the left button to look "
         "around.\n"
         "• Esc: Settings, or close a dialog.  ·  Any key or click skips a short scene (eating, studying, "
@@ -357,8 +382,8 @@ S_EXTRA = {
         "• Gen IV and Shui Mu: FamilyMart (08:00-23:00) - food, part-time work, Easy Card.\n"
         "• Cheng Kung Lake: benches to rest on.  ·  Student Union (09:00-21:00): the clubs.\n"
         "• Physics, EECS and Delta: classes (Timetable).\n"
-        "• Gymnasium (08:00-22:00): 1F fitness room, 2F table tennis, 3F volleyball, 4F basketball - take the stairs "
-        "in the corner. Each sport once a day: less stress, but tiring. PE classes too.\n"
+        "• Gymnasium (08:00-22:00): 1F fitness room, 2F table tennis, 3F volleyball, 4F basketball and free throws - "
+        "stairs in the corner. Each sport once a day: less stress, but tiring. PE classes too.\n"
         "• Sports Field (06:00-22:00, west of the campus): a running track round a football pitch - laps of the "
         "track (the line by the way in), football (the centre circle) or penalties (the north goal). PE classes too.\n"
         "• Just inside the school gate: the Post Bank (Quest 4) and the medicine kiosk.\n"
@@ -520,9 +545,9 @@ S_EXTRA = {
         "– Guitar Club, 17:00-20:00: -18 stress\n"
         "– International Friends Club, 15:00-18:00: -8 stress, the most friendship\n"
         "• Gymnasium (08:00-22:00, free): the fitness room (1F, -6 stress), table tennis (2F, -6), volleyball (3F, -7) "
-        "and basketball (4F, -8) - an hour each, once a day each, and tiring. The stairs are in the corner by the door.\n"
+        "and basketball (4F, -8) or 10 free throws there (-4, and -0.8 a basket) - an hour each, once a day each, tiring.\n"
         "• Sports Field (free): laps of the track (-6 stress), football (-9) or 5 penalties at the north goal (-4, and "
-        "-1.5 for every goal: aim with the mouse, hold the click and let go to shoot). In PE class any of these attends it.\n"
+        "-1.5 a goal). In PE class any of these attends it. A ball lies on the pitch to kick about: -1 stress a goal.\n"
         "• Stray dogs: 3 dogs roam the campus. Press {k_interact} next to one to pet it - your stress melts a "
         "little. Each dog only wants so many pets a day.\n"
         "• Blue Magpie: \"Play games to relax\" on your room computer (2 h). Flap with {k_jump}, {k_forward}, Up or a "

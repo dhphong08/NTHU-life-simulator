@@ -309,8 +309,10 @@ class PenaltyMixin:
         if not g.results and g.kick.state == "aim":
             self.pen, self.modal = None, None
             return
+        if g.kick.result:                                      # (the one on its way counts as it went)
+            g.results.append(g.kick.result)
         while not g.over:                                      # (the kicks not taken count as missed)
-            g.results.append(g.kick.result or "wide")
+            g.results.append("wide")
         self.pen_over()
 
     def pen_done(self):
