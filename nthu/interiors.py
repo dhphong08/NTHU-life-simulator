@@ -515,8 +515,9 @@ def _lib_stack(x, n, panel, label, ink):
 
 def _lib_desk(x, z):
     """A reading desk, after the photos: a light wooden top on a white frame, a frosted screen along its middle under a
-    white lamp bar; four white chairs, two on either side.  Returns (items, the lamp, the chairs)."""
-    W, D = 2.4, 1.2
+    white lamp bar; four white chairs, two on either side.  Deep enough that the notebook of a scene there stays short of
+    the screen (props_overlap).  Returns (items, the lamp, the chairs)."""
+    W, D = 2.4, 1.4
     it = [_bx(x, z, W, D, 0.04, LIB_WOOD, 0.72)]
     it += [_bx(x + sx * (W / 2 - 0.07), z, 0.05, D - 0.12, 0.72, LIB_WHITE) for sx in (-1, 1)]     # (the frame's ends)
     it += [_bx(x, z, W - 0.2, 0.02, 0.27, "#dfe8ea", 0.76, False)]                               # (low: seen over)
@@ -524,7 +525,7 @@ def _lib_desk(x, z):
     it += [_bx(x, z, W - 0.14, 0.12, 0.04, LIB_WHITE, 1.06, False)]
     lamp = _bx(x, z, W - 0.3, 0.07, 0.008, "#fffbe6", 1.051, False)
     chairs = []
-    for dz in (-0.85, 0.85):
+    for dz in (-0.95, 0.95):
         for dx in (-0.6, 0.6):
             cz = z + dz
             it += [_bx(x + dx, cz, 0.42, 0.42, 0.5, "#e6e7eb"),                                  # (find_seat's stool)
@@ -569,7 +570,7 @@ def _interior_library():
         it += a
         signs.append(sg)
     chairs = []
-    for x, z in ((-6.9, 0.8), (-3.9, 0.8), (-6.9, 4.2), (-3.9, 4.2)):    # the reading desks
+    for x, z in ((-6.9, 0.7), (-3.9, 0.7), (-6.9, 4.3), (-3.9, 4.3)):    # the reading desks
         a, lamp, c = _lib_desk(x, z)
         it += a
         glows.append(lamp)
