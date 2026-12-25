@@ -1,44 +1,53 @@
 """Rain and flying leaves (port of RenderBaseMixin.draw_weather).
 
-The pygame version drew streaks and leaves flat on the screen.  Here they are real drops and leaves in a box of air
-around the eye, so they fall past you, get thicker in the distance and blow with the wind - drawn with the moving
-things (batch.py): a drop is a thin glowing box along its velocity.
+The pygame version drew streaks and leaves flat on the screen.  Here they are real drops and leaves in the air around
+the eye, so they fall past you, get thicker in the distance and blow with the wind.  The rain is drawn on the graphics
+card - thousands of drops, a splash where each one hits the ground or a lake (rain.py); the leaves are boxes drawn with
+the moving things (batch.py).
 """
 
 import math
 import random
 
-RAIN = {"lrain": 120, "hrain": 280, "typhoon": 360}
+from ursina import application, camera
+
+from .buses import HD as BUS_HD, HW as BUS_HW, Y_ROOF as BUS_ROOF
+from .rain import Rain
+
+RAIN = {"lrain": 1600, "hrain": 4200, "typhoon": 5800}     # drops round the eye (rain.py: within AREA metres)
 SLANT = {"typhoon": 0.55, "hrain": 0.2, "lrain": 0.08}
-AREA, TOP = 13.0, 9.0                         # drops live within AREA metres of the eye, up to TOP metres above it
+AREA = 13.0                                   # the leaves fly within AREA metres of the eye
 WIND = (0.8, 0.6)                             # the direction the wind blows (unit vector on the ground)
+RAIN_EASE = 1.5                               # (a change of weather: the rain gets heavier / lighter over a second or so)
 
 
 class WeatherMixin:
     def setup_weather(self):
-        self.drops, self.leaves = [], []
-
-    def _new_drop(self, top):
-        a, r = random.uniform(0, 6.2832), AREA * math.sqrt(random.random())
-        x, z = self.pl_pos[0] + math.cos(a) * r, self.pl_pos[1] + math.sin(a) * r
-        y = (self.eye_now + random.uniform(-1.0, TOP)) if not top else (self.eye_now + TOP * random.uniform(0.6, 1.0))
-        return [x, y, z, random.uniform(8.0, 11.0)]
+        self.leaves = []
+        self.rain = Rain(self.world_root)
+        self.rain_n = 0.0                     # drops now (easing towards RAIN of the weather)
 
     def update_weather(self, dt):
         w = self.weather
         out = not self.inside
-        n = RAIN.get(w, 0) if out else 0
-        slant = SLANT.get(w, 0.0)
-        while len(self.drops) < n:
-            self.drops.append(self._new_drop(False))
-        del self.drops[n:]
+        goal = RAIN.get(w, 0) if out else 0
+        if not out or self.rain_n == 0.0:     # (into a building, out of it: at once)
+            self.rain_n = float(goal)
+        self.rain_n += (goal - self.rain_n) * min(1.0, dt * RAIN_EASE)
+        if abs(goal - self.rain_n) < 2.0:
+            self.rain_n = float(goal)
+        n = int(self.rain_n)
+        if n:
+            p = camera.world_position
+            base = application.base
+            vfov = base.camLens.get_fov()[1]
+            px_k = 2.0 * math.tan(math.radians(vfov) * 0.5) / max(1, base.win.get_y_size())   # (metres a pixel, 1 m away)
+            bv = self.bus_vis
+            shelter = (bv["c"][0], bv["c"][1], bv["h"], BUS_HW, BUS_HD, BUS_ROOF) if bv else None
+            self.rain.update(n, (p[0], p[1], -p[2]), self.clock_t % 600.0, SLANT.get(w, 0.0), WIND, px_k, shelter)
+        else:
+            self.rain.update(0, None, 0.0, 0.0, WIND, 0.0)
         px, pz = self.pl_pos
-        for d in self.drops:
-            d[1] -= d[3] * dt
-            d[0] += WIND[0] * d[3] * slant * dt
-            d[2] += WIND[1] * d[3] * slant * dt
-            if d[1] < 0.0 or abs(d[0] - px) > AREA + 2 or abs(d[2] - pz) > AREA + 2:
-                d[:] = self._new_drop(True)
         nl = 36 if (w == "wind" and out) else 0
         while len(self.leaves) < nl:
             a, r = random.uniform(0, 6.2832), random.uniform(1.0, AREA)
@@ -57,13 +66,5 @@ class WeatherMixin:
 
     def draw_weather_boxes(self):
         B = self.batch
-        if self.drops:
-            slant = SLANT.get(self.weather, 0.0)
-            vx, vz = WIND[0] * slant, WIND[1] * slant
-            ln = math.sqrt(1.0 + vx * vx + vz * vz)
-            ux, uy, uz = vx / ln * 0.55, -1.0 / ln * 0.55, vz / ln * 0.55
-            col = (205, 220, 248)
-            for x, y, z, _s in self.drops:
-                B.obox((x, y, z), (x + ux, y + uy, z + uz), 0.012, 0.012, col, (0.0, 0.0, 1.0), 0.55)
         for x, y, z, _s, ph in self.leaves:
             B.ybox(x, z, 0.08, 0.05, 0.015 + 0.02 * abs(math.sin(ph)), (140, 170, 80), y, ph)
