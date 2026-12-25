@@ -28,6 +28,10 @@ BOARD, INK, DARK = hexrgb("#27496b"), "#f2f4f6", hexrgb("#2b2c30")
 PAINT = f4(hexrgb("#f5f5f3"))
 ROOF = hexrgb("#b6b6b2")
 PARAPET = 0.28                                 # the walls stand this much above the roofs
+HALL = (0.75, 2.75, 3.3)                       # the glass doors in the tower's front (metres from its west corner: from ..
+HALL_SIDE = 0.35                               # to) and the hall behind them, how deep; how much wider than the doors it is
+HALL_TOP = EE.PORTICO[3] - 0.08                # (the doors and the hall reach up to the portico's ceiling)
+GLASS = f4(hexrgb("#9fb4c2"), 0.26)            # see-through (the layer "glass")
 STEPS_W = EE.PLANTER[2] + 0.05                 # where the steps begin, beside the planter
 
 
@@ -151,7 +155,10 @@ def _court(ch):
     w = Wall(ch, (CW, COURT), (0.0, 1.0), 20)                      # its north side, from the west
     L = CE - CW
     H = TOP + PARAPET
-    w.quad(0.0, L, 0.0, H, 0.0, WHITE, "tile")
+    a0 = CX - EE.TOWER_HW + HALL[0] - HALL_SIDE - CW                # (behind the tower the hall runs through it)
+    a1 = CX - EE.TOWER_HW + HALL[1] + HALL_SIDE - CW
+    for s0, s1, y0, y1 in ((0.0, a0, 0.0, H), (a1, L, 0.0, H), (a0, a1, 0.0, TERRACE), (a0, a1, HALL_TOP, H)):
+        w.quad(s0, s1, y0, y1, 0.0, WHITE, "tile")
     t0, t1 = CX - EE.TOWER_HW - CW, CX + EE.TOWER_HW - CW
     for j, (a, b) in enumerate(((0.12, t0 - 0.1), (t1 + 0.1, L - 0.12))):     # the bays of wide windows beside the tower
         m = (a + b) / 2
@@ -255,13 +262,14 @@ def _tower(ch):
     Wall(ch, (CX + hw, z0), (1.0, 0.0), 42).quad(0.0, d, 0.0, t, 0.0, WHITE, "tile")      # its sides
     Wall(ch, (CX - hw, COURT), (-1.0, 0.0), 41).quad(0.0, d, 0.0, t, 0.0, WHITE, "tile")
     w = Wall(ch, (CX - hw, z0), (0.0, 1.0), 40)
-    w.quad(0.0, 2 * hw, 0.0, t, 0.0, WHITE, "tile")
+    h0, h1 = HALL[0], HALL[1]                                       # (with the glass doors into the hall: _hall)
+    for s0, s1, y0, y1 in ((0.0, h0, 0.0, t), (h1, 2 * hw, 0.0, t), (h0, h1, 0.0, TERRACE), (h0, h1, HALL_TOP, t)):
+        w.quad(s0, s1, y0, y1, 0.0, WHITE, "tile")
     for sg in (-1, 1):
         _half(w, sg, t)
     x, _y, z = w.p(hw, 0.0, FOLD + 0.05)                            # the white post in the fold
     ch.at(x, z).obox((x, level(2) - 0.4, z), (x, t + 0.4, z), 0.07, 0.07, PAINT)
-    big(w, 0.25, hw - 0.5, level(1) + 0.25, level(1) + 1.15, 860)
-    big(w, hw + 0.5, 2 * hw - 0.25, level(1) + 0.25, level(1) + 1.15, 861)
+    # (no windows on its first floor: the portico stands before it - they showed under its roof, over the doors)
     louvre(w, -0.15, 2 * hw + 0.15, shade_y(2) - 0.02, d=0.34)
     roof(ch, [(CX - hw, COURT - 0.5), (CX + hw, COURT - 0.5), (CX + hw, z0), (CX - hw, z0)], t, f4(ROOF))
 
@@ -410,11 +418,13 @@ def _portico(app, ch, b):
         b.box(CX + dx, EE.TOWER_Z + 0.35, 0.22, 0.22, y0 - Y, f4(DARK), y0=Y)
     w = Wall(ch, (CX - EE.TOWER_HW, EE.TOWER_Z), (0.0, 1.0), 45)
     c = EE.TOWER_HW
-    w.quad(0.0, 2 * c, Y, y0, 0.012, f4(DARK))
-    for i in range(4):
-        a = c - 0.98 + 0.5 * i
-        w.glass(a, a + 0.44, Y + 0.05, Y + 1.75, 0.03, 0.92, True)
-        w.glass(a, a + 0.44, Y + 1.82, y0 - 0.1, 0.03, 0.80, True)
+    h0, h1 = HALL[0], HALL[1]
+    for s0, s1, ya, yb in ((0.0, h0, Y, y0), (h1, 2 * c, Y, y0), (h0, h1, HALL_TOP, y0)):
+        w.quad(s0, s1, ya, yb, 0.006, f4(DARK))
+    for s0, s1 in ((x0 + 0.26 - (CX - c), 0.0), (2 * c, x1 - (CX - c))):    # (between the tower and the portico's sides:
+        w.quad(s0, s1, Y, y0, 0.0, WHITE, "tile")                     #  you saw past the tower into the court)
+    _doors(w, Y)
+    _hall(w, Y)
     for j, a in enumerate((0.12, 2 * c - 0.67)):
         w.window(a, a + 0.55, Y + 0.5, y0 - 0.35, 870 + j, cols=2, transom=0.5, frame=DARKF)
     lamp = ch.at(CX, zf, "lamp")
@@ -427,6 +437,60 @@ def _portico(app, ch, b):
         app.world_text(t, bx, Y + 2.0 - i * (0.46 if font else 0.34), zf + 0.075, 0, 17 if font else 13, INK, (zone_of(CX, STEPS),),
                        *((font,) if font else ()))
     _cube(ch, CX, y1 + 1.02, zf - 0.75, 1.08)
+
+
+def _doors(w, Y):
+    """The glass doors into the hall: four tall panes, a transom over them, dark frames, two steel handles."""
+    h0, h1 = HALL[0], HALL[1]
+    bar, n = 0.06, 4
+    pw = (h1 - h0 - (n + 1) * bar) / n
+    dark = f4(DARK)
+    for i in range(n + 1):
+        s = h0 + i * (pw + bar)
+        w.box(s, s + bar, Y, HALL_TOP, 0.0, 0.06, dark)
+    for ya, yb in ((Y, Y + 0.06), (Y + 1.75, Y + 1.82), (HALL_TOP - 0.06, HALL_TOP)):
+        w.box(h0, h1, ya, yb, 0.0, 0.06, dark, sides="ftb")
+    for i in range(n):
+        s = h0 + bar + i * (pw + bar)
+        w.quad(s, s + pw, Y + 0.06, Y + 1.75, 0.03, GLASS, "glass")
+        w.quad(s, s + pw, Y + 1.82, HALL_TOP - 0.06, 0.03, GLASS, "glass")
+    m = (h0 + h1) / 2
+    for s in (m - bar / 2 - 0.12, m + bar / 2 + 0.09):
+        w.box(s, s + 0.03, Y + 0.75, Y + 1.35, 0.06, 0.10, f4(STEEL))
+
+
+def _hall(w, Y):
+    """The hall behind the glass doors (lit by its own lights, the layer "lobby"): a stone floor, a white ceiling with
+    strips of light, two lifts in its back wall, a notice board - instead of the empty inside of the building."""
+    a0, a1 = HALL[0] - HALL_SIDE, HALL[1] + HALL_SIDE
+    d, yt = HALL[2], HALL_TOP
+    hall = "lobby"
+    w.flat(a0, a1, -d, 0.0, Y + 0.002, f4(hexrgb("#a9a49b")), True, hall)              # the floor, its joints
+    for k in range(1, 6):
+        o = -d * k / 6
+        w.flat(a0, a1, o - 0.008, o + 0.008, Y + 0.004, f4(hexrgb("#8e8a82")), True, hall)
+    for k in range(1, 5):
+        s = a0 + (a1 - a0) * k / 5
+        w.flat(s - 0.008, s + 0.008, -d, 0.0, Y + 0.004, f4(hexrgb("#8e8a82")), True, hall)
+    w.flat(a0, a1, -d, 0.0, yt, f4(hexrgb("#e3e4e2")), False, hall)                    # the ceiling, its lights
+    for o in (-0.6, -1.65, -2.7):
+        w.flat(a0 + 0.35, a1 - 0.35, o - 0.07, o + 0.07, yt - 0.01, (1.0, 1.0, 1.0, 1.0), False, "lamp")
+    w.side(a0, Y, yt, -d, 0.0, f4(hexrgb("#d6d3cc")), True, hall)                       # the side walls
+    w.side(a1, Y, yt, -d, 0.0, f4(hexrgb("#d6d3cc")), False, hall)
+    w.quad(a0, a1, Y, yt, -d, f4(hexrgb("#e6e3dc")), hall)                              # the back wall
+    w.quad(a0, a1, Y, Y + 0.12, -d + 0.005, f4(hexrgb("#6f6c66")), hall)                # (its skirting)
+    m = (a0 + a1) / 2
+    for s0 in (m - 1.05, m + 0.15):                                                     # the lifts
+        w.quad(s0 - 0.08, s0 + 0.98, Y, Y + 2.12, -d + 0.006, f4(hexrgb("#7d8186")), hall)
+        w.quad(s0, s0 + 0.9, Y, Y + 2.04, -d + 0.01, f4(hexrgb("#b8bcc0")), hall)
+        w.quad(s0 + 0.445, s0 + 0.455, Y, Y + 2.04, -d + 0.014, f4(hexrgb("#7d8186")), hall)
+        w.quad(s0 + 1.0, s0 + 1.06, Y + 1.0, Y + 1.14, -d + 0.01, f4(hexrgb("#2b2c30")), hall)
+    for s, right in ((a0, True), (a1, False)):                                          # a notice board on each side
+        g = 1.0 if right else -1.0
+        o0, o1 = -d + 0.6, -d + 1.9
+        for oa, ob, ya, yb, col, k in ((o0, o1, Y + 0.95, Y + 1.85, "#4a5a6a", 0.004), (o0 + 0.08, o1 - 0.08, Y + 1.03, Y + 1.77, "#f1efe8", 0.008)):
+            w.poly(((s + g * k, ya, oa), (s + g * k, ya, ob), (s + g * k, yb, ob), (s + g * k, yb, oa)), f4(hexrgb(col)), hall,
+                   (w.u[0] * g, 0.0, w.u[1] * g))
 
 
 def _cube(ch, x, y, z, a):

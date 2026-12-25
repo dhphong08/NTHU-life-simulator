@@ -101,6 +101,8 @@ LAYERS = {                                       # how each kind of merged mesh 
     "win_on": dict(emissive=True, shadows=False),    # windows that light up at night
     "win_off": dict(emissive=True, shadows=False),   # windows that stay dark at night
     "lamp": dict(emissive=True, shadows=False),      # street-lamp heads
+    "lobby": dict(emissive=True, shadows=False),     # a hall seen through glass doors: lit by its own lights, day and night
+    "glass": dict(shadows=False, alpha=True),        # see-through glass (before such a hall)
     "tile": dict(shader=tile_shader),                # tiled walls (Hsin Dorm)
     "paving": dict(shader=tile_shader, shadows=False),   # ... and brick paving
 }
@@ -756,6 +758,7 @@ class WorldMixin:
             win_on=(255, 226, 150) if night else self.win_day,
             win_off=(36, 44, 66) if night else self.win_day,
             lamp=(255, 240, 190) if night else (int(230 * b * 0.9), int(230 * b * 0.9), int(220 * b * 0.9)),
+            lobby=(238, 230, 212) if night else (int(150 + 80 * b),) * 3,     # (by day a little darker than outdoors)
         )
         for layer, c in cols.items():
             if self._world_cols.get(layer) != c:

@@ -32,6 +32,8 @@ CONCRETE = f4(hexrgb("#a9a8a2"))
 X0, X1, Z0, Z1 = SU.X0, SU.X1, SU.Z0, SU.Z1
 GROUND, LEVEL, ROOF, TOP = SU.GROUND, SU.LEVEL, SU.ROOF, SU.TOP
 Y_STRIP = 0.045                                # the concrete strip the bicycles stand on (over the lawn)
+GLASS = f4(hexrgb("#a6bac6"), 0.26)            # the ground floor's glass: see-through (the layer "glass") ...
+HALL_D, HALL_SIDE = 3.0, 0.4                   # ... into the hall behind it: how deep, how much wider than the bay
 
 
 def build_union(app):
@@ -114,14 +116,24 @@ def _bay(app, ch, w, zones):
         for i, (a, b) in enumerate(zip(posts, posts[1:])):
             if k == 0 and i == 1:
                 continue                                            # (the doors: below)
-            g.glass(a + 0.03, b - 0.03, ya + 0.03, yb - 0.03, 0.02, 0.62 + 0.05 * ((i + k) % 3), on)
+            if k == 0:                                              # (the ground floor: into the hall, _hall)
+                g.quad(a + 0.03, b - 0.03, ya + 0.03, yb - 0.03, 0.02, GLASS, "glass")
+            else:
+                g.glass(a + 0.03, b - 0.03, ya + 0.03, yb - 0.03, 0.02, 0.62 + 0.05 * ((i + k) % 3), on)
             g.quad(a - 0.03, a + 0.03, ya, yb, 0.03, NAVY)
         g.quad(b1 - 0.03, b1, ya, yb, 0.03, NAVY)
         if k:                                                       # the floor's slab, a ledge with its rail
             g.box(b0, b1, ya - 0.22, ya, 0.0, 0.32, f4(hexrgb("#e4e4df")))
             railing(ch, [w.p(b0 + 0.05, 0.0, -r + 0.28)[::2], w.p(b1 - 0.05, 0.0, -r + 0.28)[::2]], ya, 0.85, f4((60, 70, 96)), step=0.4, w=0.025)
+    g.quad(b0, b1, GROUND, ROOF, 0.005, f4(hexrgb("#2a3040")))       # (behind the glass of the floors above: no gaps
+    #                                                                 into the empty inside of the building)
+    for a, b in ((b0, SU.DOOR[0]), (SU.DOOR[1], b1)):                # (and the ground floor's frames along the bottom and
+        g.quad(a, b, fl, fl + 0.03, 0.03, NAVY)                     #  the top of its panes)
+        g.quad(a, b, GROUND - 0.03, GROUND, 0.03, NAVY)
     d0, d1 = SU.DOOR
-    g.glass(d0 + 0.05, d1 - 0.05, fl, 2.55, 0.02, 0.5, True)       # the doors
+    g.quad(d0 + 0.05, d1 - 0.05, fl, 2.55, 0.02, GLASS, "glass")   # the doors
+    g.quad(d0, d1, 2.62, GROUND, 0.012, f4(hexrgb("#262a33")))      # (the panel over them, the sign on it)
+    _hall(g, fl)
     for s in (d0, (d0 + d1) / 2, d1):
         g.quad(s - 0.04, s + 0.04, fl, 2.6, 0.035, NAVY)
     g.quad(d0, d1, 2.55, 2.62, 0.035, NAVY)
@@ -153,6 +165,37 @@ def _bay(app, ch, w, zones):
         wbar(ch, w.p(s, ROOF, -r + 0.05), w.p(s, ROOF - LEVEL, -r + 0.05), 0.08, ORANGE)
     lx, lz = SU.LIGHTS[0]
     ch.at(lx, lz, "lamp").blob(lx, 2.92, Z1 - 0.3, 0.07, f4((255, 246, 220)))
+
+
+def _hall(g, fl):
+    """The hall behind the ground floor's glass (lit by its own lights, the layer "lobby"), after the photo from inside:
+    a terrazzo floor, a white ceiling of panels and lights, navy trim, the wishing wall with its panda on the right."""
+    a0, a1 = SU.BAY[0] - HALL_SIDE, SU.BAY[1] + HALL_SIDE
+    d, yt, hall = HALL_D, GROUND - 0.02, "lobby"
+    g.flat(a0, a1, -d, 0.0, fl + 0.002, f4(hexrgb("#8f8682")), True, hall)
+    for k in range(1, 5):                                           # (the floor's joints, the ceiling's panels)
+        o = -d * k / 5
+        g.flat(a0, a1, o - 0.006, o + 0.006, fl + 0.004, f4(hexrgb("#7a726e")), True, hall)
+    g.flat(a0, a1, -d, 0.0, yt, f4(hexrgb("#e9e9e6")), False, hall)
+    for o in (-0.7, -1.7, -2.6):
+        for sc in (a0 + 0.7, (a0 + a1) / 2, a1 - 0.7):
+            g.flat(sc - 0.25, sc + 0.25, o - 0.12, o + 0.12, yt - 0.01, (1.0, 1.0, 1.0, 1.0), False, "lamp")
+    wall = f4(hexrgb("#ebe8da"))
+    g.side(a0, fl, yt, -d, 0.0, wall, True, hall)
+    g.side(a1, fl, yt, -d, 0.0, wall, False, hall)
+    g.quad(a0, a1, fl, yt, -d, wall, hall)
+    g.quad(a0, a1, fl, fl + 0.14, -d + 0.005, f4(hexrgb("#1f2a48")), hall)                 # (navy skirting)
+    m0, m1 = a1 - 2.3, a1 - 0.2                                                           # the wishing wall
+    for s0, s1, y0, y1, col, k in ((m0, m1, fl + 0.1, fl + 2.3, "#f6eef2", 0.006), (m0, m1, fl + 0.1, fl + 0.7, "#efc9d4", 0.01),
+                                   (m0, m1, fl + 0.7, fl + 0.76, "#f0a24a", 0.01)):
+        g.quad(s0, s1, y0, y1, -d + k, f4(hexrgb(col)), hall)
+    for i in range(9):                                              # (its bubbles of wishes)
+        cx, cy = m0 + 0.25 + (i % 5) * 0.4 + (0.2 if i >= 5 else 0.0), fl + (1.85 if i < 5 else 1.35)
+        g.quad(cx - 0.13, cx + 0.13, cy - 0.12, cy + 0.12, -d + 0.012, f4(hexrgb(("#d9c8ec", "#cfe0f2", "#f2d0dc")[i % 3])), hall)
+    g.quad(m0 + 0.3, m0 + 0.62, fl + 0.85, fl + 1.2, -d + 0.012, f4(hexrgb("#f4f4f2")), hall)      # (the panda)
+    for e in (m0 + 0.32, m0 + 0.54):
+        g.quad(e, e + 0.08, fl + 1.12, fl + 1.2, -d + 0.016, f4(hexrgb("#222226")), hall)
+    g.quad(m1 - 0.55, m1 - 0.1, fl + 0.22, fl + 0.36, -d + 0.012, f4(hexrgb("#2e3a66")), hall)     # ("NTHU")
 
 
 def _tower(app, ch, w, zones):

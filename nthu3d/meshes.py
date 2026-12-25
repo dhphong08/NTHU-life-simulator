@@ -300,14 +300,20 @@ class MeshBuilder:
                    for a in (i * 2 * math.pi / n for i in range(n))], col, (fx, 0.0, fz))
 
     # ---------- into the scene ----------
-    def entity(self, parent, shader, emissive=False, shadows=True, name="mesh", static=True):
-        """One Entity (= one draw call) for everything collected so far."""
+    def entity(self, parent, shader, emissive=False, shadows=True, name="mesh", static=True, alpha=False):
+        """One Entity (= one draw call) for everything collected so far.  (alpha: see-through by its colours' alpha -
+        drawn after the rest and hiding nothing: glass.)"""
         if not self.v:
             return None
         ent = Entity(parent=parent, name=name, shader=shader,
                      model=Mesh(vertices=self.v, triangles=self.t, colors=self.c, normals=self.n, static=static))
-        ent.model.setTransparency(TransparencyAttrib.M_none)  # (Ursina defaults to 'dual', which costs a second pass)
-        ent.setBin("world", 0)
+        if alpha:
+            ent.model.setTransparency(TransparencyAttrib.M_alpha)
+            ent.setBin("transparent", 10)
+            ent.setDepthWrite(False)
+        else:
+            ent.model.setTransparency(TransparencyAttrib.M_none)  # (Ursina defaults to 'dual', which costs a second pass)
+            ent.setBin("world", 0)
         ent.ignore = True                                     # (no per-frame Python for it: Ursina's loop skips it)
         if emissive:
             ent.set_shader_input("emissive", 1.0)
