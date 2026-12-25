@@ -1,8 +1,8 @@
 """Cheng Kung Lake (place "lake"), after photos of the real one: its plan (nthu3d/lake.py draws it).  Greenish water
 with a stone edge; an island in it - lawn, trees, a paved middle with a hexagonal pavilion - that a wooden bridge
 joins to the north shore, where the lake's footpath comes from the main road; along the west shore a boardwalk of
-planks with railings of light gold metal; round stone tables with stone stools on circles of pebbles on the lawn; a
-little landing stage on white floats by the east shore, rocks along it, black bollard lamps at the water.
+planks with railings of light gold metal; round stone tables with stone stools on circles of pebbles on the lawn;
+rocks along the east shore, black bollard lamps at the water.
 
 World coordinates (x east, z south).  The lake itself (world.LAKE_C, LAKE_R) stays as it was; you may walk on the
 island and the bridge (world.blocked_pt asks on_land), routes may too (paths: PAVED is paved ground).  No other module
@@ -27,8 +27,6 @@ LANDING = (-4.2, 8.7, -1.8, 11.4)             # the lake's footpath (world.FOOT)
 BOARDWALK = (0.68 * math.pi, 1.32 * math.pi, 1.1)    # along the west shore: from, to (angle, 0 = east, pi/2 = south),
 #                                                      how far it reaches out of the water's edge
 TABLES = [(-15.0, 27.5), (1.5, 32.5)]         # stone tables on pebbles
-DOCK = (-0.3 * math.pi, 1.6, 2.6, 1.2)        # the landing stage: off which point of the edge (angle), how far in,
-#                                               its length, width
 ROCKS = [(-0.2 + 0.038 * i) * math.pi for i in range(11)]
 BOLLARDS = [a * math.pi for a in (0.31, 0.44, 0.56, 1.36, 1.42, 1.58, 1.64, 1.82, 1.94)]
 

@@ -100,6 +100,11 @@ def sit_legs(zf=0.5):
     return ((("ik", (0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))), (("ik", (-0.2 * KW, 0.05, zf * 0.85), (0.0, 0.3, 1.0))))
 
 
+SIT_FOOT_Z = 0.45 * 0.85                       # where the feet are, sitting on a pew (sit_legs(0.45))
+PRAY_HYMN, PRAY_RISE = (0.38, 0.56), 0.06       # the sermon's hymn (parts of the scene): stand up, sit down again in this
+PRAY_STEP = 0.48                                # standing for it this far forward: before the seat (its front edge 0.31)
+
+
 def cam_beside_wall(r, tx, tz, hz, yaw, m=0.25):
     """Would the camera of a scene in room r - hz from its target (tx, tz) the way yaw says, as it sways (update_act) -
     go beyond a wall (or within m of it: its near plane, render_interior.NEAR_IN, would) while it looks along the wall,
@@ -623,22 +628,26 @@ class ActMixin:
         return J, props
 
     def pose_pray(self, st, t, u):
+        """On the pew; everyone stands for the hymn (PRAY_HYMN): up off the seat and a step forward, before it - not
+        where you sat, or your legs would be in the seat - then down again."""
         cyc = (t / 2.6) % 1.0
-        stand = 0.38 < u < 0.56                                 # everyone stands for the hymn
-        hipy = st["seat_h"] + 0.12
-        if stand:
-            hipy = STAND_HIP
-        bow = smooth((cyc - 0.55) * 4.0) * (1.0 - smooth((cyc - 0.85) * 6.0)) if not stand else 0.0
-        singing = stand
-        legs = sit_legs(0.45) if not stand else None
-        hy = hipy + (0.24 if stand else 0.30) * K                          # (the hands, folded / holding the book)
-        J = make_pose(hip=(0.0, hipy, 0.0), lean=0.05 + 0.18 * bow, nod=0.15 + 0.55 * bow, eyes=0.0 if bow > 0.3 else 1.0,
-                      mouth=(0.5 + 0.5 * math.sin(t * 7.0)) if singing else 0.0,
-                      arms=(("ik", (0.07 * K, hy, 0.38 * K), (0.5, -1.0, -0.2)),
-                            ("ik", (-0.07 * K, hy, 0.38 * K), (-0.5, -1.0, -0.2))), legs=legs)
+        a, b = PRAY_HYMN
+        up = smooth((u - a) / PRAY_RISE) * (1.0 - smooth((u - b + PRAY_RISE) / PRAY_RISE))
+        stand = up > 0.5
+        hz = PRAY_STEP * up                                     # (the hips: from over the seat to over the feet)
+        hipy = st["seat_h"] + 0.12 + (STAND_HIP - st["seat_h"] - 0.12) * up
+        fz = SIT_FOOT_Z + (PRAY_STEP - SIT_FOOT_Z) * up         # (the feet: before the seat as you sit, a little on)
+        fy = 0.05 + (FOOT_Y * K - 0.05) * up
+        bow = smooth((cyc - 0.55) * 4.0) * (1.0 - smooth((cyc - 0.85) * 6.0)) * (1.0 - up)
+        legs = tuple((("ik", (s * 0.2 * KW, fy, fz), (0.0, 0.3, 1.0))) for s in (1, -1))
+        hy = hipy + (0.30 - 0.06 * up) * K                      # (the hands, folded / holding the book)
+        J = make_pose(hip=(0.0, hipy, hz), lean=0.05 + 0.18 * bow + 0.45 * up * (1.0 - up), nod=0.15 + 0.55 * bow,
+                      eyes=0.0 if bow > 0.3 else 1.0, mouth=(0.5 + 0.5 * math.sin(t * 7.0)) if stand else 0.0,
+                      arms=(("ik", (0.07 * K, hy, hz + 0.38 * K), (0.5, -1.0, -0.2)),
+                            ("ik", (-0.07 * K, hy, hz + 0.38 * K), (-0.5, -1.0, -0.2))), legs=legs)
         props = []
         if stand:
-            props.append(("box", 0.0, 0.55 * K, 0.26 * K, 0.08 * K, 0.34 * K, hy - 0.17 * K, (30, 28, 34)))   # a hymn book
+            props.append(("box", 0.0, hz + 0.55 * K, 0.26 * K, 0.08 * K, 0.34 * K, hy - 0.17 * K, (30, 28, 34)))   # a hymn book
         return J, props
 
     def pose_work(self, st, t, u):
