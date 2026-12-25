@@ -655,7 +655,7 @@ class MapMixin:
         if 3 in self.done or self.admin_friends:                  # with a Taiwanese phone number you see your friends (admin: always)
             n_at = {}
             for fid in FRIEND_ORDER:
-                loc = friend_loc(fid, self.day, self.hour, self.typhoon) if fid in self.met else None
+                loc = friend_loc(fid, self.day, self.hour, self.typhoon) if fid in self.met or self.admin_friends else None
                 if loc and PLACE_ZONE.get(loc) == zone:
                     k = n_at[loc] = n_at.get(loc, 0) + 1
                     x, z = POS[loc]

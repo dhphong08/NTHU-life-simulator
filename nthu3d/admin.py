@@ -1,8 +1,9 @@
 """Admin powers (the "admin" branch only - not in the game on main): a dialog (the admin key, F1 at first, or Settings
--> Admin) that sets the weather (sunny ... a typhoon), makes you sick or well, and shows where the friends you have met
-are - on both maps (their dots, as with a Taiwanese phone number, and on the big map their names) and in the friends
-list (where they are, a way there), with or without the phone.  The big map also lists them all in its corner: where
-each one is now, or - nobody is about at night or in a typhoon, and everybody has hours off - when they are back."""
+-> Admin) that sets the weather (sunny ... a typhoon), makes you sick or well, and shows where everybody you can
+befriend is - from the start of the game, met or not - on both maps (their dots, as with a Taiwanese phone number, and
+on the big map their names) and in the friends list (where they are, a way there), with or without the phone.  The big
+map also lists them all in its corner: the building or place each one is in now, or - nobody is about at night or in a
+typhoon, and everybody has hours off - when they are back."""
 
 import math
 
@@ -19,6 +20,7 @@ WEATHER_ORDER = ("sunny", "cloudy", "lrain", "hrain", "wind", "typhoon")
 SICK_DAYS = 2                                  # how long the admin makes you sick (as Sim.get_sick)
 NAME_S, NAME_COL = 0.7, (255, 170, 214)        # the friends' names on the big map (as big as the places')
 AWAY_COL, LIST_PAD, LIST_LINE = (176, 182, 198), 8, 17   # the list in the big map's corner: not around; its margins, lines (px)
+HERE_COL, UNMET_COL = (240, 242, 250), (250, 226, 150)   # ... somebody you have met / not met yet, who is about
 
 
 class AdminMixin:
@@ -32,8 +34,8 @@ class AdminMixin:
             self.open_admin()
 
     def friend_places(self):
-        """[(friend key, where they are now - a building key - or None)] of the friends you have met."""
-        return [(fid, friend_loc(fid, self.day, self.hour, self.typhoon)) for fid in FRIEND_ORDER if fid in self.met]
+        """[(friend key, where they are now - a building key - or None)] of everybody you can befriend, met or not."""
+        return [(fid, friend_loc(fid, self.day, self.hour, self.typhoon)) for fid in FRIEND_ORDER]
 
     def open_admin(self):
         lines = [tr("adm_intro"), tr("adm_weather_now", w=WEATHER[self.weather][0]),
@@ -52,8 +54,6 @@ class AdminMixin:
                                 (lambda p=loc: (self.close(), self.show_way(p))), True))
         if away:
             lines.append(tr("adm_away", names=", ".join(away)))
-        if not places:
-            lines.append(tr("adm_no_friends"))
         end = [(tr("adm_close"), self.close, True)]
         secs = [(tr("adm_sec_weather"), weather, 3), (tr("adm_sec_health"), health, 2), (tr("adm_sec_friends"), friends, 2),
                 (None, end, 1)]
@@ -79,6 +79,26 @@ class AdminMixin:
         self.admin_friends = not self.admin_friends
         self.open_admin()
 
+    def open_friends(self):
+        """The friends list (SocialMixin) - with the admin powers also who you have not met yet: where they are, a way
+        there (in place of the "??? - n more people" line)."""
+        super().open_friends()
+        m = self.modal
+        unmet = [fid for fid in FRIEND_ORDER if fid not in self.met]
+        if not (self.admin_friends and unmet and m and m.get("kind") == "friends"):
+            return
+        rows, finds = [], []
+        for fid in unmet:
+            f = FRIENDS[fid]
+            loc, txt = self.friend_status(fid)
+            rows.append(tr("adm_unmet_row", name=f["name"], role=tr("fr_role_" + f["role"]), where=txt))
+            if loc and loc != self.loc:
+                finds.append((tr("fr_find", name=f["name"], place=lname(loc)), (lambda p=loc: (self.close(), self.show_way(p))), True))
+        head = tr("fr_unmet", n=len(unmet))
+        i = m["lines"].index(head) if head in m["lines"] else len(m["lines"])
+        m["lines"][i:i + 1] = rows
+        m["buttons"] = m["buttons"][:-1] + finds + m["buttons"][-1:]      # (Close stays last)
+
     def friend_status(self, fid):
         """(where somebody is now - a building key - or None, and what to say about it: the place, or when they are
         back - friend_loc is the same dice all day long, so the hours ahead can be asked)."""
@@ -95,16 +115,16 @@ class AdminMixin:
         return None, tr("adm_st_tomorrow")
 
     def draw_admin_list(self):
-        """The friends you have met, in the top left corner of the big map: where they are now / when they are back."""
+        """Everybody you can befriend, in the top left corner of the big map: the building or place they are in now /
+        when they are back; who you have not met yet in yellow."""
         rows = []
         if self.admin_friends and self.show_map:
             rows.append((tr("adm_list_head"), NAME_COL))
-            met = [fid for fid in FRIEND_ORDER if fid in self.met]
-            for fid in met:
+            for fid in FRIEND_ORDER:
                 loc, txt = self.friend_status(fid)
-                rows.append((tr("adm_list_row", name=FRIENDS[fid]["name"], where=txt), (240, 242, 250) if loc else AWAY_COL))
-            if not met:
-                rows.append((tr("adm_no_friends"), AWAY_COL))
+                met = fid in self.met
+                rows.append((tr("adm_list_row", name=FRIENDS[fid]["name"], where=txt if met else tr("adm_st_unmet", where=txt)),
+                             (HERE_COL if met else UNMET_COL) if loc else AWAY_COL))
         d = self.__dict__
         if "_adm_box" not in d:
             d["_adm_box"] = Box(self.map_root, edge=True, z=-0.021, radius=6)
