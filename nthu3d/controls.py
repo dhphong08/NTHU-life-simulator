@@ -91,6 +91,8 @@ class ControlsMixin:
                 self.toggle_friends()                            # the friends key again: close the list
             elif act == "timetable" and self.modal.get("kind") == "timetable":
                 self.toggle_timetable()                          # (the same for the timetable)
+            elif act == "admin" and self.modal.get("kind") == "admin":
+                self.toggle_admin()                              # (and for the admin powers)
         elif act == "map" and not self.over:
             self.show_map = not self.show_map
         elif act == "jump":
@@ -106,6 +108,8 @@ class ControlsMixin:
             self.toggle_friends()
         elif act == "timetable" and not self.anim and not self.show_map:
             self.toggle_timetable()
+        elif act == "admin" and not self.show_map:
+            self.toggle_admin()
         elif key == "scroll up":
             self.cam.fov_k = min(2.2, self.cam.fov_k * 1.1)      # narrower field of view = zoom in
         elif key == "scroll down":

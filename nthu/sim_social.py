@@ -278,7 +278,7 @@ class SocialMixin:
                           cols=2, esc=True, kind="friend", who=fid)
 
     def open_friends(self):
-        phone = 3 in self.done
+        phone = 3 in self.done or getattr(self, "admin_friends", False)     # (admin powers: where they are, phone or not)
         lines = [tr("fr_head", l=POPULAR_LEVEL, n=self.popular_count(), m=POPULAR_COUNT, s=self.style_name())]
         btns = []
         for fid in FRIEND_ORDER:

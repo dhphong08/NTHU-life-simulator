@@ -56,6 +56,7 @@ from .sky import SkyMixin
 from .ui import UiMixin
 from .uimap import MapMixin
 from .weather import WeatherMixin
+from .admin import AdminMixin
 
 VFOV, VFOV_ORBIT = 62.0, 45.0                          # vertical field of view: your eyes / the scene camera (degrees)
 FPS = 60                                               # frame-rate cap (frames per second)
@@ -83,7 +84,7 @@ def _vsync_ok():
     return round(k) >= 1 and abs(k - round(k)) < 0.05
 
 
-class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
+class App3D(AdminMixin, SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
             LightingMixin, SkyMixin, NpcMixin, VehicleMixin, DogMixin, FriendViewMixin, ActMixin, RideMixin, InteractMixin,
             LocationMixin, SaveMixin, Sim):
     def __init__(self, window_type="onscreen", size=(1200, 720)):

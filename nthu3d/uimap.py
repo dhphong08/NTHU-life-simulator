@@ -619,6 +619,7 @@ class MapMixin:
                     lab = self.map_labels[key]
                     lab.set(lab.text, lab.tx.x, lab.tx.y, lc)
         self.draw_map_quests()
+        self.draw_admin_names()
         frame = hov in self._map_sz and self.show_map and hov == "grass"
         if hov in self._map_sz:
             mw, mh = self._map_sz[hov]
@@ -651,7 +652,7 @@ class MapMixin:
             for dg in self.dogs:
                 if zone_of(dg["x"], dg["z"]) == zone:
                     dots.append((dg["x"], dg["z"], 4, (240, 150, 60), None))
-        if 3 in self.done:                                        # with a Taiwanese phone number you see your friends
+        if 3 in self.done or self.admin_friends:                  # with a Taiwanese phone number you see your friends (admin: always)
             n_at = {}
             for fid in FRIEND_ORDER:
                 loc = friend_loc(fid, self.day, self.hour, self.typhoon) if fid in self.met else None

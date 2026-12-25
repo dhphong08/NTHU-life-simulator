@@ -95,7 +95,8 @@ NPC_WALKERS, NPC_RIDERS = 16, 6            # people walking on the sidewalks / U
 
 # ----- controls: the default keys and mouse sensitivity (players change them in Settings; saved per computer) -----
 DEFAULT_KEYS = {"forward": "w", "back": "s", "left": "a", "right": "d", "run": "shift", "jump": "space",
-                "sit": "control", "interact": "e", "friends": "f", "timetable": "t", "menu": "m", "map": "tab"}
+                "sit": "control", "interact": "e", "friends": "f", "timetable": "t", "menu": "m", "map": "tab",
+                "admin": "f1"}                 # (admin: the admin powers of the "admin" branch - nthu3d/admin.py)
 MOUSE_SENS, MOUSE_SENS_RANGE = 1.0, (0.1, 3.0)   # x the base turning speed; the range the Settings allow
 
 # ----- stress breakdown: stress reaches 100 -> you collapse and spend some days in the hospital -----

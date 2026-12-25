@@ -121,16 +121,17 @@ class SettingsMixin:
                    lambda: self.set_sens(MOUSE_SENS), True),
                   (tr("set_faster"), lambda: self.set_sens(self.sens + 0.1), self.sens < hi - 1e-6)]
         keys = [(tr("set_keys_btn"), self.open_controls, True)]
+        admin = [(tr("set_admin_btn"), self.open_admin, True)]
         help_ = [(tr("set_guide_btn"), self.open_guide, True)]
         busy = bool(self.anim or self.act or self.over or self.death or self.fall_t > 0)
         game = [(tr("set_save"), lambda: self.open_saves("save", back=self.open_settings), not busy),
                 (tr("set_load"), lambda: self.open_saves("load", back=self.open_settings), True)]
         end = [(tr("set_resume"), self.close, True), (tr("set_quit"), self.confirm_quit, True)]
         secs = [(tr("set_help"), help_, 1), (tr("set_game"), game, 2), (tr("set_display"), disp, 2),
-                (tr("set_mouse"), mouse_, 3), (tr("set_controls"), keys, 1), (None, end, 2)]
+                (tr("set_mouse"), mouse_, 3), (tr("set_controls"), keys, 1), (tr("set_admin"), admin, 1), (None, end, 2)]
         lines = [tr("set_saved")] + ([tr("sv_busy")] if busy else [])
         self.modal = dict(title=tr("set_title"), lines=lines, sections=secs,
-                          buttons=help_ + game + disp + mouse_ + keys + end, esc=True, kind="settings")
+                          buttons=help_ + game + disp + mouse_ + keys + admin + end, esc=True, kind="settings")
 
     def open_guide(self, page=0, back=None):
         """How to play: one page of the guide, the tabs of all of them, Previous / Next / Back.  Back (and Esc) go to
