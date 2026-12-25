@@ -243,10 +243,14 @@ class PeopleMixin:
             self.act_actor()
         elif self.pen:
             self.pen_draw()                                     # (penalties: you, the keeper, the ball - penalty.py)
+        elif self.ft:
+            self.ft_draw()                                      # (free throws: you and the ball - freethrow.py)
         if self.inside:
             self.draw_room_people()
+            self.hoops_draw()                                   # (the basketball hall's rims and nets)
         else:
             self.draw_outdoor_people()
+            self.fb_draw()                                      # (the ball on the Sports Field)
         self.draw_weather_boxes()
         if self.cam.fp and not self.act and self.bike_mode() == "ubike":
             self.fp_bike()

@@ -297,6 +297,8 @@ class UiMixin:
         self.make_panel()
         self.make_arcade()                             # (the computer game: arcade.py)
         self.make_penalty()                            # (penalties: penalty.py)
+        self.make_freethrow()                          # (free throws: freethrow.py)
+        self.make_fieldball()                          # (the ball on the Sports Field: fieldball.py)
 
     # ---------- text helpers ----------
     def text_w(self, s, scale):
@@ -360,10 +362,10 @@ class UiMixin:
             if self.toast[1] <= 0:
                 self.toast = None
         self.fade = max(0.0, self.fade - dt * 1.6)
-        playing = not self.act and not self.pen
+        playing = not self.act and not self.pen and not self.ft
         self.update_compass(playing)
         for e in self.cross:
-            en(e, self.cam.fp and not self.act and not self.pen and not self.show_map)
+            en(e, self.cam.fp and not self.act and not self.pen and not self.ft and not self.show_map)
         self.update_labels(playing and not self.show_map)
         self.update_map()
         self.update_panel()
@@ -375,6 +377,8 @@ class UiMixin:
         self.update_tooltip()
         self.update_arcade()
         self.update_penalty()
+        self.update_freethrow()
+        self.update_fieldball()
         self.update_dialog()
         self.sync_mouse()
 
@@ -689,7 +693,7 @@ class UiMixin:
         if not self.onscreen:
             return
         want = self.cam.fp and not self.modal and not self.over and not self.show_map and not self.show_panel
-        if self.pen and self.pen_on():                 # (penalties: the hidden cursor moves the aim)
+        if (self.pen and self.pen_on()) or (self.ft and self.ft_on()):   # (penalties, free throws: the hidden cursor aims)
             want = not self.show_panel
         if mouse.locked != want:
             mouse.locked = want
@@ -1012,7 +1016,8 @@ class UiMixin:
     # ================= dialogs (port of draw_modal) =================
     def update_dialog(self):
         m = self.modal
-        if m is None or m.get("kind") in ("arcade", "penalty"):  # (the computer game, penalties: their own screens)
+        if m is None or m.get("kind") in ("arcade", "penalty", "freethrow"):   # (the computer game, penalties, free
+        #                                                                          throws: their own screens)
             if self._modal_ui is not None:
                 destroy(self._modal_ui)
                 self._modal_ui, self._modal_key = None, None

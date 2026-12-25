@@ -10,7 +10,8 @@ and the nthu3d mixins draw it all and read the keyboard and mouse:
     render_world / render_interior / render_base / sky (the world, rooms, light)   people / buses / weather (what moves)
     ui / uimap / panel (HUD, map, menu)                                    controls (keys and mouse)
     arcade (the computer game of your dorm room - its rules: nthu.sim_arcade)
-    penalty (penalties at the Sports Field - their rules: nthu.penalty)
+    penalty (penalties at the Sports Field - their rules: nthu.penalty)   fieldball (the ball on the field: nthu.fieldball)
+    freethrow (free throws in the Gymnasium's basketball hall, its rims and nets - the rules: nthu.freethrow)
     mirror (looking at yourself, changing and trying on clothes - its rules: nthu.wardrobe)
     settings (display mode, mouse sensitivity, key bindings - saved per computer)
 """
@@ -45,7 +46,9 @@ from .arcade import ArcadeUiMixin
 from .buses import BusMixin
 from .controls import ControlsMixin
 from .coords import U, cam_rotation, hfov
+from .fieldball import FieldBallUiMixin
 from . import fonts                                    # noqa: F401  (how Ursina's Text loads fonts - before the first text)
+from .freethrow import FreeThrowUiMixin
 from .mirror import MirrorMixin
 from .panel import PanelMixin
 from .penalty import PenaltyUiMixin
@@ -85,7 +88,8 @@ def _vsync_ok():
     return round(k) >= 1 and abs(k - round(k)) < 0.05
 
 
-class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, PenaltyUiMixin, MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
+class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, PenaltyUiMixin, FreeThrowUiMixin, FieldBallUiMixin,
+            MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
             LightingMixin, SkyMixin, NpcMixin, VehicleMixin, DogMixin, FriendViewMixin, ActMixin, RideMixin, InteractMixin,
             LocationMixin, SaveMixin, Sim):
     def __init__(self, window_type="onscreen", size=(1200, 720)):
@@ -309,6 +313,10 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
             self.pen_keys(dt)
         self.pen_tick(dt)
         self.pen_camera()                                       # (behind you at the spot; afterwards back to your eyes)
+        if self.ft and self.ft_on():                            # free throws: the aim, the shots
+            self.ft_keys(dt)
+        self.ft_tick(dt)
+        self.ft_camera()
         if self.ground_sit and (self.anim or self.act or self.fall_t > 0 or self.biking or self.seated is not None or self.over):
             self.ground_sit = False
         if self.jump_y > 0.0 or self.jump_v > 0.0:              # Space: up and back down again
@@ -368,6 +376,7 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
         self.sync_loc()
         self.update_vehicles(dt)
         self.update_npcs(dt)
+        self.fb_frame(dt)                                       # (the ball on the Sports Field)
         self.update_hits(dt)
         self.update_mirror(dt)
         self.update_dogs(dt)

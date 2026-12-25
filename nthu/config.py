@@ -135,3 +135,7 @@ GAME_RELIEF, GAME_FULL = 12.0, 10          # stress it takes away: all of GAME_R
 # ----- penalties at the north goal of the Sports Field (nthu/penalty.py): once a day (in PE class: always), like a sport -----
 PEN_KICKS, PEN_HOURS, PEN_STAM = 5, 1, 6   # kicks, the hours they take, the stamina
 PEN_RELIEF = (4.0, 1.5)                    # the stress they take away: this much, and this much more for every goal
+FT_SHOTS, FT_HOURS, FT_STAM = 10, 1, 5    # free throws in the Gymnasium's basketball hall (nthu/freethrow.py)
+FT_RELIEF = (4.0, 0.8)                     # the stress they take away: this much, and this much more for every basket
+FB_RELIEF, FB_GOALS_DAY = 1.0, 6           # the ball on the Sports Field (nthu/fieldball.py): stress off for a goal, for
+#                                            this many goals a day

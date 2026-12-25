@@ -587,7 +587,7 @@ class MapMixin:
 
     # ---------- every frame ----------
     def update_map(self):
-        on = not self.act and not self.pen                        # (a scene, penalties: only their own HUD)
+        on = not self.act and not self.pen and not self.ft        # (a scene, penalties, free throws: their own HUD)
         en(self.map_root, on)
         self.update_nav()
         if not on:
