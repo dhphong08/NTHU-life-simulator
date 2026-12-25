@@ -132,3 +132,7 @@ BENCH_DAILY_STRESS = 4.0                   # ... but at most this much per day, 
 # ----- the computer game in your dorm room ("Blue Magpie", nthu/sim_arcade.py): Play games = 2 h, -3 stamina -----
 GAME_TRIES = 3                             # tries per session; the best one counts
 GAME_RELIEF, GAME_FULL = 12.0, 10          # stress it takes away: all of GAME_RELIEF from GAME_FULL points on, 60 % at 0 points
+
+# ----- penalties at the north goal of the Sports Field (nthu/penalty.py): once a day (in PE class: always), like a sport -----
+PEN_KICKS, PEN_HOURS, PEN_STAM = 5, 1, 6   # kicks, the hours they take, the stamina
+PEN_RELIEF = (4.0, 1.5)                    # the stress they take away: this much, and this much more for every goal

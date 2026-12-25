@@ -13,7 +13,7 @@ S_EXTRA = {
                 "No classes at the weekend."),
     "tb_pe": ("PE has no exam: go to EVERY PE class - miss one and you fail PE. You attend it by doing a sport while it "
               "is on: the fitness room, table tennis, volleyball or basketball in the Gymnasium, or on the Sports Field "
-              "laps of the track (or {n_pe_m} m of running there, {k_run}) or football."),
+              "laps of the track (or {n_pe_m} m of running there, {k_run}), football or penalties."),
     "tb_pe_rec": "PE so far: {a} of {h} classes attended.",
     "tb_pe_none": "PE so far: no class yet.",
     "tb_none": "You have no courses yet: choose them first (Quest 1, on your desk computer or in the Library).",
@@ -125,6 +125,25 @@ S_EXTRA = {
     "say_field_run": "You ran lap after lap on the track. Legs like jelly, head clear.",
     "say_field_ball": "A game of football on the pitch - you even scored a goal!",
     "w_field_typhoon": "Typhoon: the Sports Field is closed",
+    # --- penalties at the north goal (nthu/penalty.py) ---
+    "sp_pen": "Press {k_interact} to take penalties",
+    "a_field_pen": "Take {n} penalties ({h} h, -{s} stamina)",
+    "pen_name": "PENALTIES",
+    "pen_title": "Penalty {i} of {n}",
+    "pen_goals": "Goals: {g}   ·   your record: {b}",
+    "pen_power": "Power",
+    "pen_hint": "Mouse / {k_move}: aim   ·   hold the click or {k_jump}, let go: shoot   ·   Esc: stop",
+    "pen_goal": "GOAL!",
+    "pen_saved": "SAVED!",
+    "pen_post": "OFF THE POST!",
+    "pen_wide": "WIDE!",
+    "pen_over": "OVER THE BAR!",
+    "pen_over_title": "Penalties: the end",
+    "pen_over_l1": "You scored {g} of {n}   ·   your record: {r}",
+    "pen_record": "A new record!",
+    "pen_over_l2": "The kicks took {h} h and {s} stamina; the goals take {x} stress away.",
+    "pen_done": "OK",
+    "pen_say": "Penalties at the north goal: {g} of {n} in the net.",
     # --- clubs ---
     "sp_clubjoin": "Press {k_interact} at the club desk",
     "sp_clubmeet": "Press {k_interact} to join the club meeting",
@@ -340,8 +359,8 @@ S_EXTRA = {
         "• Physics, EECS and Delta: classes (Timetable).\n"
         "• Gymnasium (08:00-22:00): 1F fitness room, 2F table tennis, 3F volleyball, 4F basketball - take the stairs "
         "in the corner. Each sport once a day: less stress, but tiring. PE classes too.\n"
-        "• Sports Field (06:00-22:00, west of the campus): a running track round a football pitch, with stands - "
-        "laps of the track (at the line by the way in) or football (the centre circle). PE classes too.\n"
+        "• Sports Field (06:00-22:00, west of the campus): a running track round a football pitch - laps of the "
+        "track (the line by the way in), football (the centre circle) or penalties (the north goal). PE classes too.\n"
         "• Just inside the school gate: the Post Bank (Quest 4) and the medicine kiosk.\n"
         "• Outside campus: Chunghwa Telecom (Quest 3), Sukiya (17:00-22:00), Big City (11:00-22:00), "
         "the Church (07:00-23:00) and the Hospital.\n"
@@ -502,7 +521,8 @@ S_EXTRA = {
         "– International Friends Club, 15:00-18:00: -8 stress, the most friendship\n"
         "• Gymnasium (08:00-22:00, free): the fitness room (1F, -6 stress), table tennis (2F, -6), volleyball (3F, -7) "
         "and basketball (4F, -8) - an hour each, once a day each, and tiring. The stairs are in the corner by the door.\n"
-        "• Sports Field (free): laps of the track (-6 stress) or football (-9). In PE class any of these attends it.\n"
+        "• Sports Field (free): laps of the track (-6 stress), football (-9) or 5 penalties at the north goal (-4, and "
+        "-1.5 for every goal: aim with the mouse, hold the click and let go to shoot). In PE class any of these attends it.\n"
         "• Stray dogs: 3 dogs roam the campus. Press {k_interact} next to one to pet it - your stress melts a "
         "little. Each dog only wants so many pets a day.\n"
         "• Blue Magpie: \"Play games to relax\" on your room computer (2 h). Flap with {k_jump}, {k_forward}, Up or a "

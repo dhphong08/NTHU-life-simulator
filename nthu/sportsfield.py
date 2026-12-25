@@ -219,9 +219,11 @@ PATH = (FX + R_OUT - 0.2, FZ - 1.2, DOOR[0], FZ + 1.2)        # a paved path fro
 
 
 # where you play (the E key): (x, z, reach, prompt, action tags) - laps at the line across the track by the way in,
-# football in the centre circle (the actions: Sim.actions_ex of place "grass", data.SPORTS)
+# football in the centre circle, penalties at the north goal's penalty spot (the actions: Sim.actions_ex of place
+# "grass", data.SPORTS; nthu/penalty.py)
 SPOTS = [(FX + R_IN + 2.7, FZ, 3.0, "sp_run", ("field_run",)),
-         (FX, FZ, 9.15 * PITCH_S + 0.4, "sp_ball", ("field_ball",))]
+         (FX, FZ, 9.15 * PITCH_S + 0.4, "sp_ball", ("field_ball",)),
+         (FX, FZ - PL / 2 + 11.0 * PITCH_S, 1.8, "sp_pen", ("field_pen",))]
 LAP_R = R_IN + 0.45                           # the middle of lane 1
 LAP = 4 * STRAIGHT + 2 * math.pi * LAP_R      # one lap of it (~164 m)
 
