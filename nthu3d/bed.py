@@ -20,9 +20,10 @@ NX, NZ = 40, 56                                # the mesh: squares across / alon
 
 _VERT = _VERT_HEAD + """
 uniform vec4 cover;               // the upper edge (z), somebody lies in it, the breath (-1 .. 1), how big they are
+uniform float half_w;             // half the mattress's width, less a little (0.80 on a 1.7 m bed)
 out vec2 v_uv;
 
-const float TOP = 0.5, HALF_W = 0.80, FOOT = 0.93, RAD = 0.055, HANG = 0.20;
+const float TOP = 0.5, FOOT = 0.93, RAD = 0.055, HANG = 0.20;
 
 float ridge(float x, float w, float h) {                   // a soft ridge, w wide
     float a = abs(x) / w;
@@ -56,10 +57,10 @@ float past(float t) {
 }
 
 vec3 cloth(vec2 q) {                                       // q: across (-1 .. 1), along (0: the upper edge .. 1: the foot)
-    float ex = abs(q.x) * (HALF_W + RAD * 1.5708 + HANG) - HALF_W;
+    float ex = abs(q.x) * (half_w + RAD * 1.5708 + HANG) - half_w;
     float z0 = cover.x, len = FOOT + RAD * 1.5708 + HANG - z0;
     float zz = z0 + q.y * len, ez = zz - FOOT;
-    float x = sign(q.x) * (HALF_W + past(ex)), z = FOOT + past(ez);
+    float x = sign(q.x) * (half_w + past(ex)), z = FOOT + past(ez);
     float fold = clamp((z0 - 0.0) / 0.6, 0.0, 1.0);        // (pushed down to the foot: thick)
     float h = 0.045 + 0.10 * fold * (1.0 - smoothstep(0.0, 0.5, abs(z - z0 - 0.16)));
     h += cover.y * body(x, z);
@@ -96,7 +97,8 @@ void main() {
 }
 """
 
-blanket_shader = Shader(name="nthu_blanket_shader", language=Shader.GLSL, vertex=_VERT, fragment=_FRAG, default_input={"emissive": 0.0})
+blanket_shader = Shader(name="nthu_blanket_shader", language=Shader.GLSL, vertex=_VERT, fragment=_FRAG,
+                        default_input={"emissive": 0.0, "half_w": 0.80})
 
 
 def _blanket_mesh():
@@ -114,9 +116,10 @@ def _blanket_mesh():
 
 
 class Blanket(Entity):
-    def __init__(self, parent, x, z, rgb255):
+    def __init__(self, parent, x, z, rgb255, y=0.0, width=1.7):
         super().__init__(parent=parent, model=_blanket_mesh(), shader=blanket_shader, double_sided=True, name="blanket", ignore=True)
-        self.position = U(x, 0.0, z)
+        self.position = U(x, y, z)                                  # (y: a loft bed's height; width: the mattress's)
+        self.set_shader_input("half_w", width / 2 - 0.05)
         self.hide(SHADOW_MASK)
         self.node().set_bounds(OmniBoundingVolume())                # (the shader drapes it)
         self.node().set_final(True)

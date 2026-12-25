@@ -729,11 +729,13 @@ class PeopleMixin:
             x, z, head = x + J["at"][0], z + J["at"][1], head + J["at"][2]
             cs, sn = math.cos(head), math.sin(head)
 
-        def LW(p):                                              # local metres -> world
-            return (x + p[0] * cs + p[2] * sn, p[1], z - p[0] * sn + p[2] * cs)
         sleep = kind == "sleep"
+        by = st.get("bed_y", 0.0) if sleep else 0.0             # (a loft bed: up there)
+
+        def LW(p):                                              # local metres -> world
+            return (x + p[0] * cs + p[2] * sn, p[1] + by, z - p[0] * sn + p[2] * cs)
         lk = self.my_look(dict(self.outfit, hat="", glasses="", shoes="") if sleep else self.outfit, self.me)   # (nobody sleeps in shoes)
-        self.rig(J, lk, x, z, head, y=0.0 if self.inside or kind == "bench" else ground_y(x, z), near=True,
+        self.rig(J, lk, x, z, head, y=by if self.inside or kind == "bench" else ground_y(x, z), near=True,
                  shadow=0.0 if sleep else 1.0, smile=0.5 if kind in ("game", "eat", "estand", "music", "shop", "bench") else 0.15)
         if sleep and st["dur"] - 0.02 > t:                      # the feet, in socks
             tip = J["socks"]
@@ -760,7 +762,7 @@ class PeopleMixin:
             wd = words[(int(t * 0.45 + i / 3.0 + a["seed"]) + i) % len(words)]
             q = LW((hx, 0.0, hz))
             if kind == "sleep":
-                q = (q[0] + 0.10 + 0.24 * ph, 0.98 + ph * 0.75, q[2] - 0.05 * ph)      # (up from the head on the pillow)
+                q = (q[0] + 0.10 + 0.24 * ph, by + 0.98 + ph * 0.75, q[2] - 0.05 * ph)      # (up from the head on the pillow)
             else:
                 q = (q[0] + (i - 1) * 0.5 + 0.2 * math.sin(ph * 6 + i), hy + 0.5 + ph * 0.7, q[2] + 0.2 * (1 - i))
             self.act_words.append((wd, q, (200, 220, 255) if kind == "sleep" else (255, 244, 170), kind == "sleep"))
@@ -843,14 +845,18 @@ class PeopleMixin:
         self.in_hand(dx, dz, dh, (0.04, 1.142, 0.335), 0.19, 0.006, 0.25, (248, 248, 244), 0.5)
 
     def monitor(self, mon, kind, t):
-        """The dorm computer's screen (port of draw_monitor): glowing plates just in front of it."""
-        cx, zf, w, y0, h = mon
+        """The dorm computer's screen (port of draw_monitor): glowing plates just in front of it.  mon = (x, z of the
+        middle of its front, width, bottom, height[, the way it faces: 0 = south, pi/2 = east])."""
+        cx, zf, w, y0, h = mon[:5]
+        hd = mon[5] if len(mon) > 5 else 0.0
+        cs, sn = math.cos(hd), math.sin(hd)
         B = self.batch
 
         def scr(u0, v0, u1, v1, col, lay):
-            xa, xb = cx - w * 0.44 + u0 * w * 0.88, cx - w * 0.44 + u1 * w * 0.88
+            a = w * 0.44 * (u0 + u1 - 1.0)                      # (along it, to the right as you look at it)
+            o = 0.006 + lay * 0.004                             # (out of it)
             ya, yb = y0 + 0.03 + v0 * (h - 0.06), y0 + 0.03 + v1 * (h - 0.06)
-            B.ybox((xa + xb) * 0.5, zf + 0.006 + lay * 0.004, xb - xa, 0.003, yb - ya, col, ya, 0.0, 1.0)
+            B.ybox(cx + a * cs + o * sn, zf - a * sn + o * cs, (u1 - u0) * w * 0.88, 0.003, yb - ya, col, ya, hd, 1.0)
         scr(0, 0, 1, 1, (70, 52, 120) if kind == "game" else (236, 238, 244), 0)
         if kind == "game":                                      # Blue Magpie (nthu/sim_arcade.py): stacks of books
             for i in range(3):                                  # slide by, the magpie flaps between them

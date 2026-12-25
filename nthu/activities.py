@@ -3,7 +3,7 @@
 import math
 import random
 
-from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, DORM_KEYS_D, int_free, ROOMS
+from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, DORM_KEYS_D, DORM_MONITOR, int_free, LIB_STUDY, ROOMS
 from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add, v_sub, v_unit
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
@@ -329,8 +329,9 @@ class ActMixin:
     # ---------- finding where to put him ----------
     def find_seat(self, key, near):
         r = ROOMS[key]
-        tops = [it for it in r["items"] if it[6] >= 0.55 and it[4] <= 0.12 and it[2] >= 0.9
-                and it[6] + it[4] <= 0.9]                       # (tables: not the high counters, for people this size)
+        tops = [it for it in r["items"] if it[6] >= 0.55 and it[4] <= 0.12 and it[6] + it[4] <= 0.9   # (tables: not the high
+                and (it[2] >= 0.9 or (it[3] >= 0.9 and it[2] >= 0.7 and it[7]))]   # counters, for people this size; a solid
+        #                                                         desk may run north - south: Hsin Dorm's, along the wall)
         best = None
         for it in r["items"]:
             if not (abs(it[2] - 0.42) < 0.01 and abs(it[3] - 0.42) < 0.01 and abs(it[4] - 0.5) < 0.01):
@@ -425,7 +426,9 @@ class ActMixin:
             if bed is None:                                     # only rooms with a bed (your dorm room, the hospital)
                 return None
             x, z = bed                                          # (nothing may stand before the pillow, the middle, the foot)
-            st.update(pos=bed, head=0.0, see=[(x + dx, 0.4, z + dz) for dx in (-0.86, 0.86) for dz in (-1.1, -0.2, 0.9)])
+            by, bw = ROOMS[key]["bed_y"], ROOMS[key]["bed_w"]   # (a loft bed: up there, narrower)
+            st.update(pos=bed, head=0.0, bed_y=by, bed_w=bw,
+                      see=[(x + dx, by + 0.4, z + dz) for dx in (-bw / 2 - 0.01, bw / 2 + 0.01) for dz in (-1.1, -0.2, 0.9)])
             return st
         if kind == "pray":
             if key != "church":
@@ -450,13 +453,14 @@ class ActMixin:
         if sitting and key:
             near = {"class": (0.0, 2.2)}.get(kind, walk)
             if kind == "write" and key == "library":
-                near = (-3.7, 3.3)
+                near = LIB_STUDY
             seat = self.find_seat(key, near)
             if seat:
                 st.update(seat)
                 if key == "dorm" and kind in ("game", "type", "write"):
-                    st["monitor"] = (4.8, -4.255, 1.0, 0.86, 0.5)
+                    st["monitor"] = DORM_MONITOR
                     st["keys"] = math.hypot(DORM_KEYS[0] - st["pos"][0], DORM_KEYS[1] - st["pos"][1])   # (its keyboard)
+                    st["under"] = ROOMS[key]["bed_y"] + 0.22                # (the underside of the loft over the desk)
                 return st
         if kind in ("game", "write", "class", "type") and key is None:
             return None
@@ -1009,7 +1013,8 @@ class ActMixin:
         J["asleep"] = asleep
         J["socks"] = tilt + toes
         # where the hips are on the bed and which way you face: from its edge (facing out) to its middle (facing the foot)
-        J["at"] = (0.62 * (1.0 - turn), -0.46 + 0.10 * (1.0 - turn) - 0.72 * (1.0 - self.me_k) * turn, math.pi / 2 * (1.0 - turn))
+        edge = st.get("bed_w", 1.7) / 2 - 0.23                  # (the hips 0.23 m in from the side of the bed)
+        J["at"] = (edge * (1.0 - turn), -0.46 + 0.10 * (1.0 - turn) - 0.72 * (1.0 - self.me_k) * turn, math.pi / 2 * (1.0 - turn))
         return J, []
 
     # ---------- running a scene (nthu3d/people.py draws it, nthu3d/ui.py shows its title and progress) ----------
@@ -1055,8 +1060,14 @@ class ActMixin:
             a.pop("yaw", None)                                  # (the camera keeps beside the runner)
         self.pl_pos, self.pl_head = tuple(st["pos"]), st["head"]
         offs, pitch, dist, off, ty = ACT_CAM[st["kind"]] if st["kind"] in ACT_CAM else ACT_CAM["phone"]
+        if st.get("bed_y"):                                     # (a loft bed under the ceiling: lower and nearer)
+            pitch, dist = min(pitch, 0.3), min(dist, 3.2)
+        elif st.get("under"):                                   # (a desk under a loft: from under it - its board, thinner
+            dist = min(dist, 3.2)                               #  than what view_blocked counts, would hide the desk)
+            pitch = min(pitch, math.asin(max(0.0, st["under"] - 0.12 - ty) / dist))
         off = st.get("aim", off)                                # (between you and who serves you)
         tx, tz = st["pos"][0] + math.sin(st["head"]) * off, st["pos"][1] + math.cos(st["head"]) * off
+        ty += st.get("bed_y", 0.0)                              # (a loft bed: look up there)
         if "yaw" not in a:                                      # the angle that keeps the camera inside the room
             a["yaw"] = st["head"] + offs[0]                     # - and sees you: no wall, post, curtain or shop sign in
             if self.inside:                                     #   between, not even in front of your head

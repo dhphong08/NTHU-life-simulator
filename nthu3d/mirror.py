@@ -23,10 +23,13 @@ from .humans import Look
 from .meshes import MAIN_MASK, MIRROR_MASK, MeshBuilder
 from .shaders import glass_shader
 
-# place -> (room, where you stand, the way you face = towards the mirror)
-MIRRORS = {"dorm": ("dorm", 3.1, 1.2, math.pi / 2), "create": ("dorm", 3.1, 1.2, math.pi / 2), "uniqlo": ("bigcity", 13.1, -6.0, math.pi / 2),
-           "salon": ("salon", SALON_SEAT[0], SALON_SEAT[1], math.pi)}
 VIEW_FAR, VIEW_NEAR = 3.1, 1.15                # metres from the camera to you: all of you / your face
+_DM = ROOMS["dorm"]["mirrors"][0]              # (Hsin Dorm's tall mirror on the wall: you stand facing it, as far off as the
+_DD = VIEW_FAR + 0.02                          #  camera goes - that stays in front of the glass and of what it hangs on)
+# place -> (room, where you stand, the way you face = towards the mirror)
+MIRRORS = {"dorm": ("dorm", _DM[0] + _DM[3] * _DD, _DM[2] + _DM[4] * _DD, math.atan2(-_DM[3], -_DM[4])),
+           "uniqlo": ("bigcity", 13.1, -6.0, math.pi / 2), "salon": ("salon", SALON_SEAT[0], SALON_SEAT[1], math.pi)}
+MIRRORS["create"] = MIRRORS["dorm"]
 SEE = 9.0                                      # how near a mirror you must be for it to show anything
 SIZE = (1280, 720)                             # of the picture in the glass
 
