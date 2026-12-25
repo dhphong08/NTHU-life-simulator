@@ -1,8 +1,8 @@
 """Cheng Kung Lake in 3D, after photos of the real one (its plan: nthu/lake.py).  The water and its stone edge are
 drawn with the ground (render_world); here: the island - a stone rim, lawn, a paved middle, three leafy trees, the
 hexagonal pavilion (dark posts, a dark roof that is white under its eaves, stone stools round a stone table) - the
-wooden bridge to it, the boardwalk with its light gold railings, the stone tables on pebbles, the landing stage on its
-white floats, the rocks and the bollard lamps.
+wooden bridge to it, the boardwalk with its light gold railings, the stone tables on pebbles, the rocks and the
+bollard lamps.
 """
 
 import math
@@ -32,7 +32,6 @@ def build_lake(app):
     _boardwalk(ch)
     for x, z in LK.TABLES:
         _table(ch, x, z)
-    _dock(ch)
     for i, a in enumerate(LK.ROCKS):                                     # rocks along the east shore
         x, z = LK.edge_pt(a, 0.2)
         r = 0.17 + 0.07 * ((i * 7) % 3)
@@ -188,23 +187,3 @@ def _table(ch, x, z):
         a = k * math.pi / 2 + 0.3
         sx, sz = x + 0.98 * math.cos(a), z + 0.98 * math.sin(a)
         m.prism(sx, sz, 0.2, 0.046, 0.4, STONE if k % 2 else STONE_L, n=8)
-
-
-def _dock(ch):
-    """The landing stage: planks on white floats, a little way out from the east shore."""
-    a, inn, ln, wd = LK.DOCK
-    ex, ez = LK.edge_pt(a)
-    dx, dz = LK.C[0] - ex, LK.C[1] - ez
-    k = math.hypot(dx, dz)
-    dx, dz = dx / k, dz / k
-    cx, cz = ex + dx * inn, ez + dz * inn
-    tx, tz = -dz, dx                                                     # (along the shore)
-    m = ch.at(cx, cz)
-    m.obox((cx - tx * ln / 2, 0.13, cz - tz * ln / 2), (cx + tx * ln / 2, 0.13, cz + tz * ln / 2), wd, 0.05,
-           f4(hexrgb("#a58a6a")))
-    for side in (-1, 1):
-        for i in range(4):
-            s = -ln / 2 + 0.3 + (ln - 0.6) * i / 3
-            fx, fz = cx + tx * s + dx * side * (wd / 2 - 0.25), cz + tz * s + dz * side * (wd / 2 - 0.25)
-            m.obox((fx - tx * 0.24, 0.08, fz - tz * 0.24), (fx + tx * 0.24, 0.08, fz + tz * 0.24), 0.46, 0.1,
-                   f4(hexrgb("#f2f2ee")))
