@@ -197,6 +197,40 @@ DORM_MONITOR = (_du(-1, 0.17), -DORM_D / 2 + SEAT_V, 0.56, 0.82, 0.31, math.pi /
 #                                                 how wide, its bottom, how high, the way it faces (east: nthu3d/people.monitor)
 
 
+STEP_V = (2.05, 2.5)                    # the steps up to a loft bed: from the wardrobe to the foot post (v, _loft_unit)
+STEP_CAB, STEP_RISE, STEP_DEEP = 0.43, 0.33, 0.2
+
+
+def _loft_steps(x, z, top, wood, wood_d):
+    """The steps up to a loft bed, after the photo: a stair cabinet between the wardrobe and the foot post, as deep as
+    the wardrobe.  A closed box at the bottom is the first step; above it three open treads - light boards between a
+    side panel against the wall and one on the room side whose top runs down from the wardrobe to the foot of the bed
+    under the front edges of the treads (in thin slices: a slope out of boxes).  You climb towards the wardrobe.
+    x(u), z(v): _loft_unit's metres from the side wall / the end wall -> the room's."""
+    v0, v1 = STEP_V
+    tread = "#dccfb6"
+    out = [_bx(x(0.35), z((v0 + v1) / 2), 0.6, v1 - v0, STEP_CAB - 0.03, wood),                  # the box ...
+           _bx(x(0.35), z((v0 + v1) / 2 + 0.015), 0.62, v1 - v0 + 0.03, 0.03, tread, STEP_CAB - 0.03, False),   # ... its top
+           _bx(x(0.06), z((v0 + v1) / 2), 0.02, v1 - v0, top - STEP_CAB, wood, STEP_CAB, False)]  # the panel by the wall
+    slope = (top - STEP_CAB) / (v1 - v0)                       # (how fast the front edges of the treads rise)
+
+    def nose(y):                                               # (v of the front edge of a tread whose top is at y)
+        return v1 - (y - STEP_CAB) / slope
+    for i in range(1, 4):                                      # the treads
+        y = STEP_CAB + STEP_RISE * i
+        f = nose(y)
+        b = max(v0, f - STEP_DEEP)
+        out.append(_bx(x(0.35), z((f + b) / 2), 0.56, f - b, 0.03, tread, y - 0.03, False))
+        out.append(_bx(x(0.35), z(f - 0.012), 0.56, 0.024, 0.05, wood_d, y - 0.08, False))     # (its nosing)
+    n = 15                                                     # the panel on the room side, its top 0.12 under the
+    for k in range(n):                                         # treads' front edges
+        a, b = v1 - (v1 - v0) * k / n, v1 - (v1 - v0) * (k + 1) / n
+        h = STEP_CAB + slope * (v1 - (a + b) / 2) - 0.12 - STEP_CAB
+        if h > 0.01:
+            out.append(_bx(x(0.64), z((a + b) / 2), 0.02, a - b, h, wood, STEP_CAB, False))
+    return out
+
+
 def _loft_unit(s, north, sheet, mine=False):
     """One student's corner of a Hsin Dorm room, after the photos: a loft bed along the side wall (s = -1 west, 1 east)
     over - from the end wall (north or south) on - a desk facing the wall with two shelves over it and a drawer unit
@@ -234,10 +268,7 @@ def _loft_unit(s, north, sheet, mine=False):
     # the wardrobe, its two doors to the room
     it += [_bx(x(0.35), z(1.65), 0.6, 0.8, top - 0.02, wood), _bx(x(0.652), z(1.65), 0.004, 0.012, top - 0.12, "#9a8a72", 0.05, False)]
     it += [_bx(x(0.665), z(1.65 + dv), 0.02, 0.02, 0.18, "#d8d8d4", 0.7, False) for dv in (-0.05, 0.05)]
-    # the steps up: each shorter than the one under it, the tall end by the wardrobe
-    for i in range(4):
-        ln = 0.45 - 0.1125 * i
-        it.append(_bx(x(0.35), z(2.05 + ln / 2), 0.6, ln, 0.36, wood if i % 2 == 0 else wood_d, i * 0.36))
+    it += _loft_steps(x, z, top, wood, wood_d)
     # the loft: its board, the mattress, the side of its frame, the posts and the rails
     mx, bz = x(0.05 + LOFT_W / 2), z(0.05 + LOFT_L / 2)
     it += [_bx(mx, bz, LOFT_W, LOFT_L, 0.06, wood, top, False), _bx(x(1.035), bz, 0.03, LOFT_L, 0.2, wood_d, LOFT_Y + 0.1, False)]
