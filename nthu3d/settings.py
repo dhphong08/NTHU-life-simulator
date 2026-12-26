@@ -150,7 +150,7 @@ class SettingsMixin:
         return lambda: self.open_guide(i, back)
 
     def offer_guide(self):
-        """The intro dialog of a new game: a How to play button right under Start; its Back returns to the intro."""
+        """The intro dialog of a new game: a How to play button; its Back returns to the intro."""
         m = self.modal
         if m:
             m["buttons"].append((tr("btn_guide"), lambda: self.open_guide(back=lambda: setattr(self, "modal", m)), True))

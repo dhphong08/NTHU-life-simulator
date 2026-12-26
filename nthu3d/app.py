@@ -9,6 +9,7 @@ The game's own code runs unchanged underneath, as mixins of App3D:
 and the nthu3d mixins draw it all and read the keyboard and mouse:
     render_world / render_interior / render_base / sky (the world, rooms, light)   people / buses / weather (what moves)
     ui / uimap / panel (HUD, map, menu)                                    controls (keys and mouse)
+    mainmenu (what the game opens with: Start, Load a saved game)
     arcade (the computer game of your dorm room - its rules: nthu.sim_arcade)
     penalty (penalties at the Sports Field - their rules: nthu.penalty)   fieldball (the ball on the field: nthu.fieldball)
     freethrow (free throws in the Gymnasium's basketball hall, its rims and nets - the rules: nthu.freethrow)
@@ -49,6 +50,7 @@ from .coords import U, cam_rotation, hfov
 from .fieldball import FieldBallUiMixin
 from . import fonts                                    # noqa: F401  (how Ursina's Text loads fonts - before the first text)
 from .freethrow import FreeThrowUiMixin
+from .mainmenu import MainMenuMixin
 from .mirror import MirrorMixin
 from .panel import PanelMixin
 from .penalty import PenaltyUiMixin
@@ -88,8 +90,8 @@ def _vsync_ok():
     return round(k) >= 1 and abs(k - round(k)) < 0.05
 
 
-class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, PenaltyUiMixin, FreeThrowUiMixin, FieldBallUiMixin,
-            MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
+class App3D(MainMenuMixin, SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeUiMixin, PenaltyUiMixin,
+            FreeThrowUiMixin, FieldBallUiMixin, MirrorMixin, PeopleMixin, BusMixin, WeatherMixin, InteriorMixin, WorldMixin,
             LightingMixin, SkyMixin, NpcMixin, VehicleMixin, DogMixin, FriendViewMixin, ActMixin, RideMixin, InteractMixin,
             LocationMixin, SaveMixin, Sim):
     def __init__(self, window_type="onscreen", size=(1200, 720)):
@@ -146,9 +148,11 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
         self.setup_people()
         self.setup_buses()
         self.setup_weather()
-        Sim.__init__(self)                             # -> reset(): the intro dialog, you start in your dorm room
+        Sim.__init__(self)                             # -> reset(): a new game is ready behind the main menu
         self.edges()
         self.make_ui()
+        self.make_main_menu()
+        self.open_main_menu()                          # (Start: reset() again - the intro dialog, in your dorm room)
         self.driver = Entity(name="driver", update=self.frame, input=self.on_input)
 
     def run(self):
@@ -161,6 +165,7 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
 
     # ---------- game hooks (as nthu/app.py) ----------
     def reset(self):
+        self.close_main_menu()                         # (you come from there: Start, or a saved game)
         self.anim, self.arrive_cb, self.inviter = None, None, None
         self.bus_vis, self._bike_last = None, None
         self.death, self.act = None, None
@@ -176,10 +181,11 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
         self.enter_building("dorm", fade=False)        # the game starts in your room
         self.shown_t = self.day * 24 + self.hour       # lighting starts exactly at the in-game time
         self._autosave_day = self.day                  # (the autosave: from the next morning on)
-        self.offer_guide()                             # (the intro dialog: Start, How to play,
-        self.offer_load()                              #  or continue a saved game)
+        self.offer_guide()                             # (the intro dialog: How to play)
 
     def tip(self, text, secs=3.2):
+        if self.main_menu:                             # (what happens in the street behind it is no news)
+            return
         Sim.tip(self, text, secs)
         self.toast = [text, secs]
 
@@ -302,7 +308,7 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
                 self.pl_phase += dt * (9 if mode == "walk" else 14)
         else:
             self.bus_vis = None
-            if self.seated is None and not self.act and self.fall_t <= 0:
+            if self.seated is None and not self.act and self.fall_t <= 0 and not self.main_menu:     # (its eye is in the air)
                 self.unstick()
             self.pl_pos = (self.walk_pos[0], self.walk_pos[1])
         if self.act:
@@ -411,8 +417,10 @@ class App3D(SettingsMixin, ControlsMixin, UiMixin, MapMixin, PanelMixin, ArcadeU
             self.world_root.set_shader_input("mist", m)
 
     def place_camera(self, dt):
-        """Your eyes (first person), the orbit camera of a scene, or the mirror you look into."""
+        """Your eyes (first person), the orbit camera of a scene, the mirror you look into - or the main menu's view."""
         c = self.cam
+        if self.main_menu:
+            return self.place_menu_camera()
         if self.mirror:
             return self.place_mirror_camera()
         if c.fp:

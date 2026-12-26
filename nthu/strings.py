@@ -10,6 +10,11 @@ S = {
     "intro3": "Your room has no power yet: buy an AC card ({ac} NTD) at Service Center 1, next to Hsin Dorm.",
     "intro4": "{k_move} = walk, mouse = look, {k_interact} = enter / use, {k_menu} = menu, {k_map} = map, Esc = Settings.",
     "intro5": 'New here? Press "How to play" below.',
+    "intro_go": "Click or press any key to continue",
+    # the main menu (nthu3d/mainmenu.py draws its letters itself: what its FONT has)
+    "mm_splash": "The bus won't wait!",
+    "mm_group": "Group 1 \u2013 Introduction to Programming (I)",
+    "mm_quit_q": "Do you really want to close the game?",
     "btn_start": "Start",
     "btn_guide": "How to play",
     "welcome": "You just arrived in Hsinchu. Sort out your paperwork first, then worry about studying!",

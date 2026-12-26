@@ -19,7 +19,8 @@ from .util import c8, mix, smooth
 
 SHADOWS, SHADOW_RES = True, 2048          # set SHADOWS = False on a very slow computer
 FOG_RANGE = (70.0, 260.0)                 # metres: where the fog starts / where everything is sky colour
-WEATHER_FOG = {"sunny": 0.0, "cloudy": 0.35, "lrain": 0.5, "hrain": 0.7, "wind": 0.2, "typhoon": 0.9}
+WEATHER_FOG = {"sunny": 0.0, "cloudy": 0.35, "lrain": 0.5, "hrain": 0.7, "wind": 0.2, "typhoon": 0.9,
+               "menu": 0.0}                 # (the main menu's own weather)
 INDOOR_TINT, INDOOR_SUN = (1.0, 0.98, 0.92), (0.28, 0.9, 0.33)   # (RenderBaseMixin.indoor_light of the pygame version)
 
 

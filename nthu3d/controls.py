@@ -6,6 +6,7 @@
     T ......... your timetable
     Space ..... jump (on a trip: skip it)                    Ctrl .... sit down / stand up
     Tab ....... map                                          Esc ..... settings / close  0-9 ..... quiz cheat code (fixed)
+    In the main menu (mainmenu.py): the mouse, or the arrow keys / W / S / Tab and Enter / Space; Esc: quit the game?
     In the computer game (Blue Magpie, arcade.py): Space (the jump key) / W / Up / a click flap, Esc stops playing.
     At penalties (penalty.py): the mouse / the walking keys aim, hold the click or the jump key and let go to shoot.
     Free throws (freethrow.py): the same.  The ball on the Sports Field (fieldball.py): walk into it to dribble;
@@ -35,6 +36,8 @@ from .coords import ground_axes
 
 MOUSE_YAW, MOUSE_PITCH = 3.6, 2.88       # radians per screen height = 0.005 / 0.004 rad per pixel at 720 px, as before
 DRAG = 6.0 / 720.0                       # a press that moves further than 6 px is a drag (look), not a click
+ANY_KEY_AFTER = 0.6                      # a dialog that any key closes listens this long after it came up (seconds)
+NO_KEYS = ("shift", "control", "alt", "lwin", "rwin", "lmeta", "rmeta", "print_screen", "caps_lock", "num_lock", "scroll_lock")
 VEH_BODY = {"bus": (BUS_HW, BUS_HD), "bike": (0.35, BIKE_HL)}   # (half width, half length) of the models, metres
 
 
@@ -52,6 +55,10 @@ class ControlsMixin:
             return
         if self.modal and self.modal.get("kind") == "keycap":      # Settings -> Controls waits for a new key
             return self.capture_key(key)
+        if self.modal and self.modal.get("kind") == "mainmenu":    # the main menu: the arrow keys, Enter, Esc
+            return self.main_menu_key(key)
+        if self.modal and self.modal.get("any_key"):               # the intro of a new game: any key or click goes on
+            return self.any_key(key)
         if self.modal and self.modal.get("kind") == "arcade":      # the computer game: flap, or Esc to stop
             return self.arcade_key(key)
         if self.modal and self.modal.get("kind") == "penalty":     # penalties: load the kick, shoot, or Esc to stop
@@ -120,6 +127,17 @@ class ControlsMixin:
             self.cam.fov_k = min(2.2, self.cam.fov_k * 1.1)      # narrower field of view = zoom in
         elif key == "scroll down":
             self.cam.fov_k = max(0.75, self.cam.fov_k / 1.1)
+
+    def any_key(self, key):
+        """A dialog that any key or click closes (m["any_key"]: what comes then).  Not one that was meant for what was
+        there before it (the double click on Start), a click on one of its buttons, the wheel, a key let go, nor the
+        keys of Windows (Alt + Tab, a picture of the screen)."""
+        m = self.modal
+        if (self.clock_t - m.get("since", self.clock_t) < ANY_KEY_AFTER or key.endswith(" up") or "scroll" in key
+                or key == "double click" or key.split(" ")[-1] in NO_KEYS or ("mouse" in key and mouse.hovered_entity)):
+            return
+        self.modal = None
+        m["any_key"]()
 
     def _busy(self):
         return self.modal or self.show_map or self.anim or self.act or self.over or self.fall_t > 0

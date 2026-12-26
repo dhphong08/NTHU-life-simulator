@@ -277,15 +277,7 @@ class SaveMixin:
             self.modal = None
             self.tip(tr("sv_bad"), 5.0)
 
-    # ---------- where the game offers a load ----------
-    def offer_load(self):
-        """The intro dialog of a new game: a button to continue a saved game instead (greyed out while there is none)."""
-        m = self.modal
-        if m:
-            m["buttons"].append((tr("btn_load_game"),
-                                 lambda: self.open_saves("load", back=lambda: setattr(self, "modal", m), confirm=False),
-                                 self.any_save()))
-
+    # ---------- where the game offers a load (the main menu too: nthu3d/mainmenu.py) ----------
     def end_buttons(self):
         """GAME OVER, deported or the end of the semester: Play again, Load a saved game, Quit."""
         btns = list(super().end_buttons())

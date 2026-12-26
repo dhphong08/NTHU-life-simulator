@@ -25,7 +25,8 @@ SKY_R = 900.0
 # weather -> clouds: how much they cover (0 .. 1), how dark they are (0 white .. 1 rain), how fast they drift, haze (what
 # it swallows of the sun, the moon and the stars on top of the clouds)
 SKY = {"sunny": (0.30, 0.0, 0.5, 0.0), "cloudy": (0.72, 0.28, 0.7, 0.10), "lrain": (0.94, 0.70, 0.9, 0.80),
-       "hrain": (1.0, 0.95, 1.4, 1.0), "wind": (0.40, 0.06, 5.0, 0.0), "typhoon": (1.0, 1.15, 5.5, 1.0)}
+       "hrain": (1.0, 0.95, 1.4, 1.0), "wind": (0.40, 0.06, 5.0, 0.0), "typhoon": (1.0, 1.15, 5.5, 1.0),
+       "menu": (0.55, 0.40, 0.5, 0.3)}      # (the main menu's own: a sunset between rain clouds)
 WIND = (0.8, 0.6)                           # the way they drift (as the leaves: weather.WIND; game x, z)
 DRIFT, DRIFT_H = 0.0016, 0.03               # ... pictures a second (x the speed) / an hour of game time (a sleep: other clouds)
 SUNRISE, SUNSET = 5.75, 18.5                # (the sky is at its reddest at 06:00 and 18:30: render_base.update_light)

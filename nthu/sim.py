@@ -90,8 +90,8 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
         self.cheat_armed = False
         self.roll_weather()
         self.say(tr("welcome"))
-        self.info(tr("intro_title"), [tr("intro1"), tr("intro2"), tr("intro3", ac=COST_AC), tr("intro4"), tr("intro5")],
-                  tr("btn_start"), then=self.open_creator)
+        self.modal = dict(title=tr("intro_title"), buttons=[], foot=tr("intro_go"), any_key=self.open_creator,
+                          lines=[tr("intro1"), tr("intro2"), tr("intro3", ac=COST_AC), tr("intro4"), tr("intro5")])
 
     # ---------- utilities ----------
     def say(self, t):

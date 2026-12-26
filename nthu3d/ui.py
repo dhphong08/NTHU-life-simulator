@@ -1128,8 +1128,8 @@ class UiMixin:
     # ================= dialogs (port of draw_modal) =================
     def update_dialog(self):
         m = self.modal
-        if m is None or m.get("kind") in ("arcade", "penalty", "freethrow"):   # (the computer game, penalties, free
-        #                                                                          throws: their own screens)
+        if m is None or m.get("kind") in ("mainmenu", "arcade", "penalty", "freethrow"):     # (the main menu, the computer
+        #                                                                      game, penalties, free throws: their own screens)
             if self._modal_ui is not None:
                 destroy(self._modal_ui)
                 self._modal_ui, self._modal_key = None, None
@@ -1142,6 +1142,7 @@ class UiMixin:
             if self._modal_ui is not None:
                 destroy(self._modal_ui)
             self._modal_ui = self.build_dialog(m)
+            m.setdefault("since", self.clock_t)                      # (on the screen since then: controls.any_key)
 
     def dialog_lines(self, texts):
         """The lines of text a dialog shows for these sentences (wrapped to its width)."""
@@ -1150,9 +1151,9 @@ class UiMixin:
     def build_dialog(self, m):
         """m: title, lines, buttons [(label, fn, enabled)] in `cols` columns - or `sections` [(heading or None,
         buttons, cols)]: groups of buttons, each with its own heading and number of columns (the Settings).
-        min_lines: room for at least that many lines of text (the pages of How to play keep one size).  A dialog taller
-        than the screen (the longest pages of How to play) is shrunk to fit: its top lines and its bottom buttons used to
-        be off the screen, out of reach of the mouse."""
+        min_lines: room for at least that many lines of text (the pages of How to play keep one size).  foot: a line under
+        the buttons (the intro of a new game: how to go on).  A dialog taller than the screen (the longest pages of How to
+        play) is shrunk to fit: its top lines and its bottom buttons used to be off the screen, out of reach of the mouse."""
         outer = Entity(parent=camera.ui, z=-2)
         dock = m.get("dock") == "right"                              # (beside what it is about - the mirror: a narrower
         if not dock:                                                 #  dialog at the right edge, the world not dimmed)
@@ -1164,7 +1165,7 @@ class UiMixin:
         rows = sum(math.ceil(len(b) / c) for _h, b, c in secs)
         heads = sum(1 for h, _b, _c in secs if h)
         n_lines = max(len(lines), m.get("min_lines", 0))
-        bh = (74 + 22 * n_lines + 42 * rows + 26 * heads + 14) * PX
+        bh = (74 + 22 * n_lines + 42 * rows + 26 * heads + 14 + (30 if m.get("foot") else 0)) * PX
         root = Entity(parent=outer, scale=min(1.0, (1.0 - 16 * PX) / bh))    # (the screen is 1 unit high)
         if dock:
             root.x = window.aspect_ratio / 2 - bw * root.scale_x / 2 - 18 * PX
@@ -1198,6 +1199,9 @@ class UiMixin:
                 self._button(root, label, fn, ok, (cx, cy), (cw, 34 * PX), btn_colors.get(i0 + i))
             y -= math.ceil(len(bts) / cols) * 42 * PX
             i0 += len(bts)
+        if m.get("foot"):
+            Text(parent=root, text=m["foot"], position=(0, y - 6 * PX), origin=(0, 0.5), z=-0.03, scale=LINE_S,
+                 color=color.rgb32(255, 230, 140))
         for e in root.children:
             if not isinstance(e, Button):
                 e.ignore = True

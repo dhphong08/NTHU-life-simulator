@@ -316,7 +316,8 @@ S_EXTRA = {
         "• GAME OVER: no ARC card by day {n_arc} (you are deported), or run over by a bus.\n"
         "• First steps: buy an AC card at Service Center 1, right next to Hsin Dorm, so your desk and computer have "
         "power. Then do the quests (see Quests).\n"
-        "• Settings > Save game: 3 slots, and an autosave every morning."),
+        "• Settings > Save game: 3 slots, and an autosave every morning. To carry on later: Load a saved game in the main "
+        "menu, or Settings > Load game."),
     "gd_tab_controls": "Controls",
     "gd_controls": (
         "These are your keys now - change them in Settings > Change keys...\n"
