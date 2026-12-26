@@ -210,6 +210,9 @@ INK = (200, 40, 46)
 STEEL, IRON, RED = (205, 208, 215), (60, 60, 66), (200, 55, 50)
 DUMBBELL = [("bar", (-0.13, 0.0, 0.0), (0.13, 0.0, 0.0), 0.028, STEEL)] + \
            [("bar", (k * a, 0.0, 0.0), (k * b, 0.0, 0.0), w, col) for k in (-1, 1) for a, b, w, col in ((0.0635, 0.084, 0.09, IRON), (0.084, 0.126, 0.12, RED))]
+# a table tennis bat in the same space: the grip, the blade on the side of the thumb, red ahead and black behind
+PADDLE = [("bar", (-0.05, 0.0, 0.0), (0.065, 0.0, 0.0), 0.028, (150, 100, 60)),
+          ("bar", (0.13, 0.0, 0.0), (0.13, 0.008, 0.0), 0.155, (200, 40, 40)), ("bar", (0.13, -0.008, 0.0), (0.13, 0.0, 0.0), 0.155, (34, 34, 38))]
 
 
 def paper_bag(w, h, col):
@@ -224,6 +227,21 @@ def paper_bag(w, h, col):
 
 
 BAGS = paper_bag(0.32, 0.36, (222, 90, 150)), paper_bag(0.34, 0.40, (70, 160, 220))
+
+
+def hymn_book(c, half, k):
+    """An open book, its middle at c, its sides `half` from there (in the hands: pose_pray), the far edge a little up: a
+    red cover, two pages, lines on them.  k: how big you are (the props' places come nearer by it, their widths do not)."""
+    d, n = (0.0, 0.208, 0.978), (0.0, 0.978, -0.208)            # (up the page, out of it)
+
+    def slab(x, w, low, high, near, far, col):
+        p, q = (v_add(v_add(v_add(c, (1.0, 0.0, 0.0), x), n, 0.5 * (low + high)), d, e) for e in (near, far))
+        return ("ob", p, q, w * k, high - low, col)
+    out = [slab(0.0, 2.0 * half, -0.007, -0.003, -0.105, 0.105, (112, 30, 38))]
+    for x in (-0.5 * half, 0.5 * half):
+        out.append(slab(x, half - 0.012, -0.003, 0.007, -0.099, 0.099, (244, 240, 226)))
+        out += [slab(x, half - 0.044, 0.006, 0.008, 0.0675 - 0.034 * i, 0.0725 - 0.034 * i, (150, 146, 138)) for i in range(5)]
+    return out
 
 
 def span(u, a, b):
@@ -559,18 +577,21 @@ class ActMixin:
         R, TY = (st["keys"] - 0.32 if "keys" in st else st["reach"] - NEAR_TABLE), st["top_y"]     # (the desk's own keyboard)
         win = u > 0.86
         hit = 0.014 * math.sin(t * 19.0)
-        mx = -0.42 * self.me_k ** 3                             # (where the mouse is: within reach of shorter arms)
-        if win:                                                 # victory!
+        mt = t * min(1.0, 0.86 / max(u, 0.01))                  # (the hand moves the mouse until he wins, within reach of
+        mx = -0.42 * self.me_k ** 3 + 0.04 * math.sin(mt * 2.3)     #  shorter arms too)
+        mz = R + 0.32 + 0.035 * math.cos(mt * 2.9)
+        if win:                                                 # victory! both fists, beside the head: the loft bed is over it
             w = 0.5 + 0.5 * math.sin(t * 9.0)
             J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=-0.12, nod=-0.25, mouth=1.0,
-                          arms=(("fk", 2.7 + 0.3 * w, 0.4, 0.2), ("fk", 2.7 + 0.3 * (1 - w), 0.4, 0.2)), legs=sit_legs(0.5))
+                          arms=(("bend", 0.75 + 0.35 * w, 0.45, 1.95 - 0.25 * w), ("bend", 1.10 - 0.35 * w, 0.45, 1.70 + 0.25 * w)), legs=sit_legs(0.5))
+            J["held"] = (), ()
         else:
             lean, nod = 0.34 + 0.05 * math.sin(t * 2.7) + self.stoop, 0.12 + 0.07 * math.sin(t * 3.1)
             lh = (0.22, TY + 0.09 + hit, R + 0.30)
-            rh = (mx + 0.05 * math.sin(t * 2.3), TY + 0.09, R + 0.34 + 0.05 * math.cos(t * 2.9))
+            rh = (mx, TY + 0.09, mz)
             J = make_pose(hip=(0.0, st["seat_h"] + 0.12, 0.0), lean=lean, nod=nod, mouth=0.5 + 0.5 * math.sin(t * 4.0),
                           arms=(("at", lh, (0.5, -1.0, -0.3)), ("at", rh, (-0.5, -1.0, -0.3))), legs=sit_legs(0.5))
-        props = [("egg", mx, TY + 0.012, R + 0.34, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
+        props = [("egg", mx, TY + 0.012, mz + 0.03, 0.065, 0.045, 0.115, (60, 60, 70))]          # mouse
         if "keys" not in st:
             props.append(("box", 0.12, R + 0.32, 0.46, 0.15, 0.025, TY, (40, 40, 48)))      # keyboard
         return J, props
@@ -636,7 +657,7 @@ class ActMixin:
         k = smooth(min(cyc, 1.0 - cyc) * 2.0)
         J0 = make_pose(lean=0.1, nod=0.1)
         mouth = at_mouth(J0)
-        rest = kk(-0.3, 0.95, 0.35)
+        rest = kk(-0.27, 1.08, 0.34)
         tgt = (rest[0] + (mouth[0] - rest[0]) * k, rest[1] + (mouth[1] - rest[1]) * k, rest[2] + (mouth[2] - rest[2]) * k)
         J = make_pose(lean=0.1, nod=0.1, mouth=1.0 if 0.35 < k < 0.8 else 0.0, eyes=0.0 if u > 0.9 else 1.0,
                       arms=(("ik", kk(0.3, 1.0, 0.3), (0.5, -1.0, -0.2)), ("ik", tgt, (-0.5, -1.0, -0.2))))
@@ -659,15 +680,13 @@ class ActMixin:
         fy = 0.05 + (FOOT_Y * K - 0.05) * up
         bow = smooth((cyc - 0.55) * 4.0) * (1.0 - smooth((cyc - 0.85) * 6.0)) * (1.0 - up)
         legs = tuple((("ik", (s * 0.2 * KW, fy, fz), (0.0, 0.3, 1.0))) for s in (1, -1))
-        hy = hipy + (0.30 - 0.06 * up) * K                      # (the hands, folded / holding the book)
-        J = make_pose(hip=(0.0, hipy, hz), lean=0.05 + 0.18 * bow + 0.45 * up * (1.0 - up), nod=0.15 + 0.55 * bow,
+        hx, hy, hd = mix3((0.07 * K, hipy + 0.30 * K, 0.38 * K), (0.197, 1.34, 0.32), up)     # (the hands: folded / at the book's sides)
+        out, palm = 0.5 * (1.0 - up), None if up == 0.0 else 0.7 - 1.1 * up                 # (the elbows; the thumbs up)
+        J = make_pose(hip=(0.0, hipy, hz), lean=0.05 + 0.18 * bow + 0.45 * up * (1.0 - up), nod=0.15 + 0.55 * bow + 0.27 * up,
                       eyes=0.0 if bow > 0.3 else 1.0, mouth=(0.5 + 0.5 * math.sin(t * 7.0)) if stand else 0.0,
-                      arms=(("ik", (0.07 * K, hy, hz + 0.38 * K), (0.5, -1.0, -0.2)),
-                            ("ik", (-0.07 * K, hy, hz + 0.38 * K), (-0.5, -1.0, -0.2))), legs=legs)
-        props = []
-        if stand:
-            props.append(("box", 0.0, hz + 0.55 * K, 0.26 * K, 0.08 * K, 0.34 * K, hy - 0.17 * K, (30, 28, 34)))   # a hymn book
-        return J, props
+                      arms=(("ik", (hx, hy, hz + hd), (out, -1.0, -0.2)), ("ik", (-hx, hy, hz + hd), (-out, -1.0, -0.2))),
+                      legs=legs, palm=(palm, palm))
+        return J, hymn_book((0.0, hy + 0.093 - 0.17 * (1.0 - self.me_k), hz + hd + 0.02), hx - 0.047, self.me_k) if stand else []
 
     def pose_work(self, st, t, u):
         R, TY = st["reach"], st["top_y"]
@@ -739,7 +758,7 @@ class ActMixin:
         ph = (t / 2.4) % 1.0
         ext = math.sin(min(1.0, ph / 0.55) * math.pi) if ph < 0.55 else 0.0     # show the notes, take them back
         listen = 1.0 - ext
-        hand = kk(0.04, 1.08 + 0.06 * ext, 0.30 + 0.24 * ext)
+        hand = kk(0.02, 1.10 + 0.09 * ext, 0.30 + 0.15 * ext)
         J = make_pose(lean=0.04 + 0.06 * ext, nod=0.12 + 0.14 * listen * max(0.0, math.sin(t * 3.2)),
                       mouth=0.6 if ext > 0.3 and (t % 0.5) < 0.25 else 0.0,
                       arms=(("ik", kk(0.24, 1.0, 0.26), (0.5, -1.0, -0.3)), ("ik", hand, (-0.5, -1.0, -0.3))))
@@ -760,12 +779,12 @@ class ActMixin:
         k = smooth(ph * 2.2) * (1.0 - smooth((ph - 0.55) * 3.0))
         J0 = make_pose(lean=0.0, nod=-0.35 * k)
         mouth = at_mouth(J0)
-        rest = kk(-0.3, 1.0, 0.3)
+        rest = kk(-0.27, 1.08, 0.3)
         tgt = (rest[0] + (mouth[0] - rest[0]) * k, rest[1] + (mouth[1] - rest[1]) * k, rest[2] + (mouth[2] - rest[2]) * k)
         J = make_pose(lean=0.0, nod=-0.35 * k, mouth=1.0 if k > 0.7 else 0.0, eyes=0.0 if k > 0.8 else 1.0,
-                      arms=(("ik", kk(0.3, 1.0, 0.3), (0.5, -1.0, -0.2)), ("ik", tgt, (-0.5, -1.0, -0.2))))
+                      arms=(("ik", kk(0.27, 1.08, 0.3), (0.5, -1.0, -0.2)), ("ik", tgt, (-0.5, -1.0, -0.2))))
         props = [("cyl", tgt[0], tgt[2] + 0.04 * K, 0.075, 0.11, tgt[1] - 0.055, (225, 238, 245)),
-                 ("cyl", 0.3 * K, 0.32 * K, 0.06, 0.09, 0.92 * K, (230, 90, 90)), ("cyl", 0.3 * K, 0.32 * K, 0.045, 0.025, 0.92 * K + 0.09, (245, 245, 245))]
+                 ("cyl", 0.27 * K, 0.32 * K, 0.06, 0.09, 1.0 * K, (230, 90, 90)), ("cyl", 0.27 * K, 0.32 * K, 0.045, 0.025, 1.0 * K + 0.09, (245, 245, 245))]
         return J, props
 
     def pose_bench(self, st, t, u):
@@ -785,14 +804,14 @@ class ActMixin:
         if yawn:
             J = make_pose(lean=-0.05, nod=-0.2, mouth=1.0, eyes=0.0, arms=(("fk", 2.9, 0.3, 0.3), ("fk", 2.9, 0.3, 0.3)))
             return J, []
-        J = make_pose(lean=0.06, nod=0.42, arms=(("ik", kk(0.3, 1.0, 0.25), (0.5, -1.0, -0.2)), ("ik", kk(0.1, 1.3, 0.4), (-0.5, -1.0, -0.2))))
-        props = [("box", 0.1 * K, 0.44 * K, 0.08 * K, 0.04 * K, 0.14 * K, 1.26 * K, (30, 34, 44))]      # the phone
+        J = make_pose(lean=0.03, nod=0.46, arms=(("fk", 0.04, 0.07, 0.25), ("ik", (-0.06, 1.20, 0.30), (-0.6, -1.0, -0.2))), palm=(None, -0.5))
+        props = [("ob", (-0.05, 1.173, 0.293), (-0.05, 1.297, 0.377), 0.075, 0.012, (30, 34, 44))]      # the phone, in the hand as everybody holds it
         return J, props
 
     def pose_exercise(self, st, t, u):
         """Dribbling a basketball."""
         ph = t * 4.2
-        by = 0.14 + (0.66 * K - 0.04) * abs(math.cos(ph))      # the ball bounces between the floor and his hand
+        by = 0.14 + (0.66 * K - 0.04 + 0.4 * (1.0 - self.me_k)) * abs(math.cos(ph))      # the ball bounces between the floor and his hand
         hop = 0.03 * abs(math.sin(ph))
         J = make_pose(hip=(0.0, STAND_HIP - 0.04 * K + hop, 0.0), lean=0.14, nod=0.1, mouth=0.5 + 0.5 * math.sin(t * 2.0),
                       arms=(("fk", 0.5, 0.9 + 0.2 * math.sin(ph), 0.2), ("ik", (-0.34 * K, by + 0.14, 0.46 * K), (-0.5, -1.0, -0.2))),
@@ -834,16 +853,13 @@ class ActMixin:
         ph = (t * 0.8) % 1.0
         tri = 1.0 - abs(1.0 - 2.0 * ph)                         # 0: on his paddle -> 1: at the far end -> 0
         swing = max(0.0, 1.0 - tri * 5.0)                       # the stroke, as the ball comes back
-        hand = (-0.30 * K + 0.22 * K * swing, 0.95, 0.30 * K + 0.18 * K * swing)
-        J = make_pose(hip=(0.0, STAND_HIP - 0.05, 0.0), lean=0.22, nod=0.25, turn=-0.25 + 0.3 * swing,
+        hand = (-0.27 + 0.17 * swing, 1.06, 0.31 + 0.15 * swing)
+        J = make_pose(hip=(0.0, STAND_HIP - 0.05, 0.0), lean=0.22, nod=0.25, turn=-0.25 + 0.3 * swing, palm=(None, -0.2),
                       arms=(("ik", kk(0.22, 1.0, 0.3), (0.5, -1.0, -0.3)), ("at", hand, (-0.5, -1.0, -0.2))),
                       legs=((("ik", kf(0.26, 0.04, 0.12), (0.0, 0.3, 1.0))), (("ik", kf(-0.26, 0.04, -0.08), (0.0, 0.3, 1.0)))))
-        bx, bz, by = hand[0] * (1.0 - tri), hand[2] + 0.1 + (3.3 - hand[2]) * tri, 0.86 + 0.3 * math.sin(tri * math.pi)
-        py = hand[1] + 0.09
-        props = [("bar", (hand[0] - 0.01, py, hand[2] + 0.078), (hand[0] - 0.01, py, hand[2] + 0.094), 0.155, (200, 40, 40)),   # the paddle
-                 ("bar", (hand[0] - 0.01, hand[1] - 0.05, hand[2] + 0.05), (hand[0] - 0.01, hand[1] + 0.03, hand[2] + 0.085), 0.028, (150, 100, 60)),
-                 ("ball", bx, bz, 0.045, by, (250, 250, 250))]                                     # the ball
-        return J, props
+        J["held"] = None, PADDLE
+        bx, by, bz = mix3((-0.015, 1.142, 0.50), (0.0, 0.86, 3.4), tri)                    # (the ball: from the middle of the blade)
+        return J, [("ball", bx, bz, 0.045, by + 0.25 * math.sin(tri * math.pi), (250, 250, 250))]
 
     def pose_lift(self, st, t, u):
         """The fitness room: hammer curls.  The elbows stay at the sides, the forearms swing up to the shoulders and down

@@ -339,7 +339,7 @@ void main() {
     float cs = cos(a.a), sn = sin(a.a);
     vec4 pos = vec4(a.x + p.x * cs + p.z * sn, a.y + p.y, -(a.z - p.x * sn + p.z * cs), 1.0);
     vec3 nrm = normalize(vec3(m.x * cs + m.z * sn, m.y, -(-m.x * sn + m.z * cs)));
-    if (slot == 1) {                                        // (the lower end of a top: a little nearer to the eye, or the trousers under it come through)
+    if (slot == 1 && c5.a < 0.5) {                          // (the lower end of a top: a little nearer to the eye, or the trousers under it come through)
         vec3 e = (p3d_ModelViewMatrixInverse * vec4(0.0, 0.0, 0.0, 1.0)).xyz - pos.xyz;
         pos.xyz += e * (0.02 / max(length(e), 0.1)) * clamp((1.16 - p3d_Vertex.y * 1.657 / rest[4].y) / 0.06, 0.0, 1.0);
     }
