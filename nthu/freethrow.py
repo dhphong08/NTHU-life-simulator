@@ -357,7 +357,4 @@ class FreeThrowMixin:
         """The shots are over: the hour passes, the baskets take the stress away; it counts as a sport of today."""
         n = self.ft.baskets if self.ft else 0
         self.ft, self.modal = None, None
-        self.sports_today.add("gym_ft")
-        self.say(tr("ft_say", g=n, n=FT_SHOTS))
-        self.pe_attend()                               # (only when PE class is on)
-        self.do(FT_HOURS, -FT_STAM, -self.ft_relief(n))
+        self.sport_over("gym_ft", tr("ft_say", g=n, n=FT_SHOTS), FT_HOURS, FT_STAM, self.ft_relief(n))

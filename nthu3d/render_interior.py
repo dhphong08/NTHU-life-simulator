@@ -174,6 +174,11 @@ class InteriorMixin:
             guard.box(cor, y0, y0 + h)
         for p0, p1, th, col in r.get("rails", ()):                    # thin bars, sloping ones too (Long Ka's stair rail)
             solid.obox(p0, p1, th, th, f4(hexrgb(col)))
+
+        def rods(b, bars):                                            # round bars: dumbbells, barbells
+            for p0, p1, th, col in bars:
+                b.rod(p0, p1, th, th, f4(hexrgb(col)), n=10 if th < 0.07 else 18)
+        rods(solid, r["rods"])
         for x, z, ww, dd, h, col, y0, _sol in r.get("glows", ()):        # lamps (the church's chandeliers)
             glow.box(x, z, ww, dd, h, f4(hexrgb(col)), y0=y0)
         by, bw = r["bed_y"], r["bed_w"]                               # (a loft bed: higher, narrower)
@@ -226,6 +231,11 @@ class InteriorMixin:
             e = b.entity(root, world_shader, name="shutter")
             e.enabled = False
             room["shutters"].append((place, e))
+        room["away"] = []                                            # what is in your hands while a scene of that kind plays
+        for kind, bars in r["away"].items():
+            b = MeshBuilder()
+            rods(b, bars)
+            room["away"].append((kind, b.entity(root, world_shader, name="away")))
         self.rooms[key] = room
         return room
 
@@ -301,6 +311,10 @@ class InteriorMixin:
         for x, z, e in room["blankets"]:                         # (made, but for the one you sleep in)
             mine = st and st["kind"] == "sleep" and st["pos"] == (x, z)
             e.drape(self.bed_cover(st, self.act["t"], self.act["dur"]) if mine else MADE)
+        for kind, e in room["away"]:
+            there = not (st and st["kind"] == kind)
+            if e.enabled != there:
+                e.enabled = there
         for place, e in room["shutters"]:
             shut = bool(self.shut_why(place))
             if e.enabled != shut:

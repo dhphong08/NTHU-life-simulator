@@ -3,11 +3,11 @@
 import math
 import random
 
-from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, DORM_KEYS_D, DORM_MONITOR, int_free, LIB_STUDY, ROOMS
+from .interiors import CHURCH_MY_SEAT, CHURCH_PEW_Y, DORM_KEYS, DORM_KEYS_D, DORM_MONITOR, dumbbell, int_free, LIB_STUDY, ROOMS
 from .rig import FOOT_Y, HEAD_S, PEOPLE_K, SIT_HIP, STAND_HIP, WIDTH_K, make_pose, resize, v_add, v_sub, v_unit
 from .social import FRIENDS
 from .sportsfield import lane_point, lane_s
-from .util import smooth
+from .util import hexrgb, smooth
 from .world import BENCH_SEAT_Y, BENCHES
 
 
@@ -205,11 +205,9 @@ PALM = 0.08, 0.16                               # a hand on something lying flat
 STAMP = (0.105, 0.06)                           # the stamp: its height (base, handle, knob), the width of its base
 SPOON = 0.13                                    # from the grip of a hand (where its arm reaches) to the bowl of its spoon
 INK = (200, 40, 46)
-# a dumbbell in the space of a closed hand (nthu3d/humans.py hands(): along the bar towards the thumb, ahead, out of the
-# back of the hand): the bar, a collar and a weight at each end - the bar's free part is just wider than a hand
-STEEL, IRON, RED = (205, 208, 215), (60, 60, 66), (200, 55, 50)
-DUMBBELL = [("bar", (-0.13, 0.0, 0.0), (0.13, 0.0, 0.0), 0.028, STEEL)] + \
-           [("bar", (k * a, 0.0, 0.0), (k * b, 0.0, 0.0), w, col) for k in (-1, 1) for a, b, w, col in ((0.0635, 0.084, 0.09, IRON), (0.084, 0.126, 0.12, RED))]
+# a dumbbell (one of the rack's: interiors.dumbbell) in the space of a closed hand (nthu3d/humans.py hands(): along the bar
+# towards the thumb, ahead, out of the back of the hand)
+DUMBBELL = [("bar", (a, 0.0, 0.0), (b, 0.0, 0.0), w, hexrgb(col)) for a, b, w, col in dumbbell()]
 # a table tennis bat in the same space: the grip, the blade on the side of the thumb, red ahead and black behind
 PADDLE = [("bar", (-0.05, 0.0, 0.0), (0.065, 0.0, 0.0), 0.028, (150, 100, 60)),
           ("bar", (0.13, 0.0, 0.0), (0.13, 0.008, 0.0), 0.155, (200, 40, 40)), ("bar", (0.13, -0.008, 0.0), (0.13, 0.0, 0.0), 0.155, (34, 34, 38))]
@@ -1061,6 +1059,7 @@ class ActMixin:
         inside0, day0 = self.inside, self.day
         t0 = self.shown_t if self.shown_t is not None else self.day * 24 + self.hour
         snap = dict(stamina=self.stamina, stress=self.stress, money=self.money, study=self.study)
+        toast0 = self.toast
         self.modal = None
         self._starting = True
         try:
@@ -1071,11 +1070,14 @@ class ActMixin:
         if self.over or self.inside != inside0 or (self.day != day0 and stage["kind"] != "sleep"):
             self.modal = stash
             return
+        later = None
+        if self.toast is not toast0 and not stash:              # (what it says comes up when the scene is over - at once
+            later, self.toast = self.toast, None                #  when a dialog follows, which would hide it)
         c = self.cam
         stage["dur"], stage["tag"] = ACT_DUR.get(tag, 4.0), tag
         self.act = dict(stage=stage, t=0.0, dur=ACT_DUR.get(tag, 4.0), t0=t0, t1=self.day * 24 + self.hour, stash=stash, snap=snap,
                         cam=(c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow), seed=random.random() * 7.0,
-                        tag=tag, days=(day0, self.day),
+                        tag=tag, days=(day0, self.day), toast=later,
                         title=ACT_TAG_TITLE.get(tag) or ACT_TITLE.get(stage["kind"], ACT_TITLE["phone"]))
         c.fp, c.follow, c.dist_min = False, False, 2.6
         self.prompt = None
@@ -1144,6 +1146,8 @@ class ActMixin:
         if c.fp and not self.inside:
             self.pl_head = c.fyaw + math.pi
         self.modal = a["stash"]
+        if a["toast"]:
+            self.toast = a["toast"]
 
     def dv(self, name):
         """The number shown in the side panel: it eases to its new value while a scene plays."""

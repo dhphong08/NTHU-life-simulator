@@ -15,6 +15,20 @@ def _bx(x, z, w, d, h, col, y0=0.0, solid=True):
     return (x, z, w, d, h, col, y0, solid)
 
 
+STEEL, IRON, RED = "#cdd0d7", "#3c3c42", "#c83732"               # (weights: their bars, collars, plates)
+
+
+def dumbbell(head=0.12, thick=0.042):
+    """A dumbbell as round bars along its own axis [(from, to, how big across, colour)], 0 = the middle of its grip: the
+    bar, a collar and a weight (head across, thick) at each end - the bar's free part is just wider than a hand.  The
+    one of this size is in your hands in the fitness room (activities.pose_lift)."""
+    end = 0.084 + thick
+    out = [(-end - 0.004, end + 0.004, 0.028, STEEL)]
+    for s in (-1, 1):
+        out += [(s * 0.0635, s * 0.084, 0.75 * head, IRON), (s * 0.084, s * end, head, RED)]
+    return out
+
+
 def _table(x, z, w=1.6, d=0.9, top="#9a6a3c", h=0.74):
     return [_bx(x, z, w, d, 0.07, top, h - 0.07), _bx(x, z, 0.26, 0.26, h - 0.07, "#4a4a52", 0.0, False)]
 
@@ -128,7 +142,7 @@ def _standing(x, z, head, shirt="#e8e8e8", pants="#3b3b3b", hair="#111111"):
 def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil="#f1efe8", trim="#6b5a4a", bed=None,
         door=True, stairs=None, stages=None, signs=(), label=None, shutters=(), owners=None, staff=(), mirrors=(), behind=(),
         beds=(), blocks=(), tiles=None, h=IN_H, gable=None, wins=None, art=(), floor_art=(), glows=(), ceil_art=(), lamps=True, rails=(),
-        bed_w=None, bed_y=0.0):
+        rods=(), away=None, bed_w=None, bed_y=0.0):
     """spots = [(x, z, reach, prompt, action tags[, place])]: where you press the E key; the actions are those of the
     room's building, or of `place` - a shop inside it (data.SHOPS: the 7-Eleven counter in XCB).
     bed = (x, z) of the bed you lie in (head towards the north wall), if the room has one; beds = [(x, z, colour of the
@@ -152,7 +166,8 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
     ceil_art: the same on the ceiling [([(x, z) ...], colour, how far under it)] (the Student Union's coffers);
     lamps = the usual lamps on the ceiling (False: the room has its own, as glows / ceil_art); rails = thin bars from
     point to point [((x, y, z), (x, y, z), thick, colour)] - sloping ones too (a stair's railing), never solid;
-    glows = boxes that shine (lamps), as the items but never solid.
+    glows = boxes that shine (lamps), as the items but never solid; rods = round bars, as the rails (the weights of the
+    fitness room); away = {scene kind: rods} that are not there while that scene plays: you have them in your hands.
     bed_w, bed_y = how wide the beds are (None: BED_W) and how high they stand (a loft bed over a desk: what stands under
     it is solid, the bed itself not)."""
     bw = BED_W if bed_w is None else bed_w
@@ -161,6 +176,7 @@ def _mk(w, d, floor, wall, items, spots, npcs=(), panels=(), windows=True, ceil=
                 stages=dict(stages or {}), signs=list(signs), label=label, mirrors=list(mirrors), behind=list(behind), beds=list(beds),
                 tiles=tiles, h=h, gable=gable, wins=None if wins is None else list(wins), art=list(art),
                 floor_art=list(floor_art), glows=list(glows), ceil_art=list(ceil_art), lamps=lamps, rails=list(rails),
+                rods=list(rods), away=dict(away or {}),
                 bed_w=bw, bed_y=bed_y,
                 shutters=[(p, list(b)) for p, b in shutters], owners=list(owners or [None] * len(npcs)),
                 solids=[(it[0] - it[2] / 2, it[1] - it[3] / 2, it[0] + it[2] / 2, it[1] + it[3] / 2)
@@ -1154,6 +1170,47 @@ def _gym_floor(floor, base, wall, it, spots, npcs, panels, stages, mirrors=(), *
                stairs=GYM_STAIRS, stages=stages, signs=signs, label=f"gym_fl{floor}", mirrors=mirrors, **kw)
 
 
+def _dumbbell_rack(x, z0, z1):
+    """The rack of dumbbells under the mirror wall, facing west: x its middle, z0 ... z1 its ends.  Two steps of round
+    rails, tilted towards you, on three steel frames; on them the dumbbells side by side, in pairs from the lightest
+    (above, at the north end) to the heaviest (below, at the south end).  Returns (boxes, rails, rods, the pair in the
+    middle of the upper step: the one you lift)."""
+    frame, tilt, r, by = "#8d939c", 0.2, 0.016, 0.018          # (r: of a rail; by: between the two of a pair)
+    cs, sn = math.cos(tilt), math.sin(tilt)
+    boxes, bars, rods, mine = [_bx(x + 0.26, (z0 + z1) / 2, 0.03, z1 - z0, 0.05, frame, 0.17, False)], [], [], []
+    steps = [(x - 0.08, 0.36, [(0.148 + 0.005 * i, 0.052 + 0.003 * i) for i in range(9)]),
+             (x + 0.10, 0.74, [(0.10 + 0.004 * i, 0.032 + 0.002 * i) for i in range(11)])]
+    for k, (cx, cy, sizes) in enumerate(steps):
+
+        def at(a, n, z, cx=cx, cy=cy):                         # a metres up the slope (to the wall), n metres out of it
+            return cx + a * cs - n * sn, cy + a * sn + n * cs, z
+        rods += [(at(a, 0.0, z0), at(a, 0.0, z1), 2 * r, frame) for a in (-0.104, 0.104)]    # (under the weights)
+        gap = (z1 - z0 - 0.12 - sum(2 * h + by for h, _t in sizes)) / (len(sizes) - 1)
+        z = z0 + 0.06
+        for i, (h, t) in enumerate(sizes):
+            pair = mine if k == 1 and i == len(sizes) // 2 else rods
+            for zc in (z + h / 2, z + h * 1.5 + by):
+                pair += [(at(a, r + h / 2, zc), at(b, r + h / 2, zc), w, col) for a, b, w, col in dumbbell(h, t)]
+            z += 2 * h + by + gap
+        for zf in (z0 + 0.03, (z0 + z1) / 2, z1 - 0.03):       # the arm of each frame under them, from its post
+            bars.append((at((x + 0.26 - cx) / cs, -r - 0.02, zf), at(-0.15, -r - 0.02, zf), 0.04, frame))
+    for zf in (z0 + 0.03, (z0 + z1) / 2, z1 - 0.03):           # the frames: a foot, a post, a short leg in front
+        boxes += [_bx(x, zf, 0.6, 0.05, 0.04, frame, 0.0, False), _bx(x + 0.26, zf, 0.04, 0.05, 0.74, frame, 0.04, False),
+                  _bx(x - 0.2, zf, 0.04, 0.04, 0.26, frame, 0.04, False)]
+    return boxes, bars, rods, mine
+
+
+def _barbell(x, y, z, *plates):
+    """A barbell across (along x), its middle at (x, y, z), as rods: the bar; at each end the plates [(from the middle, how
+    thick, how big across, colour)] and a collar."""
+    out = [((x - 0.95, y, z), (x + 0.95, y, z), 0.03, STEEL)]
+    for s in (-1, 1):
+        out += [((x + s * u, y, z), (x + s * (u + t), y, z), w, col) for u, t, w, col in plates]
+        u = plates[-1][0] + plates[-1][1]
+        out.append(((x + s * u, y, z), (x + s * (u + 0.025), y, z), 0.06, STEEL))
+    return out
+
+
 def _gym_fitness(floor):
     """The fitness room - treadmills along the north wall, a mirror wall with the dumbbells, a weight bench, a squat
     rack, exercise bikes, lockers and mats."""
@@ -1162,15 +1219,14 @@ def _gym_fitness(floor):
         it += [_bx(x, -6.4, 0.8, 1.9, 0.06, "#2c2c34"), _bx(x, -6.4, 0.55, 1.7, 0.01, "#4a4a52", 0.06, False),
                _bx(x - 0.35, -7.3, 0.06, 0.06, 1.2, "#555560"), _bx(x + 0.35, -7.3, 0.06, 0.06, 1.2, "#555560"),
                _bx(x, -7.3, 0.8, 0.3, 0.14, "#1c1c24", 1.1, False)]
-    it += [_bx(10.4, -1.0, 0.6, 4.0, 0.75, "#3a3a44")]                                               # the dumbbells
-    it += [_bx(10.4, -2.7 + 0.45 * i, 0.32, 0.12, 0.12, "#1c1c24", 0.75, False) for i in range(8)]
+    boxes, bars, rods, pair = _dumbbell_rack(10.4, -3.0, 1.0)                                        # the dumbbells
+    it += boxes
     it += [_bx(4.5, 1.8, 0.45, 1.4, 0.45, "#2c2c34")] + [_bx(4.5 + sx * 0.5, 1.2, 0.08, 0.08, 1.19, "#555560") for sx in (-1, 1)]
-    it += [_bx(4.5, 1.2, 1.9, 0.05, 0.05, "#9aa2ac", 1.15, False)] + \
-          [_bx(4.5 + sx * 0.8, 1.2, 0.08, 0.4, 0.4, "#1c1c24", 0.98, False) for sx in (-1, 1)]       # weight bench
-    for sx in (-1, 1):                                                                               # squat rack
-        it += [_bx(sx * 0.6, z, 0.08, 0.08, 2.2, "#555560") for z in (0.4, 1.6)]
-    it += [_bx(0.0, 1.0, 1.9, 0.05, 0.05, "#9aa2ac", 1.4, False)] + \
-          [_bx(sx * 0.85, 1.0, 0.08, 0.45, 0.45, "#d9534f", 1.2, False) for sx in (-1, 1)]
+    rods += _barbell(4.5, 1.205, 1.2, (0.76, 0.05, 0.40, "#24242a"), (0.81, 0.035, 0.28, IRON))      # weight bench
+    for sx in (-1, 1):                                                                               # squat rack: the
+        it += [_bx(sx * 0.6, z, 0.08, 0.08, 2.2, "#555560") for z in (0.4, 1.6)]                     # barbell lies on
+        bars.append(((sx * 0.6, 1.39, 0.4), (sx * 0.6, 1.39, 1.6), 0.05, "#555560"))                 # its two arms
+    rods += _barbell(0.0, 1.43, 1.0, (0.78, 0.05, 0.45, RED), (0.83, 0.035, 0.32, IRON))
     for x in (-5.5, -3.5):                                                                           # exercise bikes
         it += [_bx(x, 5.6, 0.35, 1.1, 0.5, "#3a3a44"), _bx(x, 5.95, 0.3, 0.3, 0.08, "#1c1c24", 0.85, False),
                _bx(x, 5.15, 0.08, 0.08, 1.0, "#555560"), _bx(x, 5.15, 0.5, 0.06, 0.06, "#1c1c24", 1.0, False)]
@@ -1183,7 +1239,8 @@ def _gym_fitness(floor):
     spots = [(8.9, -1.0, 1.8, "sp_fit", ("gym_fit",))]
     panels = [("e", -1.0, 0.25, 6.0, 2.5, "#cfe0ea"), ("n", 8.0, 2.0, 2.4, 1.0, "#e0b44f")]          # the mirror wall
     return _gym_floor(floor, "#3a3f48", "#e6e9ee", it, spots, npcs, panels, {"lift": (8.9, -1.0, -math.pi / 2)},
-                      mirrors=[(GYM_W / 2 - 0.06, 1.5, -1.0, -1, 0, 5.9, 2.42)])
+                      mirrors=[(GYM_W / 2 - 0.06, 1.5, -1.0, -1, 0, 5.9, 2.42)], rails=bars, rods=rods, away={"lift": pair},
+                      blocks=[(10.1, -3.0, 10.7, 1.0)])
 
 
 # The basketball hall (4F) is taller than the other floors, its hoops as real ones (rig.HEIGHT: people are 1.83 m): the
