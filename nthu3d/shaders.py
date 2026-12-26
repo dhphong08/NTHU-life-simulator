@@ -246,6 +246,7 @@ uniform sampler2D inst;
 uniform sampler2D poses;
 uniform sampler2D dyn;
 uniform vec4 rest[19];
+uniform mat4 p3d_ModelViewMatrixInverse;
 uniform float inst_base;
 uniform float bits_layer;
 out vec3 v_uv;
@@ -302,12 +303,19 @@ void main() {
     vec4 c4 = texelFetch(inst, ivec2(4, i), 0);           // hair, mouth
     vec4 c5 = texelFetch(inst, ivec2(5, i), 0);           // skin of the head, of the body, smile, which part is drawn (0: all)
     vec4 c6 = texelFetch(inst, ivec2(6, i), 0);           // bag (or hat), a hat is on
-    vec4 c7 = texelFetch(inst, ivec2(7, i), 0);           // the head's turn: sideways, down
+    vec4 c7 = texelFetch(inst, ivec2(7, i), 0);           // the head's turn: sideways, down; how far the right, the left hand is closed
     g_neck = vec4(0.0, sin(c7.r * 0.2), 0.0, cos(c7.r * 0.2));
     g_head = qmul(vec4(0.0, sin(c7.r * 0.5), 0.0, cos(c7.r * 0.5)), vec4(sin(c7.g * 0.5), 0.0, 0.0, cos(c7.g * 0.5)));
     int slot = int(mat.y + 0.01);
     v_dense = (mat.y - float(slot)) / 0.9;
-    vec3 v = p3d_Vertex.xyz + mblink * c3.a + mmouth * c4.a + msmile * c5.b;
+    int j = int(bidx.x + 0.5);
+    vec3 v = p3d_Vertex.xyz, n = p3d_Normal;
+    if (slot == 5 && (j == 8 || j == 12)) {               // (the skin of a hand: those columns close it - humans._with_fists)
+        float grip = j == 8 ? c7.a : c7.b;
+        v += mblink * grip;
+        n += mmouth * grip;
+    } else
+        v += mblink * c3.a + mmouth * c4.a + msmile * c5.b;
     if ((slot == 3 || slot == 11) && c6.a > 0.5) {        // (hair under a hat: pressed flat)
         float sz = rest[4].y / 1.657;                      // (how big the body is)
         vec3 mid = vec3(0.0, 1.72, 0.055) * sz;
@@ -316,9 +324,9 @@ void main() {
                                     : 0.03 * clamp((hy - 1.74) / 0.02, 0.0, 1.0));
     }
     vec3 p, m;
-    skin(int(floor(b.r + 0.5)), int(floor(b.g + 0.5)), b.b, v, p3d_Normal, p, m);
+    skin(int(floor(b.r + 0.5)), int(floor(b.g + 0.5)), b.b, v, n, p, m);
     if (c5.a > 0.5) {                                       // only a part of the body: the rest shrinks into a joint
-        int j = int(bidx.x + 0.5), to = 3;
+        int to = 3;
         bool keep = j == 3 || j == 4;                       // 1: the head (tucked in)
         if (c5.a > 1.5) {                                   // 2: arms and thighs (your own, on a bike)
             keep = (j >= 6 && j <= 8) || (j >= 10 && j <= 13) || j == 16;
@@ -331,6 +339,10 @@ void main() {
     float cs = cos(a.a), sn = sin(a.a);
     vec4 pos = vec4(a.x + p.x * cs + p.z * sn, a.y + p.y, -(a.z - p.x * sn + p.z * cs), 1.0);
     vec3 nrm = normalize(vec3(m.x * cs + m.z * sn, m.y, -(-m.x * sn + m.z * cs)));
+    if (slot == 1) {                                        // (the lower end of a top: a little nearer to the eye, or the trousers under it come through)
+        vec3 e = (p3d_ModelViewMatrixInverse * vec4(0.0, 0.0, 0.0, 1.0)).xyz - pos.xyz;
+        pos.xyz += e * (0.02 / max(length(e), 0.1)) * clamp((1.16 - p3d_Vertex.y * 1.657 / rest[4].y) / 0.06, 0.0, 1.0);
+    }
     vec2 uv = p3d_MultiTexCoord0;
     float layer = mat.x;
     if (slot == 4)
@@ -368,6 +380,7 @@ void main() {
     float wrap = 0.12, gloss = 0.0, power = 24.0, alpha = 1.0;
     if (v_slot == 1 || v_slot == 2 || v_slot == 8 || v_slot == 10) {       // clothes: the wearer's colour where the picture says so
         base.rgb *= mix(vec3(1.0), mix(v_tint, vec3(dot(v_tint, vec3(0.3, 0.59, 0.11))), 0.14) * 1.22 + 0.015, t.a);
+        base.rgb *= 1.0 - 0.45 * smoothstep(0.1, 0.5, dot(normalize(v_norm), normalize(v_view)));     // (the inside, in a wide sleeve)
         gloss = 0.04;
     } else if (v_slot == 3) {                              // hair
         if (t.a < 0.12) discard;

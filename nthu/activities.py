@@ -205,6 +205,25 @@ PALM = 0.08, 0.16                               # a hand on something lying flat
 STAMP = (0.105, 0.06)                           # the stamp: its height (base, handle, knob), the width of its base
 SPOON = 0.13                                    # from the grip of a hand (where its arm reaches) to the bowl of its spoon
 INK = (200, 40, 46)
+# a dumbbell in the space of a closed hand (nthu3d/humans.py hands(): along the bar towards the thumb, ahead, out of the
+# back of the hand): the bar, a collar and a weight at each end - the bar's free part is just wider than a hand
+STEEL, IRON, RED = (205, 208, 215), (60, 60, 66), (200, 55, 50)
+DUMBBELL = [("bar", (-0.13, 0.0, 0.0), (0.13, 0.0, 0.0), 0.028, STEEL)] + \
+           [("bar", (k * a, 0.0, 0.0), (k * b, 0.0, 0.0), w, col) for k in (-1, 1) for a, b, w, col in ((0.0635, 0.084, 0.09, IRON), (0.084, 0.126, 0.12, RED))]
+
+
+def paper_bag(w, h, col):
+    """A shopping bag that hangs from a closed hand (in metres from the middle of the fist: x sideways, y up, z ahead): two
+    strings through the fist, the bag under them, its wide side along the leg, a white label on both sides."""
+    top, d = -0.12, 0.12
+    out = [("box", 0.0, 0.0, d, w, h, top - h, col), ("box", 0.0, 0.0, d + 0.004, 0.45 * w, 0.3 * h, top - 0.68 * h, (250, 250, 250))]
+    for x in (-1, 1):
+        line = [(x * 0.055, top - 0.03, -0.075), (x * 0.012, -0.012, -0.048), (x * 0.006, 0.0, 0.0), (x * 0.012, -0.012, 0.048), (x * 0.055, top - 0.03, 0.075)]
+        out += [("bar", p, q, 0.008, (246, 240, 226)) for p, q in zip(line, line[1:])]
+    return out
+
+
+BAGS = paper_bag(0.32, 0.36, (222, 90, 150)), paper_bag(0.34, 0.40, (70, 160, 220))
 
 
 def span(u, a, b):
@@ -729,16 +748,12 @@ class ActMixin:
         return J, props
 
     def pose_shop(self, st, t, u):
+        """At the mall: a full bag in each hand, looking round."""
         bob = 0.015 * math.sin(t * 5.0)
-        J = make_pose(hip=(0.0, STAND_HIP + bob, 0.0), turn=0.8 * math.sin(t * 1.3), mouth=0.5 + 0.5 * math.sin(t * 2.0) * 0.0,
-                      arms=(("ik", (0.45 * K, 0.62 * K + bob, 0.1 * K), (0.4, -1.0, -0.1)),
-                            ("ik", (-0.45 * K, 0.62 * K + bob, 0.1 * K), (-0.4, -1.0, -0.1))))
-
-        def bag(x, w, h, y0, col):                              # (the shopping bags in his hands)
-            return ("box", x * K, 0.1 * K, w * K, 0.14 * K, h * K, y0 * K + bob, col)
-        props = [bag(0.45, 0.3, 0.34, 0.2, (222, 90, 150)), bag(-0.45, 0.32, 0.38, 0.18, (70, 160, 220)),
-                 bag(0.45, 0.2, 0.04, 0.54, (250, 250, 250)), bag(-0.45, 0.2, 0.04, 0.56, (250, 250, 250))]
-        return J, props
+        arm = ("bend", 0.04, 0.20 + 0.9 * (1.0 - self.me_k), 0.14)      # (off the legs, wider on a woman)
+        J = make_pose(hip=(0.0, STAND_HIP + bob, 0.0), turn=0.8 * math.sin(t * 1.3), mouth=0.5, arms=(arm, arm), palm=(-0.28, -0.28))
+        J["hung"] = BAGS
+        return J, []
 
     def pose_med(self, st, t, u):
         ph = (t / 3.4) % 1.0
@@ -787,33 +802,31 @@ class ActMixin:
         return J, props
 
     def pose_music(self, st, t, u):
-        """Strumming a guitar."""
+        """Strumming a guitar: the left hand closed round its neck, the right one over the strings."""
         strum = math.sin(t * 9.0)
-        J = make_pose(hip=(0.0, STAND_HIP, 0.0), lean=0.1, nod=0.35 + 0.08 * math.sin(t * 1.6), mouth=0.6 + 0.4 * math.sin(t * 3.0),
-                      turn=0.2 * math.sin(t * 0.8),
-                      arms=(("ik", kk(0.5, 1.02, 0.4), (0.5, -1.0, -0.2)), ("ik", kk(-0.12, 0.84 + 0.05 * strum, 0.34 + 0.03 * strum), (-0.5, -1.0, -0.2))),
-                      legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", kf(-0.2, 0.04, 0.2), (0.0, 0.3, 1.0)))))
 
-        def part(x, z, w, d, h, y0, col):                       # (the guitar, for his size)
-            return ("box", x * K, z * K, w * K, d * K, h * K, y0 * K, col)
-        gy = 0.90 * K                                           # (the guitar's face looks away from you)
-        props = [("egg", -0.17 * K, gy, 0.26 * K, 0.36, 0.34, 0.11, (214, 150, 80)), ("egg", 0.04 * K, gy + 0.03, 0.27 * K, 0.28, 0.27, 0.10, (214, 150, 80)),
-                 ("bar", (0.12 * K, gy + 0.05, 0.31 * K), (0.62 * K, gy + 0.17, 0.36 * K), 0.05, (90, 60, 40)),
-                 part(0.66, 0.40, 0.14, 0.04, 0.09, 1.05, (60, 40, 30)),
-                 ("egg", -0.03 * K, gy + 0.02, 0.318 * K, 0.10, 0.10, 0.03, (40, 30, 26))]
+        def at(a, b=0.0, c=0.0):                                # (a point of the guitar: from its waist along the neck, up across the strings, out of its face)
+            return (0.04 + 0.848 * a - 0.530 * b, 0.96 + 0.530 * a + 0.848 * b, 0.215 + c)
+        J = make_pose(lean=0.06, nod=0.35 + 0.08 * math.sin(t * 1.6), mouth=0.6 + 0.4 * math.sin(t * 3.0), turn=0.2 * math.sin(t * 0.8), palm=(-1.7, None),
+                      arms=(("ik", kk(0.398, 1.266, 0.198), (0.24, -1.0, -0.97)), ("ik", at(-0.05, 0.045 + 0.04 * strum, 0.115), (-0.93, 0.29, -0.35))),
+                      legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", kf(-0.2, 0.04, 0.2), (0.0, 0.3, 1.0)))))
+        J["held"] = (), None
+        wood, dark = (214, 150, 80), (60, 40, 30)
+        props = [("egg", *at(-0.19), 0.36, 0.34, 0.11, wood), ("egg", *at(0.0), 0.28, 0.27, 0.10, wood), ("egg", *at(-0.055, 0.0, 0.045), 0.10, 0.10, 0.02, (40, 30, 26)),
+                 ("bar", at(0.06, 0.0, 0.02), at(0.52, 0.0, -0.008), 0.03, (90, 60, 40)), ("ob", at(0.50, 0.0, -0.006), at(0.64, 0.0, -0.016), 0.02, 0.075, dark)]
         return J, props
 
     def pose_volley(self, st, t, u):
-        """Volleyball: bumping the ball up off the forearms, again and again (he looks up at it)."""
+        """Volleyball: bumping the ball up off the forearms, again and again (he looks up at it): the arms straight, the fists
+        together."""
         ph = (t * 0.9) % 1.0                                    # 0: the ball on his arms, 0.5: at the top
         s = math.sin(ph * math.pi)
         hit = max(0.0, 1.0 - s * 4.0)                           # (just as it comes down on his arms)
-        arm_y = 0.80 * K + 0.10 * hit
-        J = make_pose(hip=(0.0, STAND_HIP - 0.07 * hit, 0.0), lean=0.16 + 0.1 * hit, nod=-0.35 * s,
-                      arms=(("ik", (0.06 * K, arm_y, 0.42 * K), (0.5, -1.0, -0.2)),
-                            ("ik", (-0.06 * K, arm_y, 0.42 * K), (-0.5, -1.0, -0.2))),
+        arm = ("bend", 0.80 + 0.35 * hit, -0.24, 0.15)
+        J = make_pose(hip=(0.0, STAND_HIP - 0.07 * hit, 0.0), lean=0.16 + 0.1 * hit, nod=-0.35 * s, arms=(arm, arm), palm=(-0.3, -0.3),
                       legs=((("ik", kf(0.24, 0.04, 0.1), (0.0, 0.3, 1.0))), (("ik", kf(-0.24, 0.04, -0.05), (0.0, 0.3, 1.0)))))
-        props = [("ball", 0.0, 0.5 * K, 0.22, arm_y + 0.08 + 1.5 * s, (240, 220, 90))]
+        J["held"] = (), ()                                      # (nothing: just closed hands)
+        props = [("ball", 0.0, 0.63 * K, 0.22, 1.21 + 0.45 * (1.0 - self.me_k) + 1.5 * s, (240, 220, 90))]
         return J, props
 
     def pose_pingpong(self, st, t, u):
@@ -833,20 +846,15 @@ class ActMixin:
         return J, props
 
     def pose_lift(self, st, t, u):
-        """The fitness room: hammer curls (the dumbbells point forward, so they stay clear of the body)."""
+        """The fitness room: hammer curls.  The elbows stay at the sides, the forearms swing up to the shoulders and down
+        again, the thumbs on top all the way: the dumbbells turn with the hands that hold them, clear of the body."""
         c = 0.5 - 0.5 * math.cos(t * 2.8)                       # 0: arms down, 1: the dumbbells up at the shoulders
-        hy, hz = 0.66 * K + 0.48 * K * c, 0.10 * K + 0.16 * K * c
-        J = make_pose(hip=(0.0, STAND_HIP, 0.0), lean=0.02, nod=0.05, mouth=1.0 if c > 0.85 else 0.0,
-                      arms=(("ik", (0.24 * K, hy, hz), (0.3, -1.0, -0.6)), ("ik", (-0.24 * K, hy, hz), (-0.3, -1.0, -0.6))),
+        out = 0.20 + 0.9 * (1.0 - self.me_k)                    # (the arms down: off the hips, wider on a woman)
+        arm, palm = ("bend", 0.02 + 0.16 * c, out + (0.13 - out) * c, 0.16 + 2.05 * c), -0.28 - 0.30 * c
+        J = make_pose(lean=0.02 - 0.03 * c, nod=0.05, mouth=1.0 if c > 0.85 else 0.0, arms=(arm, arm), palm=(palm, palm),
                       legs=((("ik", kf(0.2, 0.04, 0.0), (0.0, 0.3, 1.0))), (("ik", kf(-0.2, 0.04, 0.0), (0.0, 0.3, 1.0)))))
-        props = []
-        for sx in (1, -1):                                      # a dumbbell in each hand: the bar, the weights
-            x = sx * 0.24 * K
-            props += [("bar", (x, hy, hz - 0.15 * K), (x, hy, hz + 0.15 * K), 0.03, (205, 208, 215))]
-            for k in (-1, 1):
-                props += [("bar", (x, hy, hz + k * 0.10 * K), (x, hy, hz + k * 0.15 * K), 0.15, (200, 55, 50)),
-                          ("bar", (x, hy, hz + k * 0.07 * K), (x, hy, hz + k * 0.10 * K), 0.11, (60, 60, 66))]
-        return J, props
+        J["held"] = (DUMBBELL, DUMBBELL)
+        return J, []
 
     def pose_jog(self, st, t, u):
         """Running: the legs stride, the arms swing the other way, a little bounce."""

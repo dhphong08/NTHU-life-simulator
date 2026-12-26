@@ -13,6 +13,9 @@ Like the boxes of batch.py, nothing is built in Python while you play:
 Poses that come round again and again (walking, standing, sitting) are worked out once (loop()); the others - riding a
 bike, the scenes - each frame from the joints of nthu/rig.py (solve()).
 
+assets/fist.bin closes the player's hands: how far each point of the open hands above moves when they hold a bar (add's
+grip: 1 = closed), and where in the hand that bar is (hands()) - so a dumbbell really is in the hand, whatever the arm does.
+
 Everything here is in GAME coordinates; the z mirror into Ursina's is in the vertex shader (see coords.py).
 """
 
@@ -41,6 +44,7 @@ HAIR_DIST = (2.2, 4.8)                         # ... of somebody's face (the fir
 MAX_PEOPLE, MAX_DYN = 256, 96                  # people drawn / poses worked out in one frame
 MAX_ROWS = 3072                                # rows of all the loops together
 FLOATS = 27                                    # of a vertex (see _format)
+CLOSE = 18                                     # the first of the six floats that close a hand (the blink, mouth of a face)
 TEXELS = 8                                     # of a person's row
 _K = 1.0 / 255.0
 
@@ -114,6 +118,13 @@ def _unit(a):
 
 def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _read(name):
+    """(header, data) of one of the binary files in assets: four letters, how long the two are, json, zlib."""
+    with open(os.path.join(ASSETS, name), "rb") as fh:
+        _magic, nh, _nb = struct.unpack("<4sII", fh.read(12))
+        return json.loads(fh.read(nh)), memoryview(zlib.decompress(fh.read()))
 
 
 def worn(name):
@@ -201,7 +212,7 @@ class Skeleton:
         q_nec = q_mix(q_che, q_hea, 0.45)
         p_hea = _add(p_nec, q_rot(q_nec, off["head"]))
         out = {"pelvis": (q_pel, hip), "spine": (q_spi, p_spi), "chest": (q_che, p_che), "neck": (q_nec, p_nec), "head": (q_hea, p_hea)}
-        fk = P.get("fk", (False, False))
+        fk, stiff = P.get("fk", (False, False)), P.get("bend", (False, False))
         palm = P.get("palm", (None, None))
         for i, s in enumerate("LR"):
             sg = 1.0 if s == "L" else -1.0
@@ -218,7 +229,11 @@ class Skeleton:
             bend = _sub(mid, m0)
             if bend[0] * bend[0] + bend[1] * bend[1] + bend[2] * bend[2] < 1e-4:
                 bend = (sg * 0.3, -0.4, -1.0)
-            _r, elb, hnd = limb_ik(p_arm, end, l1, l2, bend)
+            if stiff[i]:                                           # (its angles, whatever its length)
+                elb = _add(p_arm, tuple(l1 * k for k in up))
+                hnd = _add(elb, tuple(l2 * k for k in _unit(_sub(P["arm" + s][2], mid))))
+            else:
+                _r, elb, hnd = limb_ik(p_arm, end, l1, l2, bend)
             q_arm = q_mul(q_swing(q_rot(q_che, d1), _unit(_sub(elb, p_arm))), q_che)
             fd = _unit(_sub(hnd, elb))
             q_for = q_mul(q_swing(q_rot(q_arm, d2), fd), q_arm)
@@ -271,10 +286,7 @@ def _float_tex(name):
 
 class Humans:
     def __init__(self, parent):
-        with open(os.path.join(ASSETS, "people.bin"), "rb") as fh:
-            magic, nh, nb = struct.unpack("<4sII", fh.read(12))
-            info = json.loads(fh.read(nh))
-            blob = memoryview(zlib.decompress(fh.read()))
+        info, blob = _read("people.bin")
         self.bones = info["bones"]
         self.skins = {k: i for i, k in enumerate(info["skins"])}
         self.layers = {k: i for i, k in enumerate(info["layers"])}
@@ -303,6 +315,7 @@ class Humans:
         r.set_shader_input("dyn", self.dyn)
         r.set_shader_input("layers", self.tex)
         r.set_shader_input("bits_layer", float(self.layers["bits"]))
+        self._load_fists(info, blob)
         self._build(info, blob)
         self._build_blob()
         self._zero_i = array("f", [0.0]) * (TEXELS * 4)
@@ -334,6 +347,34 @@ class Humans:
         t.set_wrap_u(SamplerState.WM_clamp)
         t.set_wrap_v(SamplerState.WM_clamp)
 
+    def _load_fists(self, info, blob):
+        """The closed hands: self.fist = where a point of your hands is at rest -> how far it and its normal move (made for
+        the left hand of the NTHU T-shirts, the right one is its mirror image; every top has the same hands), and for each
+        sex the bar they close round, in the left hand at rest: its middle from the hand's joint, its three directions."""
+        head, data = _read("fist.bin")
+        at, self.fist, self.bar = 0, {}, {}
+        for sex, h in head.items():
+            e, n = info["variants"][f"me_{sex}_top_nthu"], h["points"]
+            num, d = data[at:at + 2 * n].cast("H"), data[at + 2 * n:at + 14 * n].cast("h")
+            at += 14 * n
+            v = blob[e["vo"]:e["vo"] + e["verts"] * FLOATS * 4].cast("f")
+            for i, k in enumerate(num):
+                x, y, z = v[k * FLOATS:k * FLOATS + 3]
+                mx, my, mz = (c / 100000.0 for c in d[3 * i:3 * i + 3])
+                nx, ny, nz = (c / 16000.0 for c in d[3 * (n + i):3 * (n + i) + 3])
+                self.fist[x, y, z] = array("f", (mx, my, mz, nx, ny, nz))
+                self.fist[-x, y, z] = array("f", (-mx, my, mz, -nx, ny, nz))
+            self.bar[sex] = h["mid"], h["along"], h["ahead"], h["back"]
+
+    def _with_fists(self, raw):
+        """The points of one of your tops, its hands ready to close."""
+        v = array("f", bytes(raw))
+        for i, p in enumerate(zip(v[0::FLOATS], v[1::FLOATS], v[2::FLOATS])):
+            d = self.fist.get(p)
+            if d:
+                v[i * FLOATS + CLOSE:i * FLOATS + CLOSE + 6] = d
+        return v
+
     def _build(self, info, blob):
         fmt = _format()
         self.nodes = {}                                             # (model, level) -> [node paths], how many now
@@ -341,6 +382,9 @@ class Humans:
             vd = GeomVertexData(name, fmt, Geom.UH_static)
             vd.unclean_set_num_rows(e["verts"])
             raw = blob[e["vo"]:e["vo"] + e["verts"] * FLOATS * 4]
+            top = name.startswith("me_") and "_top_" in name
+            if top:
+                raw = self._with_fists(raw)
             vd.modify_array(0).modify_handle().copy_data_from(raw)
             rest = PTA_LVecBase4f.empty_array(len(self.bones))
             for i, b in enumerate(self.bones):
@@ -372,6 +416,8 @@ class Humans:
                         if sh is people_hair_shader:               # (seen from both sides, soft edges)
                             np.set_two_sided(True)
                             np.set_transparency(TransparencyAttrib.M_multisample)
+                        elif top:                                  # (you can look into the sleeves of an arm held up)
+                            np.set_two_sided(True)
                         np.set_instance_count(1)
                         np.stash()
                         nps.append(np)
@@ -449,6 +495,19 @@ class Humans:
         self.dyn_n += 1
         return -self.dyn_n
 
+    def hands(self, sex, P):
+        """The closed hands of somebody in pose P, (left, right), each as f(point) -> where that is.  The point: from the
+        middle of the bar in the fist along it (to the thumb), on ahead (away from the wrist), out of the back of the hand."""
+        sk = self.skel[sex]
+        bones = sk.solve(resize(P, sk.size))
+        out = []
+        for name, sg in (("handL", 1.0), ("handR", -1.0)):
+            q, at = bones[self.bones.index(name)]
+            mid, *axes = (q_rot(q, (sg * v[0], v[1], v[2])) for v in self.bar[sex])
+            mid = _add(at, mid)
+            out.append(lambda p, mid=mid, axes=axes: tuple(mid[k] + sum(p[i] * axes[i][k] for i in range(3)) for k in range(3)))
+        return out
+
     # ---------- every frame ----------
     def begin(self):
         self.lists = {}
@@ -456,10 +515,10 @@ class Humans:
         self.dyn_data, self.dyn_n = array("f"), 0
 
     def add(self, look, x, y, z, head, row, row_b=0, mix=0.0, glow=0.0, blink=0.0, mouth=0.0, smile=0.0, shadow=1.0, part=0,
-            bag=True, near=False, gaze=(0.0, 0.0)):
+            bag=True, near=False, gaze=(0.0, 0.0), grip=(0.0, 0.0)):
         """Somebody at (x, y, z), facing `head`, in the pose of a row (blended with row_b by mix).  near: always in full
         detail.  part: 0 = all of the body, 1 = only the head, 2 = only the arms and thighs.  gaze: how far the head is
-        turned (sideways, down)."""
+        turned (sideways, down).  grip: how far the (left, right) hand is closed (yours: _with_fists)."""
         if self.n >= MAX_PEOPLE:
             return
         ex, ey, ez = self.eye
@@ -475,7 +534,7 @@ class Humans:
         rec = (z, y, x, head, mix, row_b, row, shadow,
                s[2] * _K, s[1] * _K, s[0] * _K, glow, p[2] * _K, p[1] * _K, p[0] * _K, blink,
                h[2] * _K, h[1] * _K, h[0] * _K, mouth, smile, float(self.layers["skin_0"] + sk // 4) * 4.0 + sk % 4, float(sk), float(part),
-               b[2] * _K, b[1] * _K, b[0] * _K, 1.0 if look.hat else 0.0, 0.0, gaze[1], gaze[0], 0.0)
+               b[2] * _K, b[1] * _K, b[0] * _K, 1.0 if look.hat else 0.0, grip[1], gaze[1], gaze[0], grip[0])
         self.n += 1
         self.lists.setdefault((look.who, lv), []).append(rec)
         if look.far:                                                # (somebody else's head)
