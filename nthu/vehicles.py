@@ -379,7 +379,6 @@ class VehicleMixin:
             if v["kind"] == "pbike":                          # (you pay for what you did)
                 msg = tr("hit_npc", s=HIT_NPC_STRESS, c=f"{HIT_NPC_COST:,}")
                 self.tip(msg)
-                self.say(msg)
                 self.add_stress(HIT_NPC_STRESS, calm=False)
                 self.money -= HIT_NPC_COST
                 self.check_broke()

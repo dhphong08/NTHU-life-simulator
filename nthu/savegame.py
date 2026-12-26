@@ -43,6 +43,8 @@ STATE_KEYS = (
     "fpts", "met", "intro", "fdaily", "debts", "popular_seen", "broke_warned", "clubs", "club_att", "club_today",
     # your records in the computer game (Blue Magpie) and at penalties
     "arcade_best", "pen_best", "ft_best",
+    # the day's goals on the Sports Field (only the first ones take stress away)
+    "fb_goals_today", "fb_day",
     # your clothes
     "me", "outfit", "wardrobe",
     # the log of the menu panel
