@@ -75,7 +75,7 @@ def build_salon(app):
     font = cjk_font()
     up = Wall(ch, (X0, Z1), (0.0, 1.0), 91)                         # the floors above (s from the west end)
     up.quad(0.0, L, GROUND, TOP, 0.0, TILES, "tile")
-    up.box(0.0, L, GROUND - 0.22, LC.SIGN[0], -0.3, 0.0, CONCRETE)  # the beam along the walk's front
+    up.box(-0.012, L + 0.012, GROUND - 0.22, LC.SIGN[0], -0.3, 0.012, CONCRETE, sides="ftblrk")    # the beam along the walk's front
     for y in LC.LEDGES:                                             # the bands between the floors
         up.box(-0.05, L + 0.05, y, y + 0.16, 0.0, 0.12, LEDGE)
     for i, (y0, y1) in enumerate(LC.ROWS):                          # two aluminium windows on each floor
@@ -109,7 +109,7 @@ def _shop(app, ch, L, font):
     t0, t1 = LC.STAIRS
     for a, b, ya in ((0.0, s0, 0.0), (s1, t0, 0.0), (t1, L, 0.0), (s0, s1, 2.98), (t0, t1, 2.6)):
         sh.quad(a, b, ya, GROUND, 0.0, TILES, "tile")
-    sh.quad(s0, s1, 0.0, 2.98, 0.005, f4(hexrgb("#2a2b2e")))        # the glass and its dark frames
+    sh.quad(s0, s1, 0.0, 2.98, 0.0, f4(hexrgb("#2a2b2e")))          # the glass and its dark frames
     for a, b in ((s0, d0), (d1, s1)):
         m = (a + b) / 2
         for p, q in ((a, m), (m, b)):
@@ -120,7 +120,7 @@ def _shop(app, ch, L, font):
     sh.quad(d1 - 0.2, d1 - 0.16, 0.85, 1.35, 0.035, SILVER)
     _logo(sh, (s0 + d0) / 2, 1.95, 0.5, 0.03)                         # the gold logo on the glass
     _words(app, sh, (s0 + d0) / 2, 1.7, 0.035, 0, "LONG KA", 3, GOLD_T, font)
-    sh.quad(t0, t1, 0.0, 2.6, 0.005, f4(hexrgb("#3a3436")))         # the stairs' doorway: a lit glass door, posters
+    sh.quad(t0, t1, 0.0, 2.6, 0.0, f4(hexrgb("#3a3436")))           # the stairs' doorway: a lit glass door, posters
     sh.glass(t0 + 0.32, t1 - 0.32, 0.0, 2.25, 0.01, 0.72, True)
     for a in (t0 + 0.04, t1 - 0.28):
         sh.quad(a, a + 0.24, 0.5, 2.3, 0.012, f4(hexrgb("#c8242c")))

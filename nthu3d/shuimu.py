@@ -32,7 +32,10 @@ def build_shuimu(app):
     zones = (zone_of(X0, Z0),)
     font = cjk_font()
     front = Wall(ch, (X1, Z0), (0.0, -1.0), 51)                      # s from its east end, on your left seen from the road
-    front.quad(0.0, X1 - X0, FL, TOP, 0.0, WHITE, "tile")           # (the upper floor all along; below: piece by piece)
+    front.quad(0.0, X1 - X0, FL, TOP, 0.0, WHITE, "tile")           # (the upper floor all along; below: piece by piece -
+    door = [sx(x) for x in SM.ENT]                                  #  beside the tower, between the way in and the shops)
+    front.quad(0.0, door[1] + 0.014, 0.0, FL, 0.0, WHITE, "tile")
+    front.quad(door[0] - 0.014, door[0] + 0.01, 0.0, FL, 0.0, WHITE, "tile")
     _entrance(app, ch, front, zones, font)
     _wing(ch, front)
     _drum(app, ch, zones, font)
@@ -79,10 +82,10 @@ def _entrance(app, ch, w, zones, font):
         back.glass(p, q, 0.5, 2.25, 0.02, 0.88 - 0.06 * k, True)
     back.glass(m - 0.8, m + 0.8, 2.3, 2.5, 0.02, 0.8, True)
     back.quad(m + 0.3, m + 0.65, 1.0, 1.45, 0.026, f4(hexrgb("#f2c230")))        # (a poster on the glass)
-    for s, right in ((a, True), (b, False)):
+    for s, right in ((a + 0.014, True), (b - 0.014, False)):       # (just before the sides of the floor and the columns)
         w.side(s, 0.0, FL, 0.0, -d, SHADE, right)
     w.flat(a, b, 0.0, -d, FL - 0.001, WHITE, up=False, layer="tile")
-    wbox(ch, e0, e1, 0.0, 0.45, Z0, Z0 + d, STONE)
+    wbox(ch, e0 + 0.014, e1 - 0.014, 0.0, 0.45, Z0, Z0 + d, STONE)
     for i in range(SM.STEPS):
         h = SM.STEP_H * (i + 1)
         z1 = Z0 - 0.2 * (SM.STEPS - i - 1)
@@ -134,12 +137,12 @@ def _wing(ch, w):
         ch.at(pa[0], pa[2], "solid").face([pa, pb, qb, qa], f4(PURPLE), up)
         ch.at(pa[0], pa[2], "solid").face([pa, pb, qb, qa], f4(PURPLE_D), (-up[0], -up[1], -up[2]))
         shop.quad(p - 0.1, q + 0.1, yb - 0.22, yb, out, f4(PURPLE_D))
-    for s, right in ((0.0, True), (L, False)):                      # (the ends of the set-back part, facing in)
+    for s, right in ((0.01, True), (L - 0.01, False)):              # (the ends of the set-back part, facing in)
         shop.side(s, 0.0, FL, 0.0, d, SHADE, right)
     w.flat(a, b, 0.0, -d, FL - 0.001, WHITE, up=False, layer="tile")    # (the underside of the floor above)
     for x in (w0 + 0.12, (w0 + w1) / 2, w1 - 0.12):                 # its columns at the front
         wbox(ch, x - 0.13, x + 0.13, th, FL, Z0 + 0.02, Z0 + 0.28, WHITE, "tile")
-    wbox(ch, w0, w1, 0.0, th, Z0, Z0 + d, STONE)                    # the terrace
+    wbox(ch, w0 + 0.006, w1 - 0.01, 0.0, th, Z0, Z0 + d, STONE)     # the terrace
     _wavy(ch, [(w1, Z0 + 0.08), (w0 + 0.08, Z0 + 0.08), (w0 + 0.08, Z0 + d)], th)
     # ---- above: the half-round windows over a band, the windows under them
     n = 2
@@ -176,7 +179,7 @@ def _drum(app, ch, zones, font):
     cx, cz, r, h = SM.DRUM
     b = ch.at(cx, cz, "tile")
     b.prism(cx, cz, r, 0.0, h, WHITE, n=30)
-    b.prism(cx, cz, r + 0.03, h - 0.25, 0.25, SHADE, n=30)
+    b.prism(cx, cz, r + 0.03, h - 0.25, 0.26, SHADE, n=30)
     nx, nz = -0.62, -0.785                                          # (the side towards the steps: north-west)
     rot = math.degrees(math.atan2(-nx, nz))
     x, z = cx + nx * (r + 0.02), cz + nz * (r + 0.02)
@@ -250,7 +253,7 @@ def _west_back(ch):
 
 def _roof(ch):
     p = SM.PARAPET
-    wbox(ch, X0, X1, TOP - 0.05, TOP + 0.02, Z0, Z1, hexrgb("#b9b8b2"))
+    wbox(ch, X0 + 0.1, X1 - 0.1, TOP - 0.05, TOP + 0.02, Z0 + 0.1, Z1 - 0.1, hexrgb("#b9b8b2"))
     for x0, x1, z0, z1 in ((X0, X1, Z0, Z0 + 0.2), (X0, X1, Z1 - 0.2, Z1), (X0, X0 + 0.2, Z0, Z1), (X1 - 0.2, X1, Z0, Z1)):
         wbox(ch, x0, x1, TOP, TOP + p, z0, z1, WHITE, "tile")
     for x, z in ((X0 + 3.0, Z0 + 2.5), (X0 + 5.5, Z1 - 1.6)):       # (a fan box and an exhaust on the roof)

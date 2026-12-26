@@ -36,10 +36,13 @@ def build_bigcity(app):
     glazing(ch, along(wrap, 1.6), 0.3, BC.SHOP, rows=((0.0, 0.8), (0.8, 1.0)), tint=(0.95, 0.9, 0.8), key=71,
             share=75, frame=hexrgb("#7c8086"))
     band(ch, fine, BC.SHOP, BC.BAND, BLUE)
+    deep = _offset(fine, -0.15)                                     # (ledges in behind the glass: it is flat, they curve)
+    for y, col, up in ((0.3, PLINTH, True), (BC.SHOP, BLUE, False), (BC.BAND, BLUE, True)):
+        shelf(ch, fine, deep, y, col, up, "tile")
     _louvres(ch, wrap, fine)
     off = _offset(fine, 0.25)                                       # the white edge round the roof
     band(ch, off, BC.CAP, H, WHITE)
-    shelf(ch, fine, off, BC.CAP, WHITE_F, up=False)
+    shelf(ch, deep, off, BC.CAP, WHITE_F, up=False)
     shelf(ch, fine, off, H, WHITE_F, up=True)
     roof(ch, [(TX0, Z0)] + wrap, H, f4(hexrgb("#a3a5a6")))
     _back(ch)
@@ -69,7 +72,7 @@ def _louvres(ch, wrap, fine):
         dx, dz = bx - x, bz - z
         ln = math.hypot(dx, dz) or 1.0
         w = Wall(ch, (x, z), (-dz / ln, dx / ln))
-        w.quad(-0.035, 0.035, y0, y1, 0.12, LOUVRE)
+        w.box(-0.035, 0.035, y0, y1, 0.1, 0.12, LOUVRE, sides="flrk")
     for k in range(1, 3):
         y = y0 + (y1 - y0) * k / 3
         band(ch, _offset(fine, 0.13), y - 0.04, y + 0.04, WHITE_F, layer="solid")
@@ -86,7 +89,7 @@ def _back(ch):
         w.quad(s, s + 2.4, 0.0, 2.6, 0.02, f4(hexrgb("#8b8f94")))
         for i in range(1, 13):
             w.quad(s, s + 2.4, i * 0.2 - 0.01, i * 0.2 + 0.01, 0.03, f4(hexrgb("#74787d")))
-    w.box(0.0, L + 0.25, BC.CAP, H, 0.0, 0.25, WHITE_F, sides="ftbr")
+    w.box(0.0, L + 0.25, BC.CAP, H, 0.0, 0.25, WHITE_F)
 
 
 def _tower(app, ch):
@@ -141,7 +144,7 @@ def _doors(ch, fr):
         w.quad(s - 0.04, s + 0.04, 0.3, 2.5, 0.01, f4(hexrgb("#5d6166")))
     w.quad(0.0, L, 2.46, 2.56, 0.01, f4(hexrgb("#5d6166")))
     z1 = Z1 + out
-    wbox(ch, c0, c1, cy, cy + 0.1, zf, z1, (0.82, 0.87, 0.9, 1.0))
+    wbox(ch, c0, c1, cy, cy + 0.1, zf + 0.01, z1 - 0.05, (0.82, 0.87, 0.9, 1.0))
     for x in (c0, c1):
         wbox(ch, x - 0.05, x + 0.05, cy - 0.06, cy + 0.16, zf, z1, WHITE_F)
         wbar(ch, (x, BC.BAND - 0.2, zf), (x, cy + 0.1, z1 - 0.1), 0.06, hexrgb("#e8e8e6"))

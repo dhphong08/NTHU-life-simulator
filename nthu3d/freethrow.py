@@ -162,10 +162,10 @@ class FreeThrowUiMixin:
     def ft_camera(self):
         c = self.cam
         if self.ft and self._ft_cam is None:                   # (the shots begin: keep the view to go back to)
-            self._ft_cam = (c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow, c.dist_min)
-            self.prompt = None
+            self._ft_cam = (c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow, c.dist_min, self.show_panel)
+            self.prompt, self.show_panel, self.show_map = None, False, False    # (the panel would keep the cursor free)
         elif not self.ft and self._ft_cam is not None:         # (they are over: back to your eyes, at the line)
-            c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, tgt, c.follow, c.dist_min = self._ft_cam
+            c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, tgt, c.follow, c.dist_min, self.show_panel = self._ft_cam
             c.target = list(tgt)
             self._ft_cam = None
             self.walk_pos = [STAND[0], STAND[1]]

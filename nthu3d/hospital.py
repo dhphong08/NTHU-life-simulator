@@ -62,7 +62,7 @@ def _wall(w, L, spans):
     tower with a row of windows on every storey."""
     w.quad(0.0, L, 0.0, BASE, 0.0, BRICK, "tile")
     w.quad(0.0, L, BASE, TOP, 0.0, PALE, "tile")
-    w.box(0.0, L, BASE - 0.16, BASE, 0.0, 0.1, WHITE, sides="ftb")
+    w.box(0.0, L, BASE - 0.16, BASE, 0.0, 0.1, WHITE)
     for a, c in spans:
         n = int((c - a) / 1.4)
         if n < 1:
@@ -102,7 +102,7 @@ def _hall(ch):
     w = Wall(ch, (x1, ZP), (0.0, -1.0), 65)
     w.quad(0.0, W_, 0.0, eav, 0.0, BRICK, "tile")
     w.poly([(0.0, eav, 0.0), (W_, eav, 0.0), (W_ / 2, ridge, 0.0)], BRICK, "tile")
-    w.box(-0.1, W_ + 0.1, eav - 0.12, eav, 0.0, 0.1, WHITE, sides="ftb")
+    w.box(-0.1, W_ + 0.1, eav - 0.12, eav, 0.0, 0.1, WHITE, sides="ftblrk")
     _arched(w, W_ / 2 - 0.75, W_ / 2 + 0.75, 0.0, 2.25, True, (0.62, 0.64, 0.6, 1.0))
     for s in (W_ / 2 - 0.75, W_ / 2, W_ / 2 + 0.75):
         w.quad(s - 0.035, s + 0.035, 0.0, 2.25, 0.04, GREY)
@@ -116,8 +116,9 @@ def _hall(ch):
     k = math.hypot(W_ / 2, ridge - eav)
     for xa, sgn in ((x0 - 0.15, -1.0), (x1 + 0.15, 1.0)):            # the roof, a little over the walls
         ya = eav - 0.15 * (ridge - eav) / (W_ / 2)
-        ch.at(m, ZP).face([(xa, ya, ZP - 0.2), (m, ridge, ZP - 0.2), (m, ridge, ZW), (xa, ya, ZW)], GREY,
-                          (sgn * (ridge - eav) / k, (W_ / 2) / k, 0.0))
+        for up in (1.0, -1.0):                                      # (... and its underside)
+            ch.at(m, ZP).face([(xa, ya, ZP - 0.2), (m, ridge, ZP - 0.2), (m, ridge, ZW), (xa, ya, ZW)], GREY,
+                              (up * sgn * (ridge - eav) / k, up * (W_ / 2) / k, 0.0))
     b = 0.35                                                        # the steeple on the ridge at the front
     wbox(ch, m - b, m + b, ridge - 0.6, ridge + 0.8, ZP - 0.15, ZP + 0.55, BRICK, layer="tile")
     ch.at(m, ZP).cone(m, ZP + 0.2, b * 1.35, ridge + 0.8, top - ridge - 0.8, f4(hexrgb("#8f9399")), n=4)

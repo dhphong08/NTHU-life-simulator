@@ -287,7 +287,7 @@ class MapMixin:
         self.map_small.text = ZONE_NAMES[zone]
         self.map_title.position = (x0 + 10 * PX, y0 - 8 * PX, -0.02)
         self.map_hint.position = (x0 + w - 10 * PX, y0 - 12 * PX, -0.02)
-        self.map_small.position = (x0 + 6 * PX, y0 - h + 4 * PX, -0.02)
+        self.map_small.position = (x0 + 6 * PX, y0 - h + 4 * PX if full else self.small_name_y(x0 + 6 * PX, y0, h), -0.02)
         self.map_title.enabled = self.map_hint.enabled = full
         self.map_small.enabled = not full
         self._map_lab = self.place_map_labels() if full else {}
@@ -298,6 +298,17 @@ class MapMixin:
                 lab.show(False)
         self._map_lab_col = {}
         self._nav_drawn = None                                   # (the way: drawn again at this size)
+
+    def small_name_y(self, x, y0, h):
+        """The height of the name of the small map (its lower edge): at the bottom left - or at the top left when places
+        or their quest marks lie there."""
+        w, th, q = self.text_w(ZONE_NAMES[self.map_zone], FS), 0.025 * FS, QUEST_S * QUEST_SMALL * PX
+        marks = [(self.map_pt(*POS[k]), mw / 2 + q + PX, max(mh, q) / 2 + 1.5 * PX) for k, (mw, mh) in self._map_sz.items()]
+        marks += [(self.map_pt(rx, rz), 5 * PX, 4 * PX) for rx, rz in UBIKE_RACKS.values() if zone_of(rx, rz) == self.map_zone]
+        for y in (y0 - h + 4 * PX, y0 - 4 * PX - th):
+            if not any(p[0] - left < x + w and p[0] + 5 * PX > x and p[1] - up < y + th and p[1] + up > y for p, left, up in marks):
+                return y
+        return y0 - h + 4 * PX
 
     def map_quest_mark(self, key):
         """The quest mark of a place on the map - "!" in a gold disc, as over its name tag in the world."""

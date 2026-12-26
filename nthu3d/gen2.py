@@ -83,7 +83,8 @@ def grid(w, s0, s1, k0, bays):
         w.box(max(s0, s - 0.08), min(s1, s + 0.08), y0, TOP, 0.0, 0.3, WHITE, "tile", sides="flr")
     for k in range(k0, G2.LEVELS + 1):
         y = k * LV
-        w.box(s0, s1, y - (0.09 if k else 0.0), y + 0.09, 0.0, 0.3, WHITE if k else SHADE, "tile", sides="ftb")
+        w.box(s0, s1, y - (0.09 if k else 0.0), y + 0.09, 0.0, 0.3 if k else 0.31, WHITE if k else SHADE, "tile",
+              sides="ftblr" if k == G2.LEVELS else "ftb")           # (its ends: hidden by the fins but for the top one)
     for k in range(k0, G2.LEVELS):
         y = k * LV
         for i in range(bays):
@@ -101,7 +102,7 @@ def grid(w, s0, s1, k0, bays):
 def _hall(ch, w):
     """The entrance hall under the middle block: bronze glass set back, its frames, the doors, the columns."""
     L, d = CX1 - CX0, G2.HALL_IN
-    w.quad(0.0, L, HALL, HALL + 0.12, 0.3, SHADE, "tile")          # (the floor's edge over it)
+    w.quad(0.0, L, HALL, HALL + 0.12, 0.31, SHADE, "tile")         # (the floor's edge over it)
     g = Wall(ch, (CX1, CZ1 + d), (0.0, -1.0), 69)
     g.quad(0.0, L, 0.0, HALL, 0.0, BRONZE, "win_on")
     fr = f4(hexrgb("#3a3430"))

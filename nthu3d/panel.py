@@ -104,9 +104,9 @@ class PanelMixin:
         # (while a dialog is up only its own button works - it closes it: the Settings took the place of whatever was asked
         #  there, for good: the hospital's dialog, GAME OVER, the first look at yourself ...)
         up = self.modal.get("kind") if self.modal else None
-        self._place_btn(self.pbtn["gear"], 245, 6, 120, 26, tr("ui_settings"), not busy and not self.modal)
-        self._place_btn(self.pbtn["friends"], 245, 35, 120, 24, tr("ui_friends"), not busy and (not self.modal or up == "friends"))
-        self._place_btn(self.pbtn["timetable"], 245, 62, 120, 24, tr("tb_btn"), not busy and (not self.modal or up == "timetable"))
+        self._place_btn(self.pbtn["gear"], 245, 4, 120, 26, tr("ui_settings"), not busy and not self.modal)
+        self._place_btn(self.pbtn["friends"], 245, 32, 120, 24, tr("ui_friends"), not busy and (not self.modal or up == "friends"))
+        self._place_btn(self.pbtn["timetable"], 245, 58, 120, 24, tr("tb_btn"), not busy and (not self.modal or up == "timetable"))
         hour_d = (self.shown_t % 24) if self.act and self.shown_t is not None else self.hour
         self.ptext("time", f"{fmt(hour_d)} · {slot_name(hour_d)}", 0, 40, (255, 220, 120), FL)
         wname, wcol, wdesc = WEATHER[self.weather]

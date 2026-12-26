@@ -62,7 +62,7 @@ def build_postbank(app):
         _upper(wall, bays, k * 10)
         for b0, b1 in bays:
             _window(wall, b0 + 0.25, b1 - 0.25, 0.9, 2.4, k * 10 + int(b0 * 3))
-        wall.box(0.0, ln, TOP - 0.2, TOP, 0.0, 0.12, PIER, "tile", sides="ftb")
+        wall.box(0.0, ln, TOP - 0.2, TOP, 0.0, 0.12, PIER, "tile")
     roof(ch, [(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1)], TOP, f4(hexrgb("#8f8f8c")))
 
 
@@ -126,7 +126,7 @@ def _pole_sign(app, ch, w):
     x, _y, z = w.p(0.5, 0.0, 0.5)
     wbar(ch, (x, 0.0, z), (x, 2.62, z), 0.07, (200, 204, 208))
     s0, s1, o = 0.55, 1.3, 0.48
-    w.box(s0, s1, 2.0, 2.56, o - 0.03, o, f4(hexrgb("#f6f6f4")))
+    w.box(s0, s1, 2.0, 2.56, o - 0.03, o, f4(hexrgb("#f6f6f4")), sides="ftblrk")
     w.quad(s0, s1, 2.0, 2.24, o + 0.003, f4(GREEN))
     w.poly(((s1 - 0.2, 2.24, o + 0.004), (s1, 2.24, o + 0.004), (s1, 2.44, o + 0.004)), f4(GREEN))
     w.disc(s0 + 0.09, 2.44, 0.055, o + 0.004, f4(RED), n=12)

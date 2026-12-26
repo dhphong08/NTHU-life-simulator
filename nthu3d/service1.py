@@ -34,12 +34,17 @@ def holes():
     return [(1.0, 2.6)] + [(level(k) + 0.4, level(k) + 1.62) for k in range(1, S1.FLOORS + 1)]
 
 
-def _pierced(w, s0, s1, a, b, t):
-    """A piece of wall from s0 to s1, t thick, with the openings between a and b: both faces, their reveals."""
+TIP = 0.2                                                           # (the inner faces of the two walls that meet at a fin's
+#                                                                       tip start this far from it: inside the corner)
+
+
+def _pierced(w, s0, s1, a, b, t, i0, i1):
+    """A piece of wall from s0 to s1, t thick, with the openings between a and b: both faces (the inner one from i0 to
+    i1), their reveals."""
     c, ys = WHITE, holes()
     back = (-w.n[0], 0.0, -w.n[1])
-    for out, nrm in ((0.0, w.n3), (-t, back)):
-        for p, q in ((s0, a), (b, s1)):
+    for out, nrm, e0, e1 in ((0.0, w.n3, s0, s1), (-t, back, i0, i1)):
+        for p, q in ((e0, a), (b, e1)):
             w.poly(((p, 0.0, out), (q, 0.0, out), (q, TOP, out), (p, TOP, out)), c, "tile", nrm)
         y = 0.0
         for y0, y1 in ys + [(TOP, TOP)]:
@@ -92,8 +97,8 @@ def _west(app, ch):
     L = Z1 - Z0 + 2 * F
     w = Wall(ch, (X0, Z0 - F), (-1.0, 0.0), 1)                     # s 0 .. L, from its north end
     white, mid = WHITE, L / 2
-    _pierced(w, 0.0, F, 0.3, F - 0.12, t)
-    _pierced(w, L - F, L, L - F + 0.12, L - 0.3, t)
+    _pierced(w, 0.0, F, 0.3, F - 0.12, t, TIP, F)
+    _pierced(w, L - F, L, L - F + 0.12, L - 0.3, t, L - F, L - TIP)
     w.quad(F, L - F, 0.0, TOP, 0.0, white, "tile")
     # ---- the office: two wide windows, their panes blue or grey
     for k, (a, b) in enumerate(((F + 0.12, mid - 0.14), (mid + 0.14, L - F - 0.12))):
@@ -185,7 +190,7 @@ def _fin(ch, s):
     n = (F / ln, s * B / ln)
     w = Wall(ch, root if s < 0 else tip, n, 7 + s)                  # seen from outside: north s 0 = root, south s 0 = tip
     a, b = (ln - 1.35, ln - 0.45) if s < 0 else (0.45, 1.35)
-    _pierced(w, 0.0, ln, a, b, t * 0.8)
+    _pierced(w, 0.0, ln, a, b, t * 0.8, 0.0 if s < 0 else TIP, ln - TIP if s < 0 else ln)
     for k in range(1, S1.FLOORS + 1):
         for y, up in ((level(k) + 0.1, True), (level(k) - 0.12, False)):
             ch.at(X0, side, "tile").face([(X0 + 0.02, y, side), (tip[0] + 0.02, y, tip[1]), (root[0], y, side)], WHITE if up else SHADE,
@@ -217,17 +222,18 @@ def _north(app, ch):
     for a, b in ((c - 0.94, c - 0.04), (c + 0.04, c + 0.94)):
         w.glass(a, b, h0 + 0.06, 1.86, 0.025, 0.95, True)
     w.glass(c - 0.94, c + 0.94, 1.94, h1 - 0.06, 0.025, 0.88, True)
-    for a, b, ya, yb, col in ((c - 0.9, c - 0.68, h0 + 0.1, 1.3, "#2f9d4f"), (c + 0.14, c + 0.5, 1.35, 1.75, "#d24a8a"),
-                              (c + 0.52, c + 0.86, 1.35, 1.75, "#e08a3a"), (c + 0.5, c + 0.8, h0 + 0.2, 1.15, "#5d6468"),
-                              (c + 0.55, c + 0.75, 0.92, 1.05, "#7ee08a"), (c - 0.5, c - 0.2, 1.2, 1.6, "#f2efe4")):
-        w.quad(a, b, ya, yb, 0.034, f4(hexrgb(col)))                # (posters, a machine: the hall inside)
+    for i, (a, b, ya, yb, col) in enumerate((
+            (c - 0.9, c - 0.68, h0 + 0.1, 1.3, "#2f9d4f"), (c + 0.14, c + 0.5, 1.35, 1.75, "#d24a8a"),
+            (c + 0.52, c + 0.86, 1.35, 1.75, "#e08a3a"), (c + 0.5, c + 0.8, h0 + 0.2, 1.15, "#5d6468"),
+            (c + 0.55, c + 0.75, 0.92, 1.05, "#7ee08a"), (c - 0.5, c - 0.2, 1.2, 1.6, "#f2efe4"))):
+        w.quad(a, b, ya, yb, 0.034 + 0.002 * i, f4(hexrgb(col)))    # (posters, a machine: the hall inside)
     w.box(c - 1.3, c + 1.3, 2.62, 2.7, 0.0, 1.15, f4(STEEL))
     for a in (c - 1.25, c, c + 1.22):
         w.box(a, a + 0.05, 2.52, 2.62, 0.0, 1.12, f4(RAIL), sides="flrb")
     w.box(c - 1.27, c - 1.22, 0.0, 2.62, 1.05, 1.1, f4(STEEL), sides="flrk")
     for i in range(3):                                              # the steps, the ramp beside them, the rails
         w.box(c - 0.45, c + 1.0, 0.14 * i, 0.14 * (i + 1), 0.0, 0.72 - 0.22 * i, f4(mix(STONE, (255, 255, 255), 0.08 * i)), sides="ftlr")
-    w.poly(((c - 1.15, 0.0, 0.0), (c - 0.5, 0.0, 0.0), (c - 0.5, 0.42, 0.0)), f4(STONE), nrm=w.n3)
+    w.poly(((c - 1.15, 0.0, 0.006), (c - 0.5, 0.0, 0.006), (c - 0.5, 0.42, 0.006)), f4(STONE), nrm=w.n3)
     w.poly(((c - 1.0, 0.42, 0.02), (c - 0.5, 0.42, 0.02), (c - 0.5, 0.03, 0.74), (c - 1.0, 0.03, 0.74)), f4(hexrgb("#7a7a78")),
            nrm=(w.n[0] * 0.4, 0.9, w.n[1] * 0.4))
     for a in (c - 1.0, c - 0.48, c + 1.0):

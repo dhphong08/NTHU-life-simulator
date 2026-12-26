@@ -207,6 +207,11 @@ class Pill:
         """(x, y) = centre."""
         self.root.x, self.root.y = x, y
 
+    def rect(self):
+        """(left, bottom, right, top)"""
+        x, y = self.root.x, self.root.y
+        return x - self.w / 2, y - self.h / 2, x + self.w / 2, y + self.h / 2
+
     def show(self, on):
         if self.root.enabled != on:
             self.root.enabled = on
@@ -329,6 +334,35 @@ class UiMixin:
         self.hud_r = self.R - (PANEL_W * PX if self.show_panel else 0.0)
         self.hud_cx = (self.L + self.hud_r) / 2
 
+    def corner_boxes(self):
+        """The boxes in the two corners at the top of the screen: the stats (with your play style under them) and the small
+        map (with the way under it): (left, bottom, right, top)."""
+        out = []
+        if self.stats_root.enabled:
+            out.append((self.L, self.T - (10 + STATS_H) * PX, self.L + (10 + STATS_W) * PX, self.T))
+            if self.style_pill.root.enabled:
+                out.append(self.style_pill.rect())
+        if self.map_root.enabled:
+            x0, y0, w, h = self.map_rect()
+            out.append((x0, y0 - h, x0 + w, y0))
+            if self.nav_pill.root.enabled:
+                out.append(self.nav_pill.rect())
+        return out
+
+    def mid_x(self, w):
+        """The middle of a thing w wide at the top of the view, between the boxes of the corners.  None: too wide."""
+        x0 = self.L + ((10 + STATS_W) if self.stats_root.enabled else 0) * PX + 8 * PX
+        x1 = (self.map_rect()[0] if self.map_root.enabled and not self.show_map else self.hud_r) - 8 * PX
+        return max(x0 + w / 2, min(x1 - w / 2, self.hud_cx)) if w <= x1 - x0 else None
+
+    def mid_spot(self, w, top):
+        """Where a message w wide goes (its middle, its upper edge): `top` px under the edge of the screen between the
+        boxes of the corners, or - too wide for that: the menu panel is open, a narrow window - under these."""
+        y, cx = self.T - top * PX, self.mid_x(w)
+        if cx is None:
+            return self.hud_cx, min([y] + [b[1] - 8 * PX for b in ([] if self.show_map else self.corner_boxes())])
+        return cx, y
+
     def proj(self, x, y, z):
         """Game point -> (ui x, ui y, depth in metres) or None when it is behind the eye."""
         p = camera.getRelativePoint(render, Point3(x, y, -z))
@@ -366,12 +400,12 @@ class UiMixin:
         self.update_compass(playing)
         for e in self.cross:
             en(e, self.cam.fp and not self.act and not self.pen and not self.ft and not self.show_map)
-        self.update_labels(playing and not self.show_map)
         self.update_map()
         self.update_panel()
         self.update_hints()
         self.update_prompt()
         self.update_toast()
+        self.update_labels(playing and not self.show_map)                # (after the boxes it keeps clear of)
         self.update_act_hud()
         self.update_fx()
         self.update_tooltip()
@@ -494,8 +528,9 @@ class UiMixin:
         show = on and c.fp and not self.anim and not self.inside and not self.show_map
         for st, (ang, nm) in zip(self.compass, ((0.0, "N"), (math.pi / 2, "W"), (math.pi, "S"), (-math.pi / 2, "E"))):
             d = (ang - c.fyaw + math.pi) % (2 * math.pi) - math.pi
-            if show and abs(d) < 0.9:
-                st.set(nm, self.hud_cx - d * 260 * PX, self.T - 18 * PX)
+            x = self.hud_cx - d * 260 * PX
+            if show and abs(d) < 0.9 and x > self.L + (10 + STATS_W + 10) * PX:   # (not behind the stats box)
+                st.set(nm, x, self.T - 18 * PX)
                 st.show(True)
             else:
                 st.show(False)
@@ -529,7 +564,9 @@ class UiMixin:
             else:
                 txt, col = tr("sig_stop", s=int(left + 0.99)), (255, 80, 70)
             self.cross_pill.set(self, txt, (14, 16, 24, 205), None, (255, 255, 255), col)
-            self.cross_pill.place(cx, self.T - 36 * PX - self.cross_pill.h / 2)
+            wide = max(self.text_w(t, FM) for t in (tr("sig_walk", s=10), tr("sig_flash"), tr("sig_stop", s=10))) + 46 * PX
+            x, y = self.mid_spot(wide, 36)                       # (one place for all three: it does not jump about)
+            self.cross_pill.place(x, y - self.cross_pill.h / 2)
             self.cross_pill.show(True)
         else:
             self.cross_pill.show(False)
@@ -546,13 +583,15 @@ class UiMixin:
             name = lname(bv["leg"]["to"])
             txt = tr("ride_arriving", s=name) if bv["frac"] > 0.72 else tr("ride_next", s=name)
             self.ride_pill.set(self, txt, (30, 20, 8, 225), (255, 150, 30), (255, 232, 160))
-            y = self.T - 36 * PX - self.ride_pill.h / 2
-            self.ride_pill.place(cx, y)
+            wide = max(self.text_w(tr(k, s=name), FM) for k in ("ride_arriving", "ride_next")) + 40 * PX
+            x, y = self.mid_spot(wide, 36)
+            y -= self.ride_pill.h / 2
+            self.ride_pill.place(x, y)
             self.ride_pill.show(True)
             by = y - self.ride_pill.h / 2 - 8 * PX
-            self.ride_bar[0].scale, self.ride_bar[0].position = (160 * PX, 4 * PX), (cx, by)
+            self.ride_bar[0].scale, self.ride_bar[0].position = (160 * PX, 4 * PX), (x, by)
             fw = 160 * PX * bv["frac"]
-            self.ride_bar[1].scale, self.ride_bar[1].position = (max(fw, 1e-4), 4 * PX), (cx - 80 * PX + fw / 2, by)
+            self.ride_bar[1].scale, self.ride_bar[1].position = (max(fw, 1e-4), 4 * PX), (x - 80 * PX + fw / 2, by)
             for e in self.ride_bar:
                 en(e, True)
         else:
@@ -618,9 +657,10 @@ class UiMixin:
         if not self.toast or self.over:
             en(self.toast_root, False)
             return
-        if self._toast_shown != self.toast[0]:
-            self._toast_shown = self.toast[0]
-            lines = self.wrap(self.toast[0], 560 * PX, FM)[:3]
+        wide = min(560 * PX, self.hud_r - self.L - 46 * PX)       # (a 4:3 screen with the menu panel open has less room)
+        if self._toast_shown != (self.toast[0], wide):
+            self._toast_shown = (self.toast[0], wide)
+            lines = self.wrap(self.toast[0], wide, FM)[:3]
             self.toast_text.text = "\n".join(lines)
             w = max(self.text_w(l, FM) for l in lines) + 30 * PX
             h = (14 + 22 * len(lines)) * PX
@@ -628,11 +668,23 @@ class UiMixin:
             self.toast_box.set(0.0, 0.0, w, h, (16, 18, 28, 225), (255, 170, 90))
             self.toast_text.position = (-w / 2 + 15 * PX, h / 2 - 7 * PX)
         w, h = self._toast_size
-        top = 46 if not self.cross_pill.root.enabled and not self.ride_pill.root.enabled else 86
-        if self.act:                                             # (below the scene's title, bar, clock and day)
-            top = 122
-        self.toast_root.position = (self.hud_cx, self.T - top * PX - h / 2)
+        top = 46
+        if self.act:                                             # (below a scene's title, bar, clock and day)
+            top = 122 + self.act_spot()[1] / PX
+        elif self.pen or self.ft:                                # (below the penalties' / the free throws' lines)
+            top = 104
+        x, y = self.mid_spot(w, top)
+        for p in (self.cross_pill, self.ride_pill):              # (the pedestrian light, the bus: below their line)
+            if p.root.enabled and p.rect()[1] - 20 * PX < y and p.rect()[3] > y - h:
+                y = p.rect()[3] - 50 * PX
+        self.toast_root.position = (x, y - h / 2, -0.35 if self.show_map else -0.1)   # (the big map: in front of it)
         en(self.toast_root, True)
+
+    def act_spot(self):
+        """Where a scene's title, bar, clock and day go: their middle - beside the stats box when the menu panel is open -
+        and how far they move down (under that box, in a narrow window)."""
+        x = self.mid_x(max(self.text_w(self.act["title"], FL), 320 * PX))
+        return (self.hud_cx, STATS_H * PX) if x is None else (x, 0.0)
 
     def update_act_hud(self):
         a = self.act
@@ -648,25 +700,26 @@ class UiMixin:
         en(self.act_dark, True)
         u = min(1.0, a["t"] / a["dur"])
         self.act_dark.color = Color(0, 0, 0, (150 / 255.0) * math.sin(math.pi * u) if a["stage"]["kind"] == "sleep" else 0.0)
-        cx = self.hud_cx
-        self.act_title.set(a["title"], cx, self.T - 26 * PX)
+        cx, down = self.act_spot()
+        top = self.T - down
+        self.act_title.set(a["title"], cx, top - 26 * PX)
         self.act_title.show(True)
-        y = self.T - 53 * PX
+        y = top - 53 * PX
         self.act_bar[0].scale, self.act_bar[0].position = (320 * PX, 10 * PX), (cx, y)
         fw = max(1e-4, 320 * PX * u)
         self.act_bar[1].scale, self.act_bar[1].position = (fw, 10 * PX), (cx - 160 * PX + fw / 2, y)
         for e in self.act_bar:
             en(e, True)
         hh = self.shown_t % 24 if self.shown_t is not None else self.hour
-        self.act_time.set(fmt(hh), cx, self.T - 72 * PX)
+        self.act_time.set(fmt(hh), cx, top - 72 * PX)
         self.act_time.show(True)
         d0, d1 = a["days"]
         if d1 > d0 and a["stage"]["kind"] == "sleep":            # a stay of several days: the calendar runs
-            self.act_day.set(day_text(self.shown_day()), cx, self.T - 98 * PX)
+            self.act_day.set(day_text(self.shown_day()), cx, top - 98 * PX)
             self.act_day.show(True)
         else:
             self.act_day.show(False)
-        self.act_skip.set(tr("act_skip"), cx, self.B_ + 24 * PX)
+        self.act_skip.set(tr("act_skip"), self.hud_cx, self.B_ + 24 * PX)
         self.act_skip.show(True)
 
     def update_fx(self):
@@ -708,6 +761,8 @@ class UiMixin:
         self.extra_pills = [Pill(ui, FT, edge=True, radius=6, pad=(6, 3)) for _ in self.extra_tags()]
         self.extra_marks = [self.quest_mark(p) for p in self.extra_pills]   # (the bus shelters' tags use theirs)
         self._sight_eye, self._sight = None, {}
+        self._tag_moved, self._tag_was = {}, {}                          # tag -> 1 / -1: moved over / under what was in its
+        #                                                                  way, None: no room for it (now, a frame ago)
 
     @staticmethod
     def quest_mark(pill):
@@ -767,15 +822,62 @@ class UiMixin:
             t.discard("dorm")
         return t
 
+    def screen_boxes(self):
+        """What the tags of the world must not touch: (left, bottom, right, top) of every box on the screen now."""
+        out = self.corner_boxes() + [p.rect() for p in (self.cross_pill, self.ride_pill, self.tap_pill, self.pet_pill)
+                                     if p.root.enabled]
+        mid = []
+        if self.ride_bar[0].enabled:
+            mid.append((self.ride_bar[0], self.ride_bar[0].scale_x, self.ride_bar[0].scale_y))
+        if self.toast_root.enabled:
+            mid.append((self.toast_root, *self._toast_size))
+        if self.prompt_root.enabled:
+            mid.append((self.prompt_root, *self.prompt_box.size))
+        if self.fb_hint_box.bg.enabled and self.fb_hint_box.size:
+            mid.append((self.fb_hint_box.bg, *self.fb_hint_box.size))
+        return out + [(e.x - w / 2, e.y - h / 2, e.x + w / 2, e.y + h / 2) for e, w, h in mid]
+
+    def tag_spot(self, key, x, y, w, h, up, low, taken):
+        """The height for the middle of a tag (w x h, `up` more over it for its quest mark) at which it is clear of the
+        rectangles `taken`: its own place y, else over what is in its way, else - at the top of the screen - under it,
+        as long as its building is still there (`low`: the foot of it).  None: no such place, the tag is not shown."""
+        def hit(at, gap):
+            return next((o for o in taken if x - w / 2 < o[2] + gap and x + w / 2 > o[0] - gap
+                         and at - h / 2 < o[3] + gap and at + h / 2 + up > o[1] - gap), None)
+        # a tag that was moved or not shown goes back only where there is room to spare: your steps make the view bob,
+        # and it would jump to and fro
+        was = self._tag_was.get(key, 0)
+        far, more = (2 if was == 0 else 8) * PX, (6 * PX if was is None else 0.0)
+        top = self.T - 30 * PX - h / 2 - up                      # (over that: the letters of the compass)
+        y = min(y, top)
+        first = hit(y, far)
+        if first is None:
+            return y
+        for way in ((-1, 1) if was == -1 else (1, -1)):
+            o = first
+            for _ in range(12):
+                at = o[3] + h / 2 + 3 * PX if way > 0 else o[1] - h / 2 - up - 3 * PX
+                if not low + more <= at <= top - more:
+                    break
+                o = hit(at, 2 * PX + more)
+                if o is None:
+                    self._tag_moved[key] = way
+                    return at
+        self._tag_moved[key] = None
+        return None
+
     def update_labels(self, on):
+        """The name tags of the buildings, the small tags (extra_tags) and your friends' names, the nearest first: each
+        finds a place clear of the screen's boxes and of the tags before it."""
         self.picks = []
         outdoors = on and not self.inside and self.cam.fp
         px, pz = self.pl_pos
-        mm = self.map_rect()
-        mx0, my0 = mm[0] - 75 * PX, mm[1] + 30 * PX                       # (tags hidden behind the mini-map)
-        mx1, my1 = mm[0] + mm[2] + 75 * PX, mm[1] - mm[3] - 30 * PX
+        taken = self.screen_boxes() if on else []
+        self._tag_was, self._tag_moved = self._tag_moved, {}
+        self.update_friend_tags(on and self.cam.fp, taken)
         order = []
         navk = self.nav["key"] if self.nav else None                     # (where you are going: tagged however far)
+        x0, x1 = self.L - 20 * PX, self.hud_r + 20 * PX
         if outdoors:
             for key in BUILD:
                 if self.map_zone not in ON_MAPS[key]:                    # (a building of another map)
@@ -788,63 +890,63 @@ class UiMixin:
                 if key == "lake":
                     h = 1.0
                 p = self.proj(x, h, z)
-                if not p or not (self.L - 20 * PX <= p[0] <= self.hud_r + 20 * PX and self.B_ - 40 * PX <= p[1] <= self.T - 10 * PX):
-                    continue
-                if mx0 <= p[0] <= mx1 and my1 <= p[1] - 30 * PX <= my0:
+                up = 10 * PX if self.labels[key]["pill"].root.enabled else -10 * PX   # (no flicker as your steps bob the view)
+                if not p or not (x0 <= p[0] <= x1 and self.B_ - 40 * PX <= p[1] <= self.T + up):
                     continue
                 if key != navk and not self.in_sight(key, SIGHT_PTS[key]):   # hidden behind another building
                     continue
-                order.append((p[2], key, p))
-        order.sort()                                                     # nearest first gets the best spot
+                order.append((p, key, None, self.proj(x, 0.0, z)))
+            for i, tag in enumerate(self.extra_tags()):
+                x, z, h = tag[:3]
+                p = self.proj(x, h, z) if (math.hypot(x - px, z - pz) <= 70 and zone_of(x, z) == self.map_zone) else None
+                if p and x0 <= p[0] <= x1 and self.B_ <= p[1] <= self.T - 10 * PX \
+                        and self.in_sight(("tag", i), ((x, 1.0, z), (x, min(h, 2.5), z))):
+                    order.append((p, i, tag, self.proj(x, 0.0, z)))
+        order.sort(key=lambda o: o[0][2])                                # nearest first gets the best spot
         shown = set()
-        placed = []
         quests = self.quest_targets() if order else set()
         stop = self.quest_stop() if outdoors else None
         if stop == "busstop":                                            # (the GuangFu Campus stop: its own name tag)
             quests = quests | {stop}
         bob = 2 * PX * math.sin(self.clock_t * 5.0)
         hov = self.hover
-        for depth, key, p in order:
-            lab = self.labels[key]
-            pill = lab["pill"]
-            col = (255, 224, 90) if key == self.loc else hexrgb(LOC[key][3])
-            fill = (60, 70, 110) if key == hov else (24, 26, 36)
-            if key == navk:
-                col, fill = NAV_COL, ((90, 40, 96) if key == hov else (64, 20, 58))
-            pill.set(self, lname(key), fill, col)
-            w, h = pill.w, pill.h
+        for p, key, tag, foot in order:
+            if tag is None:
+                pill, mark = self.labels[key]["pill"], self.labels[key]["mark"]
+                col = (255, 224, 90) if key == self.loc else hexrgb(LOC[key][3])
+                fill = (60, 70, 110) if key == hov else (24, 26, 36)
+                if key == navk:
+                    col, fill = NAV_COL, ((90, 40, 96) if key == hov else (64, 20, 58))
+                pill.set(self, lname(key), fill, col)
+                quest, y = key in quests, max(self.B_ + 4 * PX, p[1] + 26 * PX) + pill.h / 2
+            else:
+                pill, mark = self.extra_pills[key], self.extra_marks[key]
+                text, col, at = tag[3:]
+                yellow = col == (242, 194, 48)
+                pill.set(self, text, col if yellow else (24, 26, 36), (30, 30, 36) if yellow else col,
+                         (20, 20, 24) if yellow else (255, 255, 255))
+                quest, y = at is not None and at == stop, p[1]           # (the bus to the next quest leaves here)
+            w, h, up = pill.w, pill.h, (28 * PX if quest else 0.0)
             lx = max(self.L + 4 * PX + w / 2, min(self.hud_r - 4 * PX - w / 2, p[0]))
-            ly = max(self.B_ + 4 * PX + h / 2, min(self.T - 4 * PX - h / 2, p[1] + 26 * PX + h / 2))
-            for _try in range(5):                                        # nudge upward while overlapping another tag
-                if not any(abs(lx - o[0]) < (w + o[2]) / 2 + 2 * PX and abs(ly - o[1]) < (h + o[3]) / 2 + 2 * PX for o in placed):
-                    break
-                ly += h + 3 * PX
-            placed.append((lx, ly, w, h))
+            ly = self.tag_spot(key, lx, y, w, h, up, foot[1] if foot else self.B_, taken)
+            if ly is None:
+                continue
+            taken.append((lx - w / 2, ly - h / 2, lx + w / 2, ly + h / 2 + up))
             pill.place(lx, ly)
-            pill.root.z = 0.01 * min(depth / 100.0, 0.9)
+            pill.root.z = 0.01 * min(p[2] / 100.0, 0.9)
             pill.show(True)
-            en(lab["mark"], key in quests)
-            if key in quests:
-                lab["mark"].y = h / 2 + 14 * PX + bob
+            en(mark, quest)
+            if quest:
+                mark.y = h / 2 + 14 * PX + bob
             shown.add(key)
-            self.picks.append((depth, (lx - w / 2, ly - h / 2, lx + w / 2, ly + h / 2), key))
+            if tag is None:
+                self.picks.append((p[2], (lx - w / 2, ly - h / 2, lx + w / 2, ly + h / 2), key))
         for key, lab in self.labels.items():
             if key not in shown:
                 lab["pill"].show(False)
-        for i, (pill, (x, z, h, text, col, key)) in enumerate(zip(self.extra_pills, self.extra_tags())):
-            p = self.proj(x, h, z) if (outdoors and math.hypot(x - px, z - pz) <= 70 and zone_of(x, z) == self.map_zone) else None
-            if not p or not (self.L - 20 * PX <= p[0] <= self.hud_r + 20 * PX and self.B_ <= p[1] <= self.T - 10 * PX) \
-                    or (mx0 + 55 * PX <= p[0] <= mx1 - 55 * PX and my1 + 20 * PX <= p[1] <= my0 - 20 * PX) \
-                    or not self.in_sight(("tag", i), ((x, 1.0, z), (x, min(h, 2.5), z))):
+        for i, pill in enumerate(self.extra_pills):
+            if i not in shown:
                 pill.show(False)
-                continue
-            yellow = col == (242, 194, 48)
-            pill.set(self, text, col if yellow else (24, 26, 36), (30, 30, 36) if yellow else col, (20, 20, 24) if yellow else (255, 255, 255))
-            pill.place(p[0], p[1])
-            pill.show(True)
-            en(self.extra_marks[i], key is not None and key == stop)    # (the bus to the next quest leaves here)
-            if key is not None and key == stop:
-                self.extra_marks[i].y = pill.h / 2 + 14 * PX + bob
         for zk, st in self.zone_texts.items():                           # the name of the map, on its ground
             zp = ZONE_LABEL_POS[zk]
             p = (self.proj(zp[0], 0.2, zp[1]) if (outdoors and zk.upper() == self.map_zone
@@ -854,27 +956,36 @@ class UiMixin:
                 st.show(True)
             else:
                 st.show(False)
-        self.update_friend_tags(on and self.cam.fp)
         self.update_words()
 
-    def update_friend_tags(self, on):
+    def update_friend_tags(self, on, taken):
         people = self.people_now if on else []
         while len(self.friend_tags) < len(people):
             self.friend_tags.append(Pill(camera.ui, FT, edge=True, ptr=True, radius=6, pad=(7, 3)))
-        n = 0
+        near = []
         for f in people:
             p = self.proj(f["x"], FRIEND_TAG_Y[f["fid"]], f["z"])
-            if not p or p[2] > 15 or not (self.L <= p[0] <= self.hud_r and self.B_ <= p[1] <= self.T - 12 * PX):
-                continue
+            if p and p[2] <= 15 and self.L <= p[0] <= self.hud_r and self.B_ <= p[1] <= self.T - 12 * PX:
+                near.append((p, f))
+        near.sort(key=lambda o: o[0][2])
+        n = 0
+        for p, f in near:
             fid = f["fid"]
             lv = self.friend_level(fid)
             met = fid in self.met
             pill = self.friend_tags[n]
-            n += 1
             pill.set(self, tr("tag_lv", name=FRIENDS[fid]["name"], lv=lv) if met else "???", (22, 24, 34),
                      TIER_COL[lv] if met else TIER_COL[0])
-            pill.place(p[0], p[1] + pill.h / 2 + 8 * PX)
+            w, h = pill.w, pill.h
+            lx = max(self.L + 4 * PX + w / 2, min(self.hud_r - 4 * PX - w / 2, p[0]))
+            chest = self.proj(f["x"], 1.2, f["z"])
+            ly = self.tag_spot(("friend", fid), lx, p[1] + h / 2 + 8 * PX, w, h, 0.0, chest[1] if chest else self.B_, taken)
+            if ly is None:
+                continue
+            taken.append((lx - w / 2, ly - h / 2, lx + w / 2, ly + h / 2))
+            pill.place(lx, ly)
             pill.show(True)
+            n += 1
         for pill in self.friend_tags[n:]:
             pill.show(False)
 
@@ -882,14 +993,15 @@ class UiMixin:
         """The words floating up over a scene ("burn!", "ping" ...).  One that rises into the scene's title, bar and clock
         at the top of the screen (update_act_hud) goes out of sight there instead of being written over them."""
         words = self.act_words if self.act else []
-        hud_y = self.T - (112 if self.act_day.tx.enabled else 86) * PX           # (the bottom of that block)
+        hud_x, down = self.act_spot() if self.act else (0.0, 0.0)
+        hud_y = self.T - down - (112 if self.act_day.tx.enabled else 86) * PX    # (the bottom of that block)
         hud_w = max(self.text_w(self.act["title"], FL) / 2, 160 * PX) if self.act else 0.0
         for i, (small, big) in enumerate(self.word_texts):
             p = self.proj(*words[i][1]) if i < len(words) else None
             if p:
                 text, _q, col, is_big = words[i]
                 half_w = self.text_w(text, FXL if is_big else FL) / 2
-                if p[1] + (16 if is_big else 11) * PX > hud_y and abs(p[0] - self.hud_cx) < hud_w + half_w + 8 * PX:
+                if p[1] + (16 if is_big else 11) * PX > hud_y and abs(p[0] - hud_x) < hud_w + half_w + 8 * PX:
                     p = None
             if p:
                 st = big if is_big else small

@@ -54,7 +54,7 @@ def build_delta(app):
 def _podium(w, s0, s1, bays):
     """Red brick from s0 to s1 up to POD, a white-framed window in every bay of every storey."""
     w.quad(s0, s1, 0.0, POD, 0.0, BRICK, "tile")
-    w.box(s0, s1, POD - 0.12, POD, 0.0, 0.1, WHITE, sides="ftb")
+    w.box(s0, s1, POD - 0.12, POD, 0.0, 0.1, WHITE)
     b = (s1 - s0) / bays
     for k in range(DL.PODIUM):
         for i in range(bays):
@@ -69,7 +69,7 @@ def _upper(w, s0, s1, bays, strips=()):
     w.quad(s0, s1, POD, TOP, 0.0, PINK, "tile")
     for k in range(DL.PODIUM + 1, DL.LEVELS):
         y = k * LV
-        w.box(s0, s1, y - 0.07, y + 0.07, 0.0, 0.1, WHITE, sides="ftb")
+        w.box(s0, s1, y - 0.07, y + 0.07, 0.0, 0.1, WHITE)
     b = (s1 - s0) / bays
     for k in range(DL.PODIUM, DL.LEVELS):
         y = k * LV
@@ -95,7 +95,7 @@ def _entrance(app, ch, w, e0, e1):
     yt = POD + 0.5                                                  # (the frame's top)
     for a, c, sd in ((e0 - F, e0, "ftl"), (e1, e1 + F, "ftr")):
         w.box(a, c, 0.0, yt, 0.0, out, BRICK, "tile", sides=sd)
-    w.box(e0, e1, POD - 0.25, yt, 0.0, out, BRICK, "tile", sides="fb")
+    w.box(e0, e1, POD - 0.25, yt, 0.0, out, BRICK, "tile", sides="f")
     w.flat(e0 - F, e1 + F, 0.0, out, yt, BRICK, layer="tile")
     for s, right in ((e0, True), (e1, False)):
         w.side(s, 0.0, POD - 0.25, -back, out, BRICK, right)
@@ -142,7 +142,7 @@ def _end(w, D, b0, b1):
     railings, a dark red strip beside them."""
     w.quad(0.0, D, 0.0, POD, 0.0, GREY, "tile")
     w.quad(0.0, D, POD, TOP, 0.0, GREY_L, "tile")
-    w.box(0.0, D, POD - 0.12, POD, 0.0, 0.1, WHITE, sides="ftb")
+    w.box(0.0, D, POD - 0.12, POD, 0.0, 0.1, WHITE)
     sx = b1 + 0.1 if b0 < 0.01 else b0 - 0.6                        # (the strip, on the far side of the balconies)
     w.box(sx, sx + 0.5, POD, TOP, 0.0, 0.12, BRICK_D)
     far = (b1 + 0.9, D - 0.5) if b0 < 0.01 else (0.5, b0 - 0.9)    # (small windows in the rest of it)
@@ -156,10 +156,10 @@ def _end(w, D, b0, b1):
         w.quad(b0 + 0.15, b1 - 0.15, y, y + LV - 0.15, 0.01, (0.5, 0.56, 0.6, 1.0),
                "win_on" if lit(w.key, k, 5) < 45 else "win_off")    # (the glass doors out onto it)
         w.box(b0, b1, y - 0.12, y, 0.0, o, WHITE)                   # the slab
-        w.quad(b0, b1, y, y + 0.55, o - 0.02, RAIL_GLASS)           # the glass railing, front and sides
+        w.box(b0, b1, y, y + 0.55, o - 0.03, o - 0.02, RAIL_GLASS, sides="fk")       # the glass railing, front and sides
         for s, right in ((b0, False), (b1, True)):
             w.side(s, y, y + 0.55, 0.0, o - 0.02, RAIL_GLASS, right, layer="solid")
-        w.box(b0, b1, y + 0.55, y + 0.6, o - 0.05, o, WHITE)
+        w.box(b0, b1, y + 0.55, y + 0.6, o - 0.05, o, WHITE, sides="ftblrk")
     w.box(b0, b1, TOP - 0.12, TOP, 0.0, o, WHITE)                   # (the top one's roof)
 
 

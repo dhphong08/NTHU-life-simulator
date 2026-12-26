@@ -30,6 +30,8 @@ def build_sukiya(app):
     w.quad(0.0, d0, 0.0, SHOP, 0.0, BRICK, "tile")                  # the brick: the take-away part, the pier, the corner
     w.quad(d1, d1 + 0.6, 0.0, SHOP, 0.0, BRICK, "tile")
     w.quad(L - 0.15, L, 0.0, SHOP, 0.0, BRICK, "tile")
+    for s0, s1 in ((d0, d1), (d1 + 0.6, L - 0.15)):                 # (dark behind the frames of the doors, the big window)
+        w.quad(s0, s1, 0.0, SHOP, 0.0, FRAME)
     w.quad(0.0, L, SHOP, BAND, 0.0, BAND_C)
     w.box(-CORNICE_OUT, L + CORNICE_OUT, BAND, TOP, 0.0, CORNICE_OUT, CORNICE)   # (round the corners)
     _glass(w, 0.3, d0 - 0.3, 0.95, 2.25)                            # the take-away window, its signs

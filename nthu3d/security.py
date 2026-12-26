@@ -24,7 +24,7 @@ def build_security(app):
              (Wall(ch, (X1, Z0), (0.0, -1.0), 84), L))
     for w, ln in walls:
         w.quad(0.0, ln, 0.0, H, 0.0, WHITE)
-        w.box(0.0, ln, 0.0, 0.16, 0.0, 0.03, PLINTH, sides="ft")
+        w.box(0.0, ln, 0.0, 0.16, 0.0, 0.03, PLINTH, sides="ftlr")
     for i, (a, b) in enumerate(SE.WINDOWS):                        # the front: windows, the door, the notice board
         front.window(a, b, 0.95, 2.1, i, cols=2, transom=0.25, frame=hexrgb("#c4c6c8"))
     a, b = SE.WINDOWS[0]

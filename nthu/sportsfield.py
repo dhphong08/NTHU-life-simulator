@@ -132,7 +132,7 @@ def _grandstand(front, length):
     for k in range(5):
         _local_box(front, BOXES, -length / 2 + k * length / 4, 4.1, 0.22, 0.22, 4.5, 0.0, FRAME)
     _local_box(front, BOXES, 0.0, 1.95, length + 1.0, 4.7, 0.15, 4.5, "#3f6a96")
-    _local_box(front, BOXES, 0.0, -0.37, length + 1.0, 0.06, 0.45, 4.2, "#e8ecf0")
+    _local_box(front, BOXES, 0.0, -0.4, length + 1.02, 0.06, 0.46, 4.2, "#e8ecf0")     # (its edge, a little proud of it)
     _solid(front, length, 4.2)
 
 

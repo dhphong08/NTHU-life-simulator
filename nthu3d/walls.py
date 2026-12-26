@@ -81,19 +81,21 @@ class Wall:
         self.quad(s0, s1, y0, y1, out, c, "win_on" if on else "win_off")
 
     def window(self, s0, s1, y0, y1, seed, cols=2, transom=0.3, out=0.03, always=None, frame=FRAME):
-        """An aluminium window: its frame, a row of low panes over a row of tall ones."""
+        """An aluminium window: its frame, a row of low panes over a row of tall ones (transom 0: the tall ones only)."""
         on = always if always is not None else lit(self.key, seed, 3) < 45
         self.quad(s0, s1, y0, y1, out - 0.018, f4(frame))
         t, w = 0.035, (s1 - s0) / cols
         yt = y1 - (y1 - y0) * transom
+        ym = yt - t / 2 if transom > 0.0 else y1 - t               # (the top of the tall ones)
         for c in range(cols):
             a, b = s0 + w * c + t * (1.0 if c == 0 else 0.5), s0 + w * (c + 1) - t * (1.0 if c == cols - 1 else 0.5)
             h = lit(self.key, seed, c, 9)
-            self.glass(a, b, y0 + t, yt - t / 2, out, 0.60 + 0.22 * (h % 50) / 50.0, on)
-            self.glass(a, b, yt + t / 2, y1 - t, out, 0.56, on)
+            self.glass(a, b, y0 + t, ym, out, 0.60 + 0.22 * (h % 50) / 50.0, on)
+            if transom > 0.0:
+                self.glass(a, b, yt + t / 2, y1 - t, out, 0.56, on)
             if h > 40:                                              # (a curtain, half drawn)
                 k = a + (b - a) * (0.35 if h % 2 else 0.6)
-                self.glass(*((a, k) if c % 2 == 0 else (k, b)), y0 + t, yt - t / 2, out + 0.008, 0.95, on)
+                self.glass(*((a, k) if c % 2 == 0 else (k, b)), y0 + t, ym, out + 0.008, 0.95, on)
 
     def aircon(self, s, y, w=0.5, h=0.34, pipe=1):
         """An air conditioner's outdoor unit on its bracket, with its white pipe up the wall on the right (1) / left (-1)."""
@@ -109,7 +111,7 @@ class Wall:
             q = s + w + 0.06 if pipe > 0 else s - 0.09
             self.box(q, q + 0.03, y + 0.1, y + 0.92, 0.0, 0.035, f4(PIPE), sides="flr")
             e = sorted((q, q + 0.16 * pipe))
-            self.box(e[0], e[1], y + 0.9, y + 0.925, 0.0, 0.03, f4(PIPE), sides="ft")
+            self.box(e[0], e[1], y + 0.9, y + 0.925, 0.0, 0.036, f4(PIPE), sides="ft")
 
     def ring(self, cx, cy, r0, r1, out, col, n=32, depth=0.0, layer="solid"):
         """A flat ring on the wall (with the inside of its hole, `depth` deep)."""
@@ -174,16 +176,33 @@ def faces(ch, pts, key=0):
             yield Wall(ch, p, (-dz / ln, dx / ln), key * 100 + i), ln
 
 
+def moved(pts, d):
+    """The polyline pts moved d metres out of the wall that it gives, its pieces still meeting at every corner."""
+    n = []
+    for a, b in zip(pts, pts[1:]):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dz)
+        n.append((-dz / ln, dx / ln) if ln > 1e-6 else n[-1] if n else (0.0, 0.0))
+    ring = math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 1e-6      # (it ends where it began)
+    out = []
+    for i, (x, z) in enumerate(pts):
+        a = n[i - 1] if i or ring else n[0]
+        b = n[i] if i < len(n) else n[0] if ring else n[-1]
+        k = d / max(0.3, 1.0 + a[0] * b[0] + a[1] * b[1])
+        out.append((x + (a[0] + b[0]) * k, z + (a[1] + b[1]) * k))
+    return out
+
+
 def band(ch, pts, y0, y1, col, layer="tile", out=0.0):
     """A strip of wall along a polyline."""
-    for w, ln in faces(ch, pts):
-        w.quad(0.0, ln, y0, y1, out, col, layer)
+    for w, ln in faces(ch, moved(pts, out) if out else pts):
+        w.quad(0.0, ln, y0, y1, 0.0, col, layer)
 
 
 def glazing(ch, pts, y0, y1, rows=((0.0, 1.0),), tint=(1.0, 1.0, 1.0), key=0, share=40, frame=FRAME, out=0.02, always=None, t=0.03):
     """Windows along a polyline, one pane a piece and row (rows: from ... to, as shares of the height)."""
+    band(ch, pts, y0, y1, f4(frame), "solid", out - 0.012)
     for i, (w, ln) in enumerate(faces(ch, pts, key)):
-        w.quad(0.0, ln, y0, y1, out - 0.012, f4(frame))
         on = always if always is not None else lit(key, i // 2, 5) < share
         tr, tg, tb = (0.5 + c / 2 for c in tint) if on and tint[0] > 0.4 else tint      # (a lit room: hardly tinted)
         for r, (a, b) in enumerate(rows):

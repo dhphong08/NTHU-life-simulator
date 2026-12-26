@@ -111,7 +111,8 @@ def _front(app, ch):
     R, rw = HS.RECESS, HS.RECESS / 2
     for i, x0 in enumerate((-H2, rw)):
         Wall(ch, W(x0, 0.0), (0.0, 1.0), 3 + i).tower(short_mid=True, ground="wide", seed=i + 1)
-        roof(ch, [W(x0, 0.0), W(x0 + HS.TOWER, 0.0), W(x0 + HS.TOWER, -HS.DEPTH), W(x0, -HS.DEPTH)], TOP, f4(hexrgb("#a9a69c")))
+        roof(ch, [W(x0, 0.0), W(x0 + HS.TOWER, 0.0), W(x0 + HS.TOWER, -HS.DEPTH), W(x0, -HS.DEPTH)], TOP - 0.32,
+             f4(hexrgb("#a9a69c")))                                 # (under the lower strips of the back)
     w = Wall(ch, W(-rw, 0.0), (0.0, 1.0), 9)                        # the recess: s 0 .. R
     back = -1.15
     w.side(0.0, 0.0, TOP, back, PROUD, cream, True)
@@ -183,7 +184,7 @@ def _front(app, ch):
     ph = 2.62
     for a, b in ((0.0, d0), (d1, R)):
         w.box(a, b, 0.0, ph, back, 0.28, cream, "tile", "flr")
-    w.box(0.0, R, ph, ph + 0.5, back, 0.28, cream, "tile", "ftblr")
+    w.box(0.0, R, ph, ph + 0.5, back, 0.28, cream, "tile", "fblr")
     w.flat(0.0, R, back, 0.28, ph + 0.5, soffit)
     w.flat(0.0, R, back, 0.75, Y_PAVE2, f4(hexrgb("#b9b3a6")), layer="ground")     # the step, flat: you walk over it
     hall = f4(mix(CREAM_P, DARK, 0.12))                              # ---- the hall, between the two sides
@@ -243,7 +244,8 @@ def _wing(ch, s):
                 for j in range(5):
                     c = ("#30343c", "#5a6a86", "#8a8e94", "#7a3a3a", "#d8d4cc")[(j * 3 + k) % 5]
                     a = 0.25 + 0.32 * j
-                    v.box(a, a + 0.2, y + 0.78 - 0.1 * (j % 2), y + 1.16, -0.7, -0.66, f4(hexrgb(c)), sides="fk")
+                    v.box(a, a + 0.2, y + 0.78 - 0.1 * (j % 2), y + 1.16, -0.7, -0.66, f4(hexrgb(c)), sides="fklrb")
+    v.flat(0.0, B, back, -0.42, 13.9, f4(mix(CREAM_P, DARK, 0.3)), up=False)         # (the ceiling of the top one)
     v.window(0.3, B - 0.3, 0.9, 2.2, 90, cols=3, out=back + 0.03)
     v.box(0.0, B, 0.0, 0.55, -0.75, -0.05, tile(BRICK, "red"), "tile", "ft", tcol=f4(hexrgb("#4a3a2c")))
     for j in range(4):
@@ -348,7 +350,7 @@ def _back(app, ch):
              (SW * 0.32, TOP + 0.12), (SW * 0.29, TOP), (0.0, TOP)]
     m.poly([(a, y, po) for a, y in crown], cream, "tile")
     m.flat(0.0, SW, -0.1, po, head, soffit, up=False)
-    line = crown[2:]
+    line = [(SW + 0.006, TOP)] + crown[3:-1] + [(-0.006, TOP)]      # (its ends just past the sides)
     for (a, ya), (b, yb) in zip(line, line[1:]):
         m.bar(a, ya + 0.04, b, yb + 0.04, po - 0.3, 0.09, 0.36, f4(CAP))
     inner = Wall(ch, W(-hw + s0, -HS.DEPTH + 0.12), (0.0, 1.0), 71)  # (the parapet from behind, over the roof)
@@ -374,7 +376,7 @@ def _back(app, ch):
                 m.box(b - 0.2, b - 0.175, y + 0.4, y + 1.3, -0.1, 0.02, f4(PIPE), sides="flr")
     # ---- the wavy moulding, the keystone and the ring
     mid, ym = SW / 2, 4.08
-    wave = [(0.0, ym), (0.62, ym)], [(0.85, ym)] + [(0.85 + (mid - 0.25 - 0.85) * j / 12,
+    wave = [(-0.006, ym), (0.62, ym)], [(0.85, ym)] + [(0.85 + (mid - 0.25 - 0.85) * j / 12,
             ym + 0.42 * (0.5 - 0.5 * math.cos(math.pi * j / 12))) for j in range(13)]
     for part in wave:
         for (a, ya), (b, yb) in zip(part, part[1:]):
@@ -414,7 +416,7 @@ def _back(app, ch):
     p0, p1, ph = d0 - 0.32, d1 + 0.32, 2.55                          # the porch
     for a, b in ((p0, d0), (d1, p1)):
         m.box(a, b, 0.0, ph, -0.55, 0.42, cream, "tile", "flrk")
-    m.box(p0, p1, ph, ph + 0.36, -0.55, 0.42, cream, "tile", "ftblrk")
+    m.box(p0, p1, ph, ph + 0.36, -0.55, 0.42, cream, "tile", "fblrk")
     m.flat(p0, p1, -0.55, 0.42, ph + 0.36, soffit)
     for a, b in ((pil, pil + bay), (SW - pil - bay, SW - pil)):     # the brick walls in the outer bays
         m.box(a, b, 0.0, 0.55, -0.15, 0.1, tile(BRICK, "red"), "tile", "ft")
@@ -482,7 +484,7 @@ def _court(app, ch):
         for e in (0, -1):
             (px, pz), (qx, qz) = W(*outer[e]), W(*inner[e])
             g = -1.0 if outer[e][0] > 0 else 1.0
-            ch.at(px, pz, "tile").face([(px, 0.0, pz), (qx, 0.0, qz), (qx, 0.44, qz), (px, 0.44, pz)], red, (g, 0.0, 0.0))
+            ch.at(px, pz, "tile").face([(px, 0.0, pz), (qx, 0.0, qz), (qx, 0.4, qz), (px, 0.4, pz)], red, (g, 0.0, 0.0))
     for s in (1, -1):                                               # (the round white lamps on it)
         for a in (0.62, 1.0):
             lx, lz = HS.OVAL[0] + s * (HS.OVAL_R[0] + 0.05) * math.sin(math.pi * a * 0.82), HS.OVAL[1] - (HS.OVAL_R[1] + 0.05) * math.cos(math.pi * a * 0.82)
