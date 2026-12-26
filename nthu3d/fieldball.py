@@ -66,7 +66,7 @@ class FieldBallUiMixin:
     # ---------- the screen ----------
     def update_fieldball(self):
         cx, bot, top = self.hud_cx, self.B_, self.T
-        near = self.fb_can() and self.fb_near(*self.pl_pos) and not self.fb.net
+        near = self.fb_can() and not self.petting and self.fb_near(*self.pl_pos) and not self.fb.net   # (a dog: its own line)
         loading = self.fb_charge is not None
         y = bot + 132 * PX
         if near and not loading:

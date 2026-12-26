@@ -177,10 +177,10 @@ class PenaltyUiMixin:
     def pen_camera(self):
         c = self.cam
         if self.pen and self._pen_cam is None:                 # (the kicks begin: keep the view to go back to)
-            self._pen_cam = (c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow, c.dist_min)
-            self.prompt = None
+            self._pen_cam = (c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, list(c.target), c.follow, c.dist_min, self.show_panel)
+            self.prompt, self.show_panel, self.show_map = None, False, False    # (the panel would keep the cursor free)
         elif not self.pen and self._pen_cam is not None:       # (they are over: back to your eyes, at the spot)
-            c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, tgt, c.follow, c.dist_min = self._pen_cam
+            c.fp, c.fyaw, c.fpitch, c.yaw, c.pitch, c.dist, tgt, c.follow, c.dist_min, self.show_panel = self._pen_cam
             c.target = list(tgt)
             self._pen_cam = None
             x, z = W(*self.pen_stand)
