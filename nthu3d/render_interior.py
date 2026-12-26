@@ -48,7 +48,7 @@ class InteriorMixin:
             flat, solid = [], []
             for x, z, w, dd, h, col, y0, sol in r["items"]:
                 it = (x, z, w, dd, h, hexrgb(col), y0)
-                (flat if (h <= 0.05 and y0 <= 0.05) else solid).append(it)
+                (flat if (h <= 0.02 and y0 <= 0.02) else solid).append(it)      # (paint, a rug: nobody sees its sides)
             panels = [(wl, u, y0, w, h, hexrgb(c)) for wl, u, y0, w, h, c in r["panels"]]
             wins = list(r["wins"]) if r.get("wins") is not None else []
             if r["windows"] and r.get("wins") is None:          # windows on the east / west walls, away from the posters
@@ -92,7 +92,7 @@ class InteriorMixin:
                         solid.rect((x0, z0, min(hw, x0 + ts), min(hd, z0 + ts)), 0.004, alt)
         solid.rect((-1.1, hd - 1.15, 1.1, hd - 0.12), 0.01, f4((62, 58, 52)))
         for x, z, ww, dd, h, col, y0 in D["flat"]:
-            solid.rect((x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2), 0.015, f4(col))
+            solid.rect((x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2), y0 + h, f4(col))
         for pts, col, y in r.get("floor_art", ()):           # patterns on the floor (the church's aisle)
             solid.face([(x, y, z) for x, z in pts], f4(hexrgb(col)), (0, 1, 0))
         # ceiling with lights

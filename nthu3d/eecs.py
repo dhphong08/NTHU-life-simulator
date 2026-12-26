@@ -54,11 +54,11 @@ def louvre(w, s0, s1, y, h=0.40, d=0.42):
     w.box(s0, s1, y + h, y + h + 0.03, 0.0, d, f4(LOUVRE_D))
     for i in range(5):
         yy = y + h * i / 5
-        w.box(s0, s1, yy, yy + h * 0.10, d - 0.04, d, f4(LOUVRE), "trim", sides="ftbk")
+        w.box(s0, s1, yy, yy + h * 0.10, d - 0.04, d, f4(LOUVRE), "trim", sides="ftbklr")
     n = max(2, int(round((s1 - s0) / 0.55)) + 1)
     for i in range(n):
         s = s0 + 0.02 + (s1 - s0 - 0.07) * i / (n - 1)
-        w.box(s, s + 0.03, y - 0.05, y + h, d - 0.075, d - 0.04, f4(LOUVRE_D), "trim", sides="lrk")
+        w.box(s, s + 0.03, y - 0.05, y + h, d - 0.075, d - 0.04, f4(LOUVRE_D), "trim", sides="lrkfb")
         w.at(s, "trim").obox(w.p(s + 0.015, y - 0.16, 0.0), w.p(s + 0.015, y + 0.03, d - 0.06), 0.025, 0.025, f4(LOUVRE_D))
 
 
@@ -245,9 +245,12 @@ def _east_wing(ch):
         pts = arc(c[0], c[1], 0.85, 0.85, -math.pi * 0.5, math.pi * 0.62, 12)
         band(ch, pts[::-1], y - 0.10, y + 0.50, WHITE)
         band(ch, pts, y - 0.10, y + 0.50, SHADE)
+        xe, ze = pts[-1]                                            # (where it ends: straight back to the wall)
+        for g, col in ((-1.0, WHITE), (1.0, SHADE)):
+            ch.at(XE, FRONT, "tile").face([(xe, y - 0.10, FRONT), (xe, y - 0.10, ze), (xe, y + 0.50, ze), (xe, y + 0.50, FRONT)], col, (g, 0.0, 0.0))
         for p, q in zip(pts, pts[1:]):
             for yy, up in ((y - 0.10, False), (y + 0.02, True)):
-                ch.at(XE, FRONT, "tile").face([(c[0], yy, c[1]), (p[0], yy, p[1]), (q[0], yy, q[1])], SHADE, (0.0, 1.0 if up else -1.0, 0.0))
+                ch.at(XE, FRONT, "tile").face([(p[0], yy, p[1]), (q[0], yy, q[1]), (xe, yy, FRONT)], SHADE, (0.0, 1.0 if up else -1.0, 0.0))
     louvre(f, -0.4, EE.WING - 0.8, shade_y(2), d=0.6)
 
 
@@ -315,9 +318,9 @@ def _half(w, sg, t):
     w.poly([P(0.0, yb), P(b, yb), (S(b), yb, 0.0), (S(0.0), yb, 0.0)], f4(SCREEN_D), nrm=(0.0, -1.0, 0.0))
     w.poly([P(b, ym), P(HALF, ym), (S(HALF), ym, 0.0), (S(b), ym, 0.0)], f4(SCREEN_D), nrm=(0.0, -1.0, 0.0))
 
-    def line(a0, y_0, a1, y_1, th, col):
+    def line(a0, y_0, a1, y_1, th, col, out=0.008):
         A, B = P(a0, y_0), P(a1, y_1)
-        w.at(A[0], "trim").obox(w.p(A[0], A[1], A[2] + 0.008), w.p(B[0], B[1], B[2] + 0.008), th, 0.010, f4(col))
+        w.at(A[0], "trim").obox(w.p(A[0], A[1], A[2] + out), w.p(B[0], B[1], B[2] + out), th, 0.010, f4(col))
 
     def edge(a):                                                    # (the height of its upper edge)
         return yi + (yo - yi) * a / HALF
@@ -335,8 +338,8 @@ def _half(w, sg, t):
         y = level(k)
         for u, v in ((0.10, 0.36), (0.44, 0.72)):
             w.poly([(s, yy, o + 0.005) for s, yy, o in (P(u, y + 0.45), P(v, y + 0.45), P(v, y + 1.25), P(u, y + 1.25))], glass, "tile", nrm)
-            line((u + v) / 2, y + 0.45, (u + v) / 2, y + 1.25, 0.016, BAR)
-            line(u, y + 0.85, v, y + 0.85, 0.016, BAR)
+            line((u + v) / 2, y + 0.45, (u + v) / 2, y + 1.25, 0.016, BAR, 0.011)
+            line(u, y + 0.852, v, y + 0.852, 0.018, BAR, 0.011)
 
 
 # ---------------------------------------------------------------------------------------------- the entrance
@@ -355,10 +358,10 @@ def _entrance(app, ch):
     b.box(CX, (COURT + TERRACE_Z) / 2, CE - CW, TERRACE_Z - COURT, Y, f4(STEP), tcol=f4(PAVE))         # the terrace
     n = 5                                                           # the steps, on both sides of the green ramp
     for i in range(n):
-        z1 = TERRACE_Z + (STEPS - TERRACE_Z) * (n - i) / n
+        z0, z1 = (TERRACE_Z + (STEPS - TERRACE_Z) * (n - i - j) / n for j in (1, 0))
         h = Y * (i + 1) / (n + 1)
         for x0, x1 in ((STEPS_W, CX - 0.62), (CX + 0.62, EE.RAMP[0])):
-            b.box((x0 + x1) / 2, (TERRACE_Z + z1) / 2, x1 - x0, z1 - TERRACE_Z, h, f4(mix(STEP, (255, 255, 255), 0.06 * i)))
+            b.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, f4(mix(STEP, (255, 255, 255), 0.06 * i)))
     z0, z1 = STEPS - 0.05, TERRACE_Z - 0.75                         # the ramp of turf between two stepped white walls
     y0, y1 = 0.06, Y + 0.16
     b.face([(CX - 0.46, y0, z0), (CX + 0.46, y0, z0), (CX + 0.46, y1, z1), (CX - 0.46, y1, z1)], f4(TURF), (0.0, 0.93, 0.36))

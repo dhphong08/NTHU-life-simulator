@@ -39,8 +39,8 @@ def build_nanda(app):
 def _deep(w, s0, s1, y0, y1, seed, t=0.13, d=0.24):
     """A window set deep in a thick frame."""
     w.window(s0, s1, y0, y1, seed, cols=2, transom=0.28)
-    w.box(s0 - t, s0, y0 - t, y1 + t, 0.0, d, CONC, sides="flr")
-    w.box(s1, s1 + t, y0 - t, y1 + t, 0.0, d, CONC, sides="flr")
+    w.box(s0 - t, s0, y0 - t, y1 + t, 0.0, d, CONC)
+    w.box(s1, s1 + t, y0 - t, y1 + t, 0.0, d, CONC)
     w.box(s0, s1, y1, y1 + t, 0.0, d, CONC, sides="fbt")
     w.box(s0, s1, y0 - t, y0, 0.0, d, CONC, sides="ftb")
 
@@ -83,7 +83,7 @@ def _building(ch):
             b.window(s0, s0 + 1.3, y + 0.35, y + 1.25, k * 5 + int(s0), cols=2)
     roof(ch, [(X0, ZB), (X1, ZB), (X1, ZF), (X0, ZF)], TOP, f4(hexrgb("#a3a29d")))
     for wall, ln in ((w, L), (b, L), (Wall(ch, (X0, ZB), (-1.0, 0.0)), D), (Wall(ch, (X1, ZF), (1.0, 0.0)), D)):
-        wall.box(-0.05, ln + 0.05, TOP - 0.2, TOP + 0.3, -0.12, 0.08, CONC, sides="ftk")
+        wall.box(-0.05, ln + 0.05, TOP - 0.2, TOP + 0.3, -0.12, 0.08, CONC, sides="ftblrk")
 
 
 def _cells(w, s0, s1, y0, y1):
@@ -95,7 +95,7 @@ def _cells(w, s0, s1, y0, y1):
         w.box(s - t / 2, s + t / 2, y0, y1, 0.0, d, CONC, sides="flr")
     for j in range(rows + 1):
         y = y0 + (y1 - y0) * j / rows
-        w.box(s0 - t / 2, s1 + t / 2, y - t / 2, y + t / 2, 0.0, d, CONC, sides="ftb")
+        w.box(s0 - t / 2, s1 + t / 2, y - t / 2, y + t / 2, 0.0, d, CONC)
 
 
 # ------------------------------------------------------------------------------------------------ the gate
@@ -161,7 +161,7 @@ def _side(ch, r, west):
     oh, rc = 3.0, 0.5
     w.quad(*post, 0.0, H, 0.0, STONE_L)
     w.quad(0.0, L, oh, H, 0.0, STONE_L)
-    w.box(post[0] - 0.05, post[1] + 0.05, 0.0, 0.4, 0.0, 0.06, FOOT, sides="ftlr")
+    w.box(post[0] - 0.05, post[1] + 0.05, 0.0, 0.4, 0.0, 0.06, FOOT, sides="ftlrk")
     w.quad(*op, 0.0, oh, -rc, f4(hexrgb("#4a4845")))                  # the way through, in the shade
     w.flat(*op, -rc, 0.0, oh, f4(hexrgb("#d3d0c8")), up=False)
     w.side(post[1] if west else post[0], 0.0, oh, -rc, 0.0, STONE_L, west, layer="solid")
@@ -174,12 +174,12 @@ def _side(ch, r, west):
         wbar(ch, w.p(s, 0.0, -0.12), w.p(s, 2.55, -0.12), 0.035, IRON)
     for y in (0.12, 1.25, 2.45):
         wbar(ch, w.p(op[0] + 0.03, y, -0.12), w.p(op[1] - 0.03, y, -0.12), 0.05, IRON)
-    w.box(-0.2, L + 0.2, 3.7, 4.05, 0.0, 0.35, f4(hexrgb("#b8b4ab")), sides="ftblr", tcol=f4(hexrgb("#a09c93")))
-    w.box(-0.05, L + 0.05, 3.0, 3.12, 0.0, 0.08, f4(hexrgb("#8e8a83")), sides="ftb")
+    w.box(-0.2, L + 0.2, 3.7, 4.05, 0.0, 0.35, f4(hexrgb("#b8b4ab")), sides="ftblrk", tcol=f4(hexrgb("#a09c93")))
+    w.box(-0.05, L + 0.05, 3.0, 3.12, 0.0, 0.08, f4(hexrgb("#8e8a83")), sides="ftblrk")
     out = Wall(ch, (x0, z0), (-1.0, 0.0), 68) if west else Wall(ch, (x1, z1), (1.0, 0.0), 68)
     out.quad(0.0, D, 0.0, H, 0.0, STONE_L)
     _courses(out, 0.0, D, 0.0, 3.7)
-    out.box(-0.05, D + 0.05, 3.7, 4.05, 0.0, 0.35, f4(hexrgb("#b8b4ab")), sides="ftblr", tcol=f4(hexrgb("#a09c93")))
+    out.box(-0.05, D + 0.05, 3.7, 4.05, 0.0, 0.35, f4(hexrgb("#b8b4ab")), sides="ftblrk", tcol=f4(hexrgb("#a09c93")))
     bk = Wall(ch, (x1, z0), (0.0, -1.0), 69)
     bk.quad(0.0, L, 0.0, H, 0.0, STONE_L)
     _courses(bk, 0.0, L, 0.0, 3.7)

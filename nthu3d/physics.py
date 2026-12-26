@@ -46,9 +46,11 @@ def build_physics(app):
         wbox(ch, x0 - 0.22, x1 + 0.22, y - 0.05, y + 0.32, Z0 - 0.22, Z0 + 0.1, CONC_D, "tile")
         wbox(ch, x0 - 0.22, x1 + 0.22, y - 0.05, y + 0.32, Z1 - 0.1, Z1 + 0.22, CONC_D, "tile")
         for x in (x0, x1):
-            wbox(ch, x - 0.22, x + 0.22 if y > TOP else x + 0.0, y - 0.05, y + 0.32, Z0 - 0.22, Z1 + 0.22, CONC_D, "tile")
+            wbox(ch, x - 0.22, x + 0.22 if y > TOP else x - 0.01, y - 0.05, y + 0.32, Z0 - 0.22, Z1 + 0.22, CONC_D, "tile")
         if y > TOP:
             _cage(ch, x0, x1)
+    for x, z, g in ((X0 + TW, Z1, 1.0), (X1 - TW, Z0, -1.0)):       # (the towers' inner sides, over the roof between them)
+        Wall(ch, (x, z), (g, 0.0), 86).quad(0.0, D, TOP, UP, 0.0, CONC, "tile")
     _entrance(ch, front)
     _cypresses(ch)
     _shed(ch)
@@ -74,6 +76,9 @@ def facade(w, s0, s1, bays, top, teal=False, opening=None):
         if y >= oy or c <= o0 or a >= o1:
             return [(a, c)]
         return [p for p in ((a, min(c, o0)), (max(a, o1), c)) if p[1] - p[0] > 0.01]
+
+    def ends(a, c):                                                 # (a band's ends: only where no pilaster closes it)
+        return ("l" if a > s0 else "") + ("r" if c < s1 else "")
     w.quad(s0, s1, 0.0, top, 0.0, CONC, "tile")
     b = (s1 - s0) / bays
     for i in range(bays + 1):
@@ -84,9 +89,9 @@ def facade(w, s0, s1, bays, top, teal=False, opening=None):
     for k in range(1, storeys):
         y = k * LV
         for a, c in pieces(s0, s1, y):
-            w.box(a, c, y - 0.08, y + 0.08, 0.0, 0.13, CONC_D, "tile", sides="ftblr")
+            w.box(a, c, y - 0.08, y + 0.08, 0.0, 0.13, CONC_D, "tile", sides="ftb" + ends(a, c))
     for a, c in pieces(s0, s1, 0.0):
-        w.box(a, c, 0.0, 0.35, 0.0, 0.08, CONC_D, "tile", sides="ftlr")             # (the plinth)
+        w.box(a, c, 0.0, 0.35, 0.0, 0.08, CONC_D, "tile", sides="ft" + ends(a, c))  # (the plinth)
     for k in range(storeys):
         y = k * LV
         if teal and k == PH.TEAL:                                   # one wide window of teal glass across the bays
@@ -118,7 +123,7 @@ def _arched(w, m, y, r, seed):
     _half(w, m, y1, r, 0.015, (0.56, 0.56, 0.555, 1.0), "win_on" if on else "win_off")
     w.quad(m - 0.025, m + 0.025, y1 - 0.03, y1 + r - 0.02, 0.02, rim)                   # (the muntins)
     w.quad(m - r, m + r, y1 - 0.03, y1, 0.02, rim)
-    w.box(m - r - 0.1, m + r + 0.1, y0 - 0.1, y0 - 0.03, 0.0, 0.1, CONC_D, "tile", sides="ft")   # (the sill)
+    w.box(m - r - 0.1, m + r + 0.1, y0 - 0.1, y0 - 0.03, 0.0, 0.1, CONC_D, "tile")               # (the sill)
 
 
 def _half(w, m, y, r, out, col, layer="solid", n=10):
@@ -227,5 +232,6 @@ def _shed(ch):
         z += 0.16
     wbox(ch, x0 - 0.05, x1 + 0.05, H, H + 0.06, z0 - 0.08, z1, hexrgb("#55616c"))
     w = Wall(ch, (x1, z0), (0.0, -1.0), 85)
-    w.window(0.3, 1.0, 1.0, 1.7, 1, cols=2, transom=0.0, out=0.05)
-    w.quad(1.4, 2.0, 0.0, 2.0, 0.05, f4(hexrgb("#4d5a66")))
+    w.box(0.3, 1.0, 1.0, 1.7, 0.0, 0.03, f4(FRAME))
+    w.window(0.3, 1.0, 1.0, 1.7, 1, cols=2, transom=0.0, out=0.055)
+    w.box(1.4, 2.0, 0.0, 2.0, 0.0, 0.05, f4(hexrgb("#4d5a66")), sides="ftlr")

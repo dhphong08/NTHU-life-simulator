@@ -84,12 +84,12 @@ def _entrance(app, ch, w, zones, font):
             w.glass(g0, g1, yb + 0.06, 2.0, 0.02, 0.9 if (k + i) % 2 else 0.82, True)
             w.glass(g0, g1, 2.08, yt - 0.06, 0.02, 0.78, True)
         if k == 1:                                                  # (the middle doors stand open: the hall)
-            for c0, c1, ya, yc, col in ((p + 0.2, p + 0.5, 0.95, 1.6, "#6b4a30"), (q - 0.6, q - 0.25, 0.75, 1.5, "#c03a2e"),
-                                        (p + 0.7, q - 0.8, 1.55, 1.9, "#f2efe2")):
-                w.quad(c0, c1, ya, yc, 0.026, f4(hexrgb(col)))      # (a counter, a stall's red board, a menu)
+            what = ((p + 0.2, p + 0.5, 0.95, 1.6, "#6b4a30"), (q - 0.6, q - 0.25, 0.75, 1.5, "#c03a2e"),
+                    (p + 0.7, q - 0.8, 1.55, 1.9, "#f2efe2"))       # (a counter, a stall's red board, a menu)
         else:
-            for c0, c1, ya, yc, col in ((p + 0.15, p + 0.55, 1.1, 1.6, "#f4f1e6"), (q - 0.5, q - 0.15, 1.2, 1.55, "#2e6db0")):
-                w.quad(c0, c1, ya, yc, 0.026, f4(hexrgb(col)))      # (notices on the glass)
+            what = ((p + 0.15, p + 0.55, 1.1, 1.6, "#f4f1e6"), (q - 0.5, q - 0.15, 1.2, 1.55, "#2e6db0"))   # (notices on
+        for i, (c0, c1, ya, yc, col) in enumerate(what):                                                    #  the glass)
+            w.quad(c0, c1, ya, yc, 0.026 + 0.003 * i, f4(hexrgb(col)))
     for s in piers:
         w.box(s - 0.14, s + 0.14, yb, yt + 0.02, 0.0, 0.12, WHITE, "tile", sides="flr")
     # ---- above: the dark band of high windows, the welcome sign, the slatted canopy
@@ -109,9 +109,9 @@ def _entrance(app, ch, w, zones, font):
     y0, y1, out = 2.42, 2.52, 1.55                                  # the canopy: a frame of white slats
     s0, s1 = sx(mid + 2.35), sx(mid - 2.35)
     c = f4(hexrgb("#f6f6f3"))
-    w.box(s0, s1, y0 - 0.12, y1, out - 0.12, out, c)               # (its front beam, a lip below it)
-    for s in (s0, s1):
-        w.box(s, s + (0.1 if s == s0 else -0.1), y0, y1, 0.0, out, c)
+    w.box(s0, s1, y0 - 0.12, y1, out - 0.12, out, c, sides="ftblrk")   # (its front beam, a lip below it)
+    for s in (s0, s1 - 0.1):
+        w.box(s, s + 0.1, y0, y1, 0.0, out - 0.12, c)
     n = 16
     for i in range(1, n):
         s = s0 + (s1 - s0) * i / n
@@ -174,15 +174,18 @@ def _ramp(ch, w):
         return FL * max(0.0, min(1.0, (x - r0) / (r1 - r0)))
     ch.at((r0 + r1) / 2, za, "solid").face([(r0, 0.02, za), (r1, FL, za), (r1, FL, zb), (r0, 0.02, zb)], f4(hexrgb("#9a9690")),
                                            (0.0, 1.0, 0.0))
-    _box(ch, X0, r1, 0.0, 0.02, Z0, WZ, hexrgb("#a9a59f"))         # (under it and beside it: paving)
+    _box(ch, X0, r1, 0.0, 0.02, Z0 + 0.01, WZ, hexrgb("#a9a59f"))  # (under it and beside it: paving)
     cw = Wall(ch, (r1, Z0), (0.0, -1.0), 35)                        # the concrete wall along its outer edge, a curb on top
-    n = 8
+    n, m = 8, ch.at((r0 + r1) / 2, Z0, "solid")
     for i in range(n):
         xa, xb = r0 - 0.3 + (r1 - r0 + 0.3) * i / n, r0 - 0.3 + (r1 - r0 + 0.3) * (i + 1) / n
-        cw.poly(((r1 - xb, 0.0, 0.0), (r1 - xa, 0.0, 0.0), (r1 - xa, h(xa) + 0.16, 0.0), (r1 - xb, h(xb) + 0.16, 0.0)),
-                f4(CONCRETE))
-    ch.at((r0 + r1) / 2, Z0, "solid").face([(r0 - 0.3, 0.16, Z0), (r1, FL + 0.16, Z0), (r1, FL + 0.16, za), (r0 - 0.3, 0.16, za)],
-                                           f4(mix(CONCRETE, (255, 255, 255), 0.15)), (0.0, 1.0, 0.0))
+        ya, yb = h(xa) + 0.16, h(xb) + 0.16
+        for o, nz in ((0.0, -1.0), (Z0 - za, 1.0)):                 # (its two sides, its top)
+            cw.poly(((r1 - xb, 0.0, o), (r1 - xa, 0.0, o), (r1 - xa, ya, o), (r1 - xb, yb, o)), f4(CONCRETE), nrm=(0.0, 0.0, nz))
+        m.face([(xa, ya, Z0), (xb, yb, Z0), (xb, yb, za), (xa, ya, za)], f4(mix(CONCRETE, (255, 255, 255), 0.15)), (0.0, 1.0, 0.0))
+    for x, y, g in ((r0 - 0.3, 0.16, -1.0), (r1, FL + 0.16, 1.0)):    # (its ends)
+        m.face([(x, 0.02, Z0), (x, 0.02, za), (x, y, za), (x, y, Z0)], f4(CONCRETE), (g, 0.0, 0.0))
+    m.face([(r0, 0.02, zb), (r1, 0.02, zb), (r1, FL, zb)], f4(CONCRETE), (0.0, 0.0, 1.0))    # (the ramp's side towards the wall)
     for z in (Z0 + 0.06, zb + 0.08):                                # its rails: posts, a sloping top rail, a middle one
         m = 7
         for i in range(m + 1):
@@ -211,7 +214,7 @@ def _ends(ch):
     east.quad(3.72, 4.38, 2.1, 2.16, 0.02, f4(hexrgb("#8f8e88")))
     for wall in (west, east):                                       # (the corners stand out a little)
         for s in (0.0, Z1 - WZ):
-            wall.box(s - 0.08, s + 0.08, 0.0, WALL_H, 0.0, 0.06, SHADE, "tile", sides="flr")
+            wall.box(s - 0.08, s + 0.08, 0.0, WALL_H, 0.0, 0.06, SHADE, "tile", sides="flrk")
 
 
 def _back(app, ch, zones, font):
@@ -242,6 +245,11 @@ def _back(app, ch, zones, font):
     nrm = (0.0, nrm[1] / ln, nrm[2] / ln)
     ch.at(MID_X, Z1 + d / 2, "solid").face(pts, f4(hexrgb("#3b4350")), nrm)
     ch.at(MID_X, Z1 + d / 2, "solid").face([(p[0], p[1] - 0.05, p[2]) for p in pts], f4(hexrgb("#f2f2ee")), (0.0, -1.0, 0.0))
+    o = d - 0.06
+    yo = ya + (yb - ya) * o / d
+    for x, g in ((X0 + 0.2, -1.0), (X1, 1.0)):                      # (its ends, up to the edge)
+        ch.at(x, Z1 + d / 2, "solid").face([(x, ya - 0.05, Z1), (x, yo - 0.05, Z1 + o), (x, yo, Z1 + o), (x, ya, Z1)],
+                                           f4(hexrgb("#3b4350")), (g, 0.0, 0.0))
     _box(ch, X0 + 0.2, X1, yb - 0.2, yb + 0.02, Z1 + d - 0.06, Z1 + d + 0.04, NAVY)          # (its edge)
     for x in XB.POSTS:
         pz = Z1 + d - 0.15
@@ -280,7 +288,7 @@ def _roof(ch):
     b.box(tx, tz, 2 * r + 0.3, 2 * r + 0.3, 0.3, f4(hexrgb("#7c8184")), y0=TOP)
     b.prism(tx, tz, r, TOP + 0.3, 1.0, grey, n=20)
     b.cone(tx, tz, r, TOP + 1.3, 0.38, f4(hexrgb("#8f9597")), n=20)
-    b.prism(tx, tz, 0.26, TOP + 1.6, 0.22, f4(hexrgb("#c7ccce")), n=14)
+    b.prism(tx, tz, 0.26, TOP + 1.45, 0.37, f4(hexrgb("#c7ccce")), n=14)
     b.prism(tx, tz, 0.05, TOP + 1.82, 0.12, f4(hexrgb("#5a5f62")), n=6)
     for k in range(4):                                              # (the bands round the drum)
         b.prism(tx, tz, r + 0.02, TOP + 0.45 + 0.22 * k, 0.04, f4(hexrgb("#878d90")), n=20)

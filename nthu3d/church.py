@@ -34,7 +34,7 @@ def build_church(app):
     hall = ZF - Z0                                                  # the hall: its sides, its back, its roof
     for k, wall in enumerate((Wall(ch, (X0, Z0), (-1.0, 0.0), 73), Wall(ch, (X1, ZF), (1.0, 0.0), 74))):
         wall.quad(0.0, hall, 0.0, CU.HALL_EAVE, 0.0, STONE, "tile")
-        wall.box(0.0, hall, CU.HALL_EAVE - 0.18, CU.HALL_EAVE, 0.0, 0.14, STONE_L, sides="fb")
+        wall.box(0.0, hall, CU.HALL_EAVE - 0.18, CU.HALL_EAVE, 0.0, 0.14, STONE_L)
         for i in range(3):
             c = hall * (i + 0.5) / 3
             _window(wall, c - 0.4, c + 0.4, 1.4, 5.05, 5.75, (k, i))
@@ -63,7 +63,7 @@ def _front(ch, w, L):
     w.quad(0.0, L, top, CU.EAVE, 0.0, STONE, "tile")
     w.poly(((0.0, CU.EAVE, 0.0), (L, CU.EAVE, 0.0), (L / 2, CU.PEAK, 0.0)), STONE, "tile")
     for s0, s1 in ((0.0, 0.3), (L - 0.3, L)):
-        w.box(s0, s1, top, CU.EAVE, 0.0, 0.12, STONE_L)
+        w.box(s0, s1, top + 0.01, CU.EAVE, 0.0, 0.12, STONE_L)
     w.box(-0.04, L + 0.04, CU.BAND[0], CU.BAND[1], 0.0, 0.16, STONE_L)
     w.bar(-0.08, CU.EAVE - 0.05, L / 2, CU.PEAK + 0.05, 0.0, 0.22, 0.17, TRIM)           # the gable's white edge
     w.bar(L / 2, CU.PEAK + 0.05, L + 0.08, CU.EAVE - 0.05, 0.0, 0.22, 0.17, TRIM)
@@ -71,8 +71,9 @@ def _front(ch, w, L):
         w.box(s0, s1, CU.EAVE - 0.2, CU.EAVE, 0.0, 0.17, TRIM)
     cx = L / 2                                                      # the red cross
     red = f4(hexrgb("#d4502e"))
-    w.box(cx - 0.06, cx + 0.06, CU.PEAK, CU.PEAK + CU.CROSS, -0.06, 0.08, red)
-    w.box(cx - 0.32, cx + 0.32, CU.PEAK + 0.6, CU.PEAK + 0.72, -0.06, 0.08, red)
+    w.box(cx - 0.06, cx + 0.06, CU.PEAK, CU.PEAK + CU.CROSS, -0.06, 0.08, red, sides="ftlrk")
+    for s0, s1 in ((cx - 0.32, cx - 0.06), (cx + 0.06, cx + 0.32)):
+        w.box(s0, s1, CU.PEAK + 0.6, CU.PEAK + 0.72, -0.06, 0.08, red, sides="ftblrk")
     for s0, s1, y0, y1, ya, i in ((0.6, 1.5, 7.95, 8.75, 9.25, 0), (2.05, 2.95, 7.95, 9.35, 9.95, 1), (3.5, 4.4, 7.95, 8.75, 9.25, 2)):
         _window(w, s0, s1, y0, y1, ya, (9, i), straight=True)          # (over the band: their tops straight, as a gable)
     for s0, s1, y0, y1, ya, i in ((0.55, 1.5, 5.15, 6.6, 7.4, 3), (2.05, 2.95, 5.85, 6.78, 7.45, 4), (3.5, 4.45, 5.15, 6.6, 7.4, 5)):
@@ -82,11 +83,11 @@ def _front(ch, w, L):
 def _porch(ch, w, L):
     """The porch (w: its front): floor, columns, beam, pediment with its round window, roof; the fence and the gate."""
     P, top, beam, ped = CU.PORCH, CU.COL_TOP, CU.BEAM_TOP, CU.PED_TOP
-    w.box(0.0, L, 0.0, 0.15, -P, 0.0, f4(hexrgb("#a9a59c")), sides="ft", tcol=f4(hexrgb("#bdb9b0")))
+    w.box(0.0, L, 0.0, 0.15, -P, 0.0, f4(hexrgb("#a9a59c")), sides="ftlr", tcol=f4(hexrgb("#bdb9b0")))
     col = hexrgb("#d3cec4")
     for c in CU.COLS:
         x = X0 + c
-        wbox(ch, x - 0.23, x + 0.23, 0.15, 0.45, Z1 - 0.45, Z1 + 0.01, hexrgb("#a9a59c"))
+        wbox(ch, x - 0.23, x + 0.23, 0.15, 0.455, Z1 - 0.45, Z1 + 0.01, hexrgb("#a9a59c"))    # (over the fence's low rail)
         wbox(ch, x - 0.18, x + 0.18, 0.45, top - 0.16, Z1 - 0.4, Z1 - 0.04, col)
         wbox(ch, x - 0.23, x + 0.23, top - 0.16, top, Z1 - 0.45, Z1 + 0.01, col)
     w.box(-0.05, L + 0.05, top, beam, -P, 0.05, f4(hexrgb("#d6d1c6")), sides="fblr")
@@ -104,21 +105,23 @@ def _porch(ch, w, L):
     rise, run = ped - beam + 0.12, L / 2 + 0.1                      # the porch's roof, back to the front wall
     sl = math.hypot(rise, run)
     for xe, sgn in ((X0 - 0.1, -1.0), (X1 + 0.1, 1.0)):
-        ch.at((xe + MID) / 2, (ZF + Z1) / 2).face([(xe, beam + 0.02, Z1 + 0.1), (MID, ped + 0.14, Z1 + 0.1), (MID, ped + 0.14, ZF),
-                                                   (xe, beam + 0.02, ZF)], ROOF, (sgn * rise / sl, run / sl, 0.0))
+        pts = [(xe, beam + 0.02, Z1 + 0.1), (MID, ped + 0.14, Z1 + 0.1), (MID, ped + 0.14, ZF), (xe, beam + 0.02, ZF)]
+        for up in (1.0, -1.0):                                      # (... and its underside: it stands out over the walls)
+            ch.at((xe + MID) / 2, (ZF + Z1) / 2).face(pts, ROOF, (up * sgn * rise / sl, up * run / sl, 0.0))
     o = -0.22                                                       # the fence between the columns, the gate
     for s0, s1 in ((CU.COLS[0] + 0.18, CU.COLS[1] - 0.18), (CU.COLS[2] + 0.18, CU.COLS[3] - 0.18)):
-        w.box(s0, s1, 0.15, 0.4, o - 0.08, o + 0.08, f4(hexrgb("#9a9893")))
+        w.box(s0, s1, 0.15, 0.4, o - 0.08, o + 0.08, f4(hexrgb("#9a9893")), sides="ftblrk")
         _bars(w, s0, s1, 0.4, 1.45, o)
     g0, g1 = CU.COLS[1] + 0.18, CU.COLS[2] - 0.18
     _bars(w, g0, g1, 0.17, 1.62, o, step=0.1)
-    w.box(cx - 0.015, cx + 0.015, 0.17, 1.62, o - 0.02, o + 0.02, f4(IRON))
+    w.box(cx - 0.015, cx + 0.015, 0.17, 1.62, o - 0.025, o + 0.025, f4(IRON), sides="ftblrk")
     white = f4(hexrgb("#f4f4f2"))
-    w.box(cx - 0.045, cx + 0.045, 1.62, 2.62, o - 0.03, o + 0.03, white)
-    w.box(cx - 0.27, cx + 0.27, 2.2, 2.29, o - 0.03, o + 0.03, white)
+    w.box(cx - 0.045, cx + 0.045, 1.62, 2.62, o - 0.03, o + 0.03, white, sides="ftblrk")
+    for s0, s1 in ((cx - 0.27, cx - 0.045), (cx + 0.045, cx + 0.27)):
+        w.box(s0, s1, 2.2, 2.29, o - 0.03, o + 0.03, white, sides="ftblrk")
     for wall, s0, s1 in ((Wall(ch, (X0 + 0.02, ZF), (-1.0, 0.0), 76), 0.1, P - 0.45),       # (the porch's open sides)
                          (Wall(ch, (X1 - 0.02, Z1 - 0.45), (1.0, 0.0), 77), 0.0, P - 0.55)):
-        wall.box(s0, s1, 0.15, 0.4, -0.08, 0.0, f4(hexrgb("#9a9893")))
+        wall.box(s0, s1, 0.15, 0.4, -0.08, 0.0, f4(hexrgb("#9a9893")), sides="ftblrk")
         _bars(wall, s0, s1, 0.4, 1.45, -0.04)
     lx, lz = CU.LIGHTS[0]
     ch.at(lx, lz, "lamp").blob(lx, top - 0.12, lz, 0.08, f4((255, 240, 205)))
@@ -128,11 +131,11 @@ def _bars(w, s0, s1, y0, y1, o, step=0.12):
     """A grey iron fence: rails at the bottom, the middle and the top, bars between."""
     c = f4(IRON)
     for y in (y0, (y0 + y1) / 2, y1 - 0.05):
-        w.box(s0, s1, y, y + 0.05, o - 0.02, o + 0.02, c)
+        w.box(s0, s1, y, y + 0.05, o - 0.02, o + 0.02, c, sides="ftblrk")
     n = max(2, int((s1 - s0) / step))
     for i in range(n + 1):
         s = s0 + (s1 - s0) * i / n
-        w.box(s - 0.013, s + 0.013, y0, y1, o - 0.013, o + 0.013, c, sides="flr")
+        w.box(s - 0.013, s + 0.013, y0, y1, o - 0.013, o + 0.013, c, sides="flrk")
 
 
 def _arch(s0, s1, y1, ya):

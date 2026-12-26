@@ -37,20 +37,20 @@ def build_nia(app):
     for wall, ln, key in ((Wall(ch, (X0, ZB), (-1.0, 0.0), 72), D, 72), (Wall(ch, (X1, ZF), (1.0, 0.0), 73), D, 73),
                           (Wall(ch, (X1, ZB), (0.0, -1.0), 74), L, 74)):
         wall.quad(0.0, ln, 0.0, TOP, 0.0, GRANITE, "tile")
-        wall.box(-0.05, ln + 0.05, 0.0, 0.35, 0.0, 0.05, GRANITE_D, "tile", sides="ft")
+        wall.box(-0.05, ln + 0.05, 0.0, 0.35, 0.0, 0.05, GRANITE_D, "tile", sides="ftlrk")
         for k in range(3):
             y = NI.BASE + 0.4 + k * NI.LEVEL
             for i in range(int(ln // 2.6)):
                 s = ln * (i + 0.5) / int(ln // 2.6)
                 wall.window(s - 0.55, s + 0.55, y, y + 1.0, k * 9 + i, cols=2, transom=0.3)
-        wall.box(-0.05, ln + 0.05, TOP - 0.15, TOP + 0.12, 0.0, 0.1, GRANITE_D, "tile", sides="ftb")
+        wall.box(-0.05, ln + 0.05, TOP - 0.15, TOP + 0.12, 0.0, 0.1, GRANITE_D, "tile", sides="ftblrk")
     roof(ch, [(X0, ZB), (X1, ZB), (X1, ZF), (X0, ZF)], TOP, f4(hexrgb("#8d877f")))
 
 
 def _left(app, ch, w):
     """The shutter, the columns, the big window, the name, three windows."""
     w.quad(0.0, SPLIT, 0.0, TOP, 0.0, GRANITE, "tile")
-    w.box(-0.05, SPLIT, 0.0, 0.35, 0.0, 0.05, GRANITE_D, "tile", sides="ft")
+    w.box(-0.05, SPLIT, 0.0, 0.35, 0.0, 0.05, GRANITE_D, "tile", sides="ftlrk")
     a, c, h = 0.95, SPLIT - 0.95, 2.25
     w.quad(a, c, 0.0, h, -0.15, f4(hexrgb("#a3a7ab")))                                # the shutter
     for i in range(1, int(h / 0.12)):
@@ -63,7 +63,7 @@ def _left(app, ch, w):
         w.ring(s, 1.25, 0.24, 0.31, -0.125, f4(hexrgb("#2d4f8e")), n=20)
         w.disc(s, 1.25, 0.12, -0.125, f4(hexrgb("#3f86c6")), n=12)
     y0, y1 = 2.85, 4.35                                                                  # the big window, curtains drawn
-    w.box(a - 0.08, c + 0.08, y0 - 0.14, y0, 0.0, 0.2, CREAM, sides="ftlr")
+    w.box(a - 0.08, c + 0.08, y0 - 0.14, y0, 0.0, 0.2, CREAM)
     w.quad(a - 0.05, c + 0.05, y0, y1 + 0.05, 0.015, f4(hexrgb("#d9d4c6")))
     w.glass(a + 0.04, c - 0.04, y0 + 0.04, y1 - 0.04, 0.03, 0.95, True)
     for k in (1, 2):
@@ -75,7 +75,7 @@ def _left(app, ch, w):
         m.box(x, z, 0.62, 0.62, 0.3, CREAM)
         m.prism(x, z, 0.25, 0.3, 4.2, CREAM, n=14, top=False)
         m.box(x, z, 0.62, 0.62, 0.18, CREAM, y0=4.5)
-    w.box(-0.04, SPLIT, 4.62, 4.7, 0.0, 0.06, GRANITE_D, "tile", sides="ftb")
+    w.box(-0.04, SPLIT, 4.62, 4.7, 0.0, 0.06, GRANITE_D, "tile", sides="ftblrk")
     font = cjk_font()
     x, _y, z = w.p(2.75, 0.0, 0.03)
     zones = (zone_of(x, z),)
@@ -87,9 +87,9 @@ def _left(app, ch, w):
             app.world_text(t, x2, ym + 0.24 - i * 0.2, z, 0, 4.6, "#d8ae4e", zones, font)
     app.world_text(NI.NAME_EN, w.p(2.3, 0.0)[0], NI.NAME_Y[0] + 0.12, z, 0, 3.0, "#d8ae4e", zones)
     for i, s in enumerate((0.75, 2.0, 3.25)):                                            # the windows above
-        w.box(s - 0.08, s + 0.68, 6.05, 6.15, 0.0, 0.12, GRANITE_D, "tile", sides="ft")
+        w.box(s - 0.08, s + 0.68, 6.05, 6.15, 0.0, 0.12, GRANITE_D, "tile")
         w.window(s, s + 0.6, 6.15, 7.15, i, cols=1, transom=0.0, frame=hexrgb("#f2f2ee"))
-    w.box(-0.05, SPLIT, TOP - 0.15, TOP + 0.12, 0.0, 0.1, GRANITE_D, "tile", sides="ftb")
+    w.box(-0.05, SPLIT, TOP - 0.15, TOP + 0.12, 0.004, 0.1, GRANITE_D, "tile", sides="ftblrk")
 
 
 def _arch_pts(s0, s1, y, n=12):
@@ -154,6 +154,8 @@ def _canopy(ch, w):
         k = math.hypot(ns, ny) or 1.0
         w.poly([(sa, ya, 0.0), (sb, yb, 0.0), (sb, yb, out), (sa, ya, out)], f4(hexrgb("#8b6a49")),
                nrm=(-ux * ns / k, -ny / k, -uz * ns / k))
+    for a, b in ((s0 - t, s0), (s1, s1 + t)):                                            # (its feet, from below)
+        w.flat(a, b, 0.0, out, y, CREAM, up=False)
     edge = _vault(s0 - t, s1 + t, y, rise + t + e)
     for (sa, ya, *_), (sb, yb, *_), (sc, yc, *_), (sd, yd, *_) in zip(lo, lo[1:], edge[1:], edge):   # its edge
         w.poly([(sa, ya, out), (sb, yb, out), (sc, yc, out), (sd, yd, out)], CREAM)
@@ -162,6 +164,8 @@ def _canopy(ch, w):
         k = math.hypot(ns, ny) or 1.0
         w.poly([(sa, ya, out - 0.32), (sb, yb, out - 0.32), (sb, yb, out), (sa, ya, out)][::-1], CREAM,
                nrm=(ux * ns / k, ny / k, uz * ns / k))
+    for (sa, ya, *_), (sb, yb, *_), (sc, yc, *_), (sd, yd, *_) in zip(hi, hi[1:], edge[1:], edge):   # (its back, over the top)
+        w.poly([(s, h, out - 0.32) for s, h in ((sd, yd), (sc, yc), (sb, yb), (sa, ya))], CREAM, nrm=(-w.n[0], 0.0, -w.n[1]))
     gold = _vault(s0 - t, s1 + t, y, rise + t + e * 0.45)
     for (sa, ya, *_), (sb, yb, *_) in zip(gold, gold[1:]):
         wbar(ch, w.p(sa, ya, out + 0.01), w.p(sb, yb, out + 0.01), 0.04, hexrgb("#c9a75c"))
@@ -177,7 +181,7 @@ def _over(ch, w, L):
     for i in range(4):
         s = a + 0.5 + i * 0.66
         w.window(s, s + 0.42, 5.35, 6.75, 20 + i, cols=1, transom=0.25)
-    w.box(a, b, 7.2, 7.32, 0.0, 0.1, CREAM, sides="ftb")
+    w.box(a, b, 7.2, 7.32, 0.0, 0.1, CREAM)
     m, r = (a + b) / 2, (b - a) / 2
     n = 14
     pts = [(m - r * math.cos(math.pi * i / n), TOP + NI.GABLE * math.sin(math.pi * i / n)) for i in range(n + 1)]
@@ -187,4 +191,4 @@ def _over(ch, w, L):
     w.ring(m, TOP - 0.25, 0.24, 0.36, 0.02, CREAM, n=20)
     w.disc(m, TOP - 0.25, 0.24, 0.015, (0.42, 0.45, 0.47, 1.0), n=20, layer="win_off")
     k = Wall(ch, (w.p(b, 0.0)[0], ZF), (0.0, -1.0), 75)                                   # (the gable's back)
-    k.poly([(b - s, y, 0.0) for s, y in pts], CREAM_W)
+    k.poly([(b - s, y, 0.005) for s, y in pts], CREAM_W)

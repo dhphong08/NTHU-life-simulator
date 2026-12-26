@@ -271,7 +271,7 @@ def _loft_unit(s, north, sheet, mine=False):
     it += _loft_steps(x, z, top, wood, wood_d)
     # the loft: its board, the mattress, the side of its frame, the posts and the rails
     mx, bz = x(0.05 + LOFT_W / 2), z(0.05 + LOFT_L / 2)
-    it += [_bx(mx, bz, LOFT_W, LOFT_L, 0.06, wood, top, False), _bx(x(1.035), bz, 0.03, LOFT_L, 0.2, wood_d, LOFT_Y + 0.1, False)]
+    it += [_bx(mx, bz, LOFT_W, LOFT_L, 0.06, wood, top, False), _bx(x(1.038), bz, 0.03, LOFT_L + 0.006, 0.2, wood_d, LOFT_Y + 0.1, False)]
     if mine:
         it.append(_bx(mx, bz, LOFT_W - 0.04, LOFT_L - 0.04, 0.22, sheet, LOFT_Y + 0.28, False))   # (the blanket: nthu3d/bed.py)
     else:                                                       # (a made bed: the mattress, a folded quilt, a pillow)
@@ -279,7 +279,7 @@ def _loft_unit(s, north, sheet, mine=False):
                _bx(mx, z(LOFT_L - 0.7), LOFT_W - 0.12, 0.6, 0.12, sheet, LOFT_Y + 0.48, False),
                _bx(mx, z(0.4), 0.55, 0.35, 0.12, "#f4f4f6", LOFT_Y + 0.48, False)]
     for v in (0.08, LOFT_L + 0.02):
-        it.append(_bx(x(1.03), z(v), 0.05, 0.05, LOFT_Y + 0.86, white))
+        it.append(_bx(x(1.04), z(v), 0.05, 0.05, LOFT_Y + 0.86, white))     # (a little further out than the blanket hangs)
     it += [_bx(x(1.03), z(0.6), 0.04, 1.1, 0.04, white, LOFT_Y + 0.8, False),       # (along the room: open over the steps)
            _bx(x(1.03), z(1.15), 0.04, 0.04, 0.58, white, LOFT_Y + 0.24, False),
            _bx(mx, z(LOFT_L + 0.02), LOFT_W, 0.04, 0.04, white, LOFT_Y + 0.8, False)]   # (across its foot)
@@ -375,7 +375,7 @@ XCB_STALLS = (
          plates=((-0.88, 0.28, 0.6, 2.68, "#a8191e"),                                          # the seal, 蘇記
                  (-1.45, 0.5, 0.02, 3.06, "#a6a29c"), (-1.6, 0.02, 0.2, 3.06, "#a6a29c"),       # a plum branch
                  (-1.3, 0.02, 0.14, 2.92, "#a6a29c"))                                          # in grey ink,
-         + tuple((u, 0.05, 0.05, y, "#c4bfb8") for u, y in ((-1.62, 3.27), (-1.38, 3.1), (-1.22, 3.02), (-1.32, 2.9)))),
+         + tuple((u, 0.05, 0.05, y, "#c4bfb8", 1) for u, y in ((-1.62, 3.27), (-1.38, 3.1), (-1.22, 3.02), (-1.32, 2.9)))),
     dict(key="seoul", board="#c81e24", menu="#b81c22", cook="#c81e24", food=("#c0392b", "#e8a040", "#3a5a2a"),
          words=(("漢城", -0.75, 3.07, 10, "#ffffff"), ("SEOUL", -0.75, 2.8, 2.8, "#ffffff"),
                 ("異國美食", 0.55, 3.07, 7.5, "#ffffff"),
@@ -743,7 +743,7 @@ UNIQLO_COLS = ("#f2f2ee", "#27365e", "#c8382f", "#8c9096", "#cdb894", "#4f9a5e",
 
 def _hangers(x, z, ln, k, along_x=True):
     """A rail of shirts on hangers: a steel frame, the shirts side by side in the colours of UNIQLO_COLS from the k-th."""
-    w, d = (ln, 0.05) if along_x else (0.05, ln)
+    w, d = (ln, 0.04) if along_x else (0.04, ln)
     it = [_bx(x, z, w, d, 0.04, "#b8bcc4", 1.5, False)]
     for s in (-1, 1):
         ex, ez = (x + s * ln / 2, z) if along_x else (x, z + s * ln / 2)
@@ -1164,7 +1164,7 @@ def _gym_fitness(floor):
                _bx(x, -7.3, 0.8, 0.3, 0.14, "#1c1c24", 1.1, False)]
     it += [_bx(10.4, -1.0, 0.6, 4.0, 0.75, "#3a3a44")]                                               # the dumbbells
     it += [_bx(10.4, -2.7 + 0.45 * i, 0.32, 0.12, 0.12, "#1c1c24", 0.75, False) for i in range(8)]
-    it += [_bx(4.5, 1.8, 0.45, 1.4, 0.45, "#2c2c34")] + [_bx(4.5 + sx * 0.5, 1.2, 0.08, 0.08, 1.2, "#555560") for sx in (-1, 1)]
+    it += [_bx(4.5, 1.8, 0.45, 1.4, 0.45, "#2c2c34")] + [_bx(4.5 + sx * 0.5, 1.2, 0.08, 0.08, 1.19, "#555560") for sx in (-1, 1)]
     it += [_bx(4.5, 1.2, 1.9, 0.05, 0.05, "#9aa2ac", 1.15, False)] + \
           [_bx(4.5 + sx * 0.8, 1.2, 0.08, 0.4, 0.4, "#1c1c24", 0.98, False) for sx in (-1, 1)]       # weight bench
     for sx in (-1, 1):                                                                               # squat rack
@@ -1218,7 +1218,7 @@ def _gym_basketball(floor):
     it += [_bx(x, cz, 0.08, 8.48, 0.015, line, 0.0, False) for x in (-BB_BASE, 0.0, BB_BASE)]        # baselines, middle
     key_l = BB_BASE - BB_FT
     for sx in (-1, 1):
-        it += [_bx(sx * (BB_FT + key_l / 2), cz, key_l, 3.6, 0.015, "#c0603e", 0.0, False),         # the key
+        it += [_bx(sx * (BB_FT + key_l / 2), cz, key_l, 3.6, 0.012, "#c0603e", 0.0, False),         # the key (under the lines)
                _bx(sx * BB_FT, cz, 0.08, 3.6, 0.018, line, 0.0, False)]                              # the free-throw line
         it += [_bx(sx * (BB_FT + key_l / 2), cz + sz * 1.8, key_l, 0.08, 0.018, line, 0.0, False) for sz in (-1, 1)]
         it += [_bx(sx * (11.0 - 0.05), cz, 0.1, 1.0, 0.85, metal, 3.1, False)]                      # the bracket: a plate on
@@ -1441,8 +1441,8 @@ def _interior_salon():
     it.append(_bx(-hw + 0.55, (-hd + rect[1]) / 2, 1.1, rect[1] + hd, H, "#b4bac2"))
     blocks.append(rect)
     sx, sz, sl = 3.55, 1.75, 2.3                               # the black leather sofa
-    it += [_bx(sx, sz, 0.85, sl, 0.42, "#18181b"), _bx(sx + 0.33, sz, 0.2, sl, 0.92, "#1d1d21"),
-           _bx(sx, sz - sl / 2 + 0.09, 0.85, 0.18, 0.62, "#1d1d21"), _bx(sx, sz + sl / 2 - 0.09, 0.85, 0.18, 0.62, "#1d1d21")]
+    it += [_bx(sx, sz, 0.85, sl, 0.42, "#18181b"), _bx(sx + 0.33, sz, 0.2, sl + 0.02, 0.92, "#1d1d21")]
+    it += [_bx(sx - 0.005, sz + s * (sl / 2 - 0.08), 0.87, 0.18, 0.62, "#1d1d21") for s in (-1, 1)]
     it += [_bx(sx - 0.06, sz + (k - 1) * 0.68, 0.66, 0.65, 0.08, "#232327", 0.42, False) for k in range(3)]
     beam, H2 = "#aab3bf", H - 0.28                             # the ceiling: beams (under 0.3 m: no scene's camera
     it += [_bx(0.0, z, w, 0.32, 0.28, beam, H2, False) for z in (-1.0, 2.0)]   # minds them), tube lights, downlights
@@ -1498,7 +1498,7 @@ def _interior_gen4():
     it += [_bx(fc, -3.62, fw, 0.7, 2.1, "#dde6ea")]
     it += [_bx(fc, -3.26, fw - 0.1, 0.03, 0.22, c, 0.22 + j * 0.46, False)
            for j, c in enumerate(("#d9534f", "#4f86e0", "#59b36b", "#e0b44f"))]
-    it += [_bx(fx0 + 0.05 + 0.92 * i, -3.255, 0.05, 0.04, 2.0, "#8f9aa2", 0.05, False) for i in range(9)]
+    it += [_bx(fx0 + 0.05 + 0.92 * i, -3.254, 0.05, 0.04, 2.0, "#8f9aa2", 0.05, False) for i in range(9)]
     it += [_bx(fc, -3.98, fw, 0.03, 0.1, FM_BLUE, 2.36, False), _bx(fc, -3.98, fw, 0.03, 0.1, FM_GREEN, 2.2, False)]
     signs = [("n", -2.75, 2.8, "全家", 15, FM_GREEN, 0.05, True), ("n", -0.65, 2.78, "FamilyMart", 9, FM_BLUE, 0.05, True)]
     # -- two rows of shelves (packed food, snacks, things for the day): the goods on their long sides, white ends
@@ -1553,7 +1553,7 @@ def _interior_shuimu():
     fc, fw = (fx0 + fx1) / 2, fx1 - fx0
     it += [_bx(fc, -5.12, fw, 0.7, 2.1, "#dde6ea")]
     it += [_bx(fc, -4.76, fw - 0.1, 0.03, 0.22, c, 0.22 + j * 0.46, False) for j, c in enumerate(("#d9534f", "#4f86e0", "#59b36b", "#e0b44f"))]
-    it += [_bx(fx0 + 0.05 + 0.95 * i, -4.755, 0.05, 0.04, 2.0, "#8f9aa2", 0.05, False) for i in range(6)]
+    it += [_bx(fx0 + 0.05 + 0.95 * i, -4.754, 0.05, 0.04, 2.0, "#8f9aa2", 0.05, False) for i in range(6)]
     it += [_bx(fc, -5.48, fw, 0.03, 0.1, FM_BLUE, 2.36, False), _bx(fc, -5.48, fw, 0.03, 0.1, FM_GREEN, 2.2, False)]
     signs = [("n", 3.9, 2.8, "全家", 15, FM_GREEN, 0.05, True), ("n", 6.0, 2.78, "FamilyMart", 9, FM_BLUE, 0.05, True)]
     it += [_bx(4.3, -1.6, 0.8, 2.4, 1.45, "#eef0ee")]                                      # a row of shelves

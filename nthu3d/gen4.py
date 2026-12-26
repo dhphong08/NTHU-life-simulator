@@ -192,10 +192,10 @@ def _stair(ch, f):
         f.box(s, s + run + 0.003, yn(s) - 0.05, rise * (i + 1), o0, o1, TREAD if i % 2 else STONE, sides="ftl")
     k = t * (sb - sa) / GROUND                                       # (how far the slab's underside starts from the foot)
     side = [(sa, 0.0), (sb, GROUND), (sb, GROUND - t), (sa + k, 0.0)]
-    f.poly([(s, y, o1) for s, y in side], CONC)
+    f.poly([(s, y, o1 + 0.006) for s, y in side], CONC)
     ln = math.hypot(sb - sa, GROUND)
     ns, ny = GROUND / ln, -(sb - sa) / ln
-    f.poly([(sa + k, 0.0, o0), (sb, GROUND - t, o0), (sb, GROUND - t, o1), (sa + k, 0.0, o1)], CONC,
+    f.poly([(sa + k, 0.0, 0.0), (sb, GROUND - t, 0.0), (sb, GROUND - t, o1), (sa + k, 0.0, o1)], CONC,
            nrm=(f.u[0] * ns, ny, f.u[1] * ns))
     # green glass on the open side, a post at every joint, the rail on top
     g = o1 + 0.03
@@ -287,7 +287,7 @@ def _block(f):
     one between the first two; a dark one at the end."""
     s0, s1 = S(G4.BLOCK[0]), S(G4.BLOCK[1])
     f.quad(s0, s1, 0.0, TOP - 0.55, 0.0, BLOCK)
-    f.box(s0, s1, GROUND - 0.3, GROUND - 0.12, 0.0, 0.05, f4(hexrgb("#b3b0a6")))
+    f.box(s0, s1 - 0.01, GROUND - 0.3, GROUND - 0.12, 0.0, 0.05, f4(hexrgb("#b3b0a6")))
     bw = (s1 - s0) / G4.BAYS
     for i in range(G4.BAYS):
         a, b = s0 + bw * i + 0.2, s0 + bw * (i + 1) - 0.2
@@ -314,6 +314,7 @@ def _fascia(f):
     f.box(0.0, s1, TOP - 0.55, TOP, 0.0, OUT + 0.2, FASCIA, sides="ftbr")
     f.box(s1, L, TOP - 0.55, TOP, 0.0, 0.2, FASCIA, sides="ftbr")
     for s in (0.0,):                                                # (its north end, where it stands out past the wall)
+        s -= 0.006                                                  # (just before the end wall)
         f.poly(((s, TOP - 0.55, -0.0), (s, TOP - 0.55, OUT + 0.2), (s, TOP, OUT + 0.2), (s, TOP, 0.0)), FASCIA,
                nrm=(-f.u[0], 0.0, -f.u[1]))
 
@@ -326,8 +327,8 @@ def _plain(w, ln, bays, seed):
     w.quad(0.0, ln, 0.0, lo, 0.0, LOWER)
     w.quad(0.0, ln, lo, TOP, 0.0, UPPER)
     w.quad(0.0, ln, 0.0, 0.3, 0.012, PLINTH)
-    w.box(0.0, ln, lo - 0.1, lo + 0.03, 0.0, 0.26, LEDGE)
-    w.box(0.0, ln, GROUND + 0.12, GROUND + 0.24, 0.0, 0.34, LEDGE)
+    w.box(-0.006, ln + 0.006, lo - 0.1, lo + 0.03, 0.0, 0.26, LEDGE)       # (their ends just past the pilasters')
+    w.box(-0.006, ln + 0.006, GROUND + 0.12, GROUND + 0.24, 0.0, 0.34, LEDGE)
     bw = ln / bays
     for i in range(bays):
         a, b = bw * i + 0.28, bw * (i + 1) - 0.28
@@ -349,9 +350,9 @@ def _plain(w, ln, bays, seed):
 
 
 def _bar(w, s0, s1, y0, y1, out, t, col):
-    """A thin bar on wall w, seen only from outside: its front and sides (upright) or front, top and bottom."""
+    """A thin bar on wall w: its front, back and sides (upright) or front, back, top and bottom."""
     upright = y1 - y0 > s1 - s0
-    w.box(s0, s1, y0, y1, out - t / 2, out + t / 2, col, "trim", sides="flr" if upright else "ftb")
+    w.box(s0, s1, y0, y1, out - t / 2, out + t / 2, col, "trim", sides="flrk" if upright else "ftbk")
 
 
 def _grille(w, a, b, y0, y1):

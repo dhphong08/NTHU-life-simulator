@@ -44,7 +44,7 @@ from nthu.ride import BIKE_R
 from nthu.traffic import SIGNALS, sig_state           # (importing traffic also adds the stop lines to ZEBRA)
 from nthu.world import (
     AMBULANCE, BENCHES, BUILD, CARR, clip_rect, CURB, DASHES, FOOT, GATE_BEDS, GATE_IRON, GATE_NAME,
-    GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, POS, SHARED,
+    GATE_PILLAR, GATE_WALLS, KEYHASH, KIOSK, KUNMING_C, KUNMING_R, LAKE_C, LAKE_R, LAMPS, place_maps, POS, SHARED,
     SHELTER, SHELTER_D, SHELTER_FRONT, SHELTER_SIGN, SHELTER_W, SIDE, SIG_POLE_BACK, SIG_POLE_OUT, SIG_POLES_SKIP,
     TREES, UBIKE_RACKS, ZEBRA, ZONE_COL, ZONE_CUT_X, ZONE_CUT_Z, ZONE_EXT, ZONE_PART, ZONE_RECTS, zone_of, ZONES_ALL,
 )
@@ -166,7 +166,8 @@ class WorldMixin:
         self._boxes, self._walls = [], []             # every box that stands, and the walls waiting for their windows
         self.build_ground()
         for key in BUILD:
-            self._chunks.only = SHARED.get(key)       # (the Main Gate: on the campus map and on the town's)
+            self._chunks.only = place_maps(key)       # (all of it on its own map: the edge of Big City's roof hung in the
+#                                                        campus's sky; the Main Gate: on the campus map and on the town's)
             self.build_building(key)
             self._chunks.only = None
         self.build_props()
@@ -515,7 +516,7 @@ class WorldMixin:
             px, pz = at(lx, lz)
             self._box(px, pz, w, d, h, hexrgb(col), y0=y0, yaw=yaw)
         mid = (F + Bk) / 2
-        bx(0.0, mid, W + 0.3, SHELTER_D, 0.14, "#b8805c")          # the floor: terracotta tiles
+        bx(0.0, mid, W + 0.3, SHELTER_D + 0.04, 0.14, "#b8805c")   # the floor: terracotta tiles (a little past the walls)
         for i in range(1, 10):
             bx(-W / 2 + i * W / 10, mid, 0.025, SHELTER_D, 0.004, "#8a5a40", y0=0.14)
         for i in range(1, 5):
@@ -573,8 +574,12 @@ class WorldMixin:
         for z0, z1 in ((le, lr), (lr, lb)):                        # front slope, back slope
             up_face([P(-hw, slope_y(z0), z0), P(hw, slope_y(z0), z0), P(hw, slope_y(z1), z1), P(-hw, slope_y(z1), z1)], tile)
             n_rib = int(round(2 * hw / 0.2))
-            for i in range(n_rib):                                 # the ribs: a row of round tiles each
+            ze, g = (z0, 1.0) if z1 == lr else (z1, -1.0)          # (the eave of this slope, which way it faces)
+            (ox, oz), (qx, qz) = at(0.0, 0.0), at(0.0, g)
+            for i in range(n_rib):                                 # the ribs: a row of round tiles each, closed at the eave
                 cx = -hw + (i + 0.5) * 2 * hw / n_rib
+                b.face([P(cx - 0.065, slope_y(ze) + 0.004, ze), P(cx + 0.065, slope_y(ze) + 0.004, ze),
+                        P(cx, slope_y(ze) + 0.055, ze)], course, (qx - ox, 0.0, qz - oz))
                 for e0, e1 in ((-0.065, 0.0), (0.0, 0.065)):
                     y0a, y1a = (0.004, 0.055) if e0 < 0 else (0.055, 0.004)
                     up_face([P(cx + e0, slope_y(z0) + y0a, z0), P(cx + e1, slope_y(z0) + y1a, z0),

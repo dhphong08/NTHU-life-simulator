@@ -54,7 +54,7 @@ def build_union(app):
     _side_door(ch, Wall(ch, (X0, Z0), (-1.0, 0.0), 75), D)
     for wall, ln in ((front, L), (Wall(ch, (X1, Z1), (1.0, 0.0), 76), D), (Wall(ch, (X0, Z0), (-1.0, 0.0), 77), D),
                      (Wall(ch, (X1, Z0), (0.0, -1.0), 78), L)):
-        wall.box(-0.05, ln + 0.05, TOP - 0.12, TOP, 0.0, 0.1, SILL, sides="ftb")     # the parapet's coping
+        wall.box(-0.05, ln + 0.05, TOP - 0.12, TOP, 0.0, 0.1, SILL, sides="ftblrk")     # the parapet's coping
     roof(ch, [(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1)], TOP, f4(hexrgb("#9a9a96")))
     railing(ch, [(X0 + 0.3, Z1 - 0.3), (X0 + SU.TOWER[0] - 0.2, Z1 - 0.3)], TOP, 0.9, f4((150, 156, 162)))
     _bikes(app, ch)
@@ -88,8 +88,8 @@ def _storeys(w, s0, s1, cols, seed, bars=False):
         w.side(a, y0, y1, -dep, 0.0, INSIDE, True, "solid")
         w.side(b, y0, y1, -dep, 0.0, INSIDE, False, "solid")
         w.flat(a, b, -dep, 0.0, y1, INSIDE, up=False)
-        w.flat(a, b, -dep, 0.06, y0, SILL)
-        w.box(a - 0.04, b + 0.04, y0 - 0.06, y0, 0.0, 0.06, SILL, sides="fb")
+        w.flat(a, b, -dep, 0.0, y0, SILL)
+        w.box(a - 0.04, b + 0.04, y0 - 0.06, y0, 0.0, 0.06, SILL)
         w.window(a, b, y0, y1, seed * 50 + i, cols=2, transom=0.3, out=-dep + 0.03, frame=FRAME)
         if y0 < 1.0 and bars:                                       # (the ground floor: bars before the glass)
             n = int((b - a) / 0.11)

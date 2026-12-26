@@ -133,7 +133,7 @@ def _hall(ch, w):
     """The court's entrance hall under the floors above (w: the court's back, s from its east end): dark glass set
     back, its frames, the doors in the middle, a step up to them."""
     L, d = CX1 - CX0, G3.HALL_IN
-    w.quad(0.0, L, HALL, HALL + 0.12, 0.3, SHADE, "tile")                         # (the floor's edge over it)
+    w.quad(0.0, L, HALL, HALL + 0.12, 0.31, SHADE, "tile")                        # (the floor's edge over it)
     g = Wall(ch, (CX1, BACK + d), (0.0, -1.0), 80)
     g.quad(0.0, L, 0.0, HALL, 0.0, DARK, "win_on")
     n = 10
@@ -171,7 +171,7 @@ def _court(ch):
     a, b, c, e = sx - sw / 2, sx + sw / 2, sz - sd / 2, sz + sd / 2
     green = (0.27, 0.55, 0.46, 1.0)
     steel = hexrgb("#7d8486")
-    wbox(ch, a + 0.02, b - 0.02, 0.0, sh, c + 0.02, e - 0.02, green)
+    wbox(ch, a + 0.02, b - 0.02, 0.0, sh - 0.01, c + 0.02, e - 0.02, green)
     for x in (a, sx, b):
         for z in (c, e):
             wbox(ch, x - 0.035, x + 0.035, 0.0, sh, z - 0.035, z + 0.035, steel)
@@ -212,9 +212,9 @@ def _car(ch, x0, x1, z, col, nose):
     c0, c1 = sorted((nose - f * 1.25, tail + f * 0.75))
     wbox(ch, c0, c1, 0.82, 1.34, z - hw + 0.1, z + hw - 0.1, (0.2, 0.24, 0.29, 1.0))   # the cabin's glass
     wbox(ch, c0 + 0.12, c1 - 0.12, 1.34, 1.4, z - hw + 0.14, z + hw - 0.14, col)       # its roof
-    for x in (c0 + 0.05, (c0 + c1) / 2, c1 - 0.05):                                     # (the pillars)
+    for x in (c0 + 0.045, (c0 + c1) / 2, c1 - 0.045):                                   # (the pillars)
         for sz in (-1, 1):
-            wbox(ch, x - 0.05, x + 0.05, 0.82, 1.34, z + sz * (hw - 0.1) - 0.012, z + sz * (hw - 0.1) + 0.012, col)
+            wbox(ch, x - 0.05, x + 0.05, 0.82, 1.345, z + sz * (hw - 0.1) - 0.012, z + sz * (hw - 0.1) + 0.012, col)
     for x in (nose - f * 0.85, tail + f * 0.8):                                         # the wheels
         for sz in (-1, 1):
             ch.at(x, z, "solid").wheel((x, 0.3, z + sz * (hw - 0.1)), (1.0, 0.0), 0.3, 0.17, f4(hexrgb("#1c1c1e")))

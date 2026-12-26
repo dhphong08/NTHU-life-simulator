@@ -60,15 +60,16 @@ def _front(app, ch):
     band(ch, fine, g1, TOP, TILES)
     inn = arc(cx, cz, r - 0.12, r - 0.12, -math.pi / 2 + a, -math.pi / 2 - a, 9)
     glazing(ch, inn, g0, g1, ((0.0, 0.07), (0.07, 0.31), (0.31, 0.69), (0.69, 0.93), (0.93, 1.0)), TEAL, 11, 35, FRAME, t=0.06)
-    shelf(ch, line, inn, g0, TILES, True, "tile")
-    shelf(ch, line, inn, g1, f4(SOFFIT), False)
+    deep = arc(cx, cz, r - 0.17, r - 0.17, -math.pi / 2 + a, -math.pi / 2 - a, 18)       # (the ledges run in behind the glass)
+    shelf(ch, fine, deep, g0, TILES, True, "tile")
+    shelf(ch, fine, deep, g1, f4(SOFFIT), False)
     for p, q, nx in ((line[0], inn[0], -1.0), (line[-1], inn[-1], 1.0)):              # (the ends of the glass)
         ch.at(p[0], p[1], "tile").face([(p[0], g0, p[1] - 0.02), (p[0], g0, q[1] + 0.3), (p[0], g1, q[1] + 0.3), (p[0], g1, p[1] - 0.02)], TILES, (nx, 0.0, 0.0))
         ch.at(p[0], p[1]).face([(p[0], g0, q[1] + 0.02), (p[0] + nx * 0.4, g0, q[1] + 0.02), (p[0] + nx * 0.4, g1, q[1] + 0.02), (p[0], g1, q[1] + 0.02)],
                                f4(FRAME), (0.0, 0.0, -1.0))
     e = Wall(ch, (XE, F), (0.0, -1.0), 1)                           # (the narrow straight piece by the east pier)
     e.quad(0.0, XE - x0, U, TOP, 0.0, TILES, "tile")
-    _poly(ch, line + [(XW, F), (XW, D), (XE, D), (XE, F)], U, f4(SLAT), False)                # its underside, with slats
+    _poly(ch, fine + [(XW, F), (XW, D), (XE, D), (XE, F)], U, f4(SLAT), False)                # its underside, with slats
     n = 16
     for i in range(1, n):
         z = F + 0.15 + (D - F - 0.3) * i / n
@@ -77,7 +78,7 @@ def _front(app, ch):
         x = cx + (i % 3 - 1) * 2.3
         ch.at(x, D, "lamp").face([(x + dx, U - 0.07, F + 1.4 + 1.9 * (i // 3) + dz) for dx, dz in ((-0.2, -0.2), (0.2, -0.2), (0.2, 0.2), (-0.2, 0.2))],
                                  f4((255, 255, 255)), (0.0, -1.0, 0.0))
-    _poly(ch, line + [(XW, F), (XW, B), (XE, B), (XE, F)], TOP - 0.15, f4(ROOF))
+    _poly(ch, fine + [(XW, F), (XW, B), (XE, B), (XE, F)], TOP - 0.15, f4(ROOF))
     return line
 
 
@@ -206,7 +207,7 @@ def _round_wing(ch):
     ch.at(bx, bz).box(bx - 0.2, bz - 0.05, 3.8, 3.1, 0.09, f4(DARK), y0=h + 1.15)
     for dx in (-2.0, 1.5):
         for dz in (-1.5, 1.4):
-            ch.at(bx, bz).box(bx - 0.1 + dx * 0.92, bz + dz, 0.07, 0.07, 1.45, f4(DARK), y0=h - 0.3)
+            ch.at(bx, bz).box(bx - 0.1 + dx * 0.92, bz + dz, 0.07, 0.07, 1.44, f4(DARK), y0=h - 0.29)
 
 
 # ---------------------------------------------------------------------------------------------- east: wedge, wave, drum
@@ -216,7 +217,7 @@ def _wedge(ch):
     band(ch, pts, 0.0, h, TILES)
     ring = FY.WEDGE + [(FY.WEDGE[-1][0], B), (XE, B)]
     _poly(ch, ring, h - 0.35, f4(ROOF))
-    band(ch, FY.WEDGE, h - 0.35, h, TILES, out=-0.18)               # (the parapet from inside)
+    band(ch, FY.WEDGE, h - 0.35, h, TILES, out=0.18)                # (the parapet from inside)
     railing(ch, [(x, z + 0.1) for x, z in pts], h, 0.75, f4(RAIL))
     side = Wall(ch, (FY.WEDGE[-1][0], B), (1.0, 0.0), 14)           # (its east side, beside the wavy wing)
     side.quad(0.0, B - FY.WEDGE[-1][1], 0.0, h, 0.0, TILES, "tile")
@@ -235,15 +236,16 @@ def _wavy_wing(ch):
     band(ch, line, hd, ed, TILES)
     inner = [(x, z + 0.1) for x, z in line]
     glazing(ch, along(inner, 0.55), s, hd, ((0.0, 0.26), (0.26, 1.0)), BLUE, 21, 45, FRAME)
-    shelf(ch, line, inner, s, TILES, True, "tile")
-    shelf(ch, line, inner, hd, f4(SOFFIT), False)
+    deep = [(x, z + 0.14) for x, z in line]                         # (the ledges run in behind the glass)
+    shelf(ch, line, deep, s, TILES, True, "tile")
+    shelf(ch, line, deep, hd, f4(SOFFIT), False)
     ground = [(x, z + FY.WING_IN) for x, z in line]                 # the ground floor, back under the overhang: dark glass
     band(ch, ground, 0.0, G2, f4(hexrgb("#6c7072")), "solid")
     glazing(ch, along([(x, z - 0.02) for x, z in ground], 0.7), 0.35, G2 - 0.35, ((0.0, 0.62), (0.62, 1.0)), SMOKE, 22, 55, hexrgb("#4a4e50"))
     shelf(ch, line, ground, G2, f4(SOFFIT), False)
     ch_back = [(x, B) for x, z in line]
     shelf(ch, line, ch_back, ed - 0.35, f4(ROOF), True)
-    band(ch, top, ed - 0.35, ed, TILES, out=-0.18)
+    band(ch, top, ed - 0.35, ed, TILES, out=0.18)
     railing(ch, [(x, z + 0.12) for x, z in along(line, 1.2)], ed, 0.7, f4(RAIL))
     # ---- the drum
     (cx, cz), R, r = FY.DRUM_C, FY.DRUM_R, FY.DRUM_IN
@@ -253,8 +255,8 @@ def _wavy_wing(ch):
     band(ch, circ(R), y0, ya, TILES)
     band(ch, circ(R), yb, y1, TILES)
     glazing(ch, circ(R - 0.1, m=32), ya, yb, ((0.0, 0.24), (0.24, 1.0)), BLUE, 24, 45, FRAME)
-    shelf(ch, circ(R), circ(R - 0.1), ya, TILES, True, "tile")
-    shelf(ch, circ(R), circ(R - 0.1), yb, f4(SOFFIT), False)
+    shelf(ch, circ(R), circ(R - 0.15), ya, TILES, True, "tile")
+    shelf(ch, circ(R), circ(R - 0.15), yb, f4(SOFFIT), False)
     shelf(ch, circ(R), circ(r), y0, f4(SOFFIT), False)
     band(ch, circ(R - 0.2)[::-1], y1 - 0.35, y1, TILES)
     shelf(ch, circ(R), circ(R - 0.2), y1, TILES, True, "tile")

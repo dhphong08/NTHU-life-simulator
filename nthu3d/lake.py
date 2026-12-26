@@ -136,7 +136,7 @@ def _bridge(ch):
     n = int(round((zb - za) / 0.25))
     for i in range(n):
         z = za + (zb - za) * i / n
-        wbox(ch, x0, x1, 0.06, 0.09, z, z + (zb - za) / n - 0.012, PLANK[i % 2])
+        wbox(ch, x0 + 0.02, x1 - 0.02, 0.06, 0.09, z, z + (zb - za) / n - 0.012, PLANK[i % 2])
     for x in (x0, x1 - 0.08):
         wbox(ch, x, x + 0.08, 0.03, 0.1, za - 0.1, zb + 0.1, f4(hexrgb("#5a3c2a")))
     np_ = 6

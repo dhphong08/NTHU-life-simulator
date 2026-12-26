@@ -14,7 +14,7 @@ import math
 from nthu import library as LB
 
 from .util import f4, hexrgb
-from .walls import arc, band, glazing, lit, roof, shelf, tile, Wall, wbox
+from .walls import arc, band, glazing, lit, moved, roof, shelf, tile, Wall, wbox
 
 WHITE, WHITE_F = tile(hexrgb("#eeede8"), "white"), f4(hexrgb("#f3f2ee"))    # (the walls / fins, slabs, columns)
 DARK = tile(hexrgb("#504d4b"), "white")
@@ -73,8 +73,8 @@ def _front(ch):
     w.quad(0.0, L, UP, FY, 0.0, WHITE, "tile")
     w.quad(f1, L, FY, TOP, 0.0, WHITE, "tile")
     w.flat(0.0, L, -IN, 0.0, UP, WOOD, up=False)                     # the wooden ceiling over the columns
-    for i in range(1, int(L / 0.6)):
-        w.quad(i * 0.6 - 0.02, i * 0.6 + 0.02, UP - 0.02, UP - 0.01, -IN, WOOD_D)
+    for i in range(1, int(L / 0.6)):                                # (the joints of its boards)
+        w.flat(i * 0.6 - 0.02, i * 0.6 + 0.02, -IN, 0.0, UP - 0.005, WOOD_D, up=False)
     g = w.sub(0.0, -IN, 1)                                          # the dark storeys, standing back
     g.quad(0.0, L, 0.0, UP, 0.0, DARK, "tile")
     g.quad(0.6, 6.4, 0.0, UP - 0.35, 0.015, GLASS, "win_on")        # the café: glass in dark frames, its door
@@ -98,7 +98,8 @@ def _front(ch):
     for k in range(LB.FINS[2], LB.LEVELS):                          # a slab at every floor
         y = k * LV
         _ribbon(w, 0.0, f1, y + 0.08, y + LV - 0.04, 40 + k, out=-r, pane=0.65)
-        w.box(0.0, f1, y - 0.1, y + 0.08, -r, 0.0, WHITE_F, sides="ftb")
+        w.box(0.0, f1, y - 0.1, y + 0.08, -r, 0.006, WHITE_F, sides="ftb")
+    w.box(0.0, f1, TOP - 0.1, TOP, -r, 0.006, WHITE_F, sides="fb")   # (and one over the top storey)
     n = 8
     for i in range(1, n):
         s = f1 * i / n
@@ -114,7 +115,7 @@ def _back(ch):
     w.quad(0.0, L, UP, TOP, 0.0, WHITE, "tile")
     _dark_windows(w, 0.6, L - 0.6, 20)
     b0, b1, y0, y1 = 0.8, 7.6, FY - 0.15, TOP - 0.3
-    w.box(b0 - 0.1, b1 + 0.1, y0 - 0.1, y1 + 0.1, 0.0, 0.14, MULL, sides="tblr")
+    w.box(b0 - 0.1, b1 + 0.1, y0 - 0.1, y1 + 0.1, 0.0, 0.114, MULL)
     w.quad(b0, b1, y0, y1, 0.12, BLUE, "win_off")
     for i in range(9):
         s = b0 + (b1 - b0) * i / 8
@@ -199,7 +200,8 @@ def _hall(ch):
     _glass_wall(Wall(ch, (ax1, Z1), (1.0, 0.0), 86), Z1 - az0)
     _glass_wall(Wall(ch, (ax1, az0), (0.0, -1.0), 87), W_)
     roof(ch, [(ax0, az0), (ax1, az0), (ax1, Z1), (ax0, Z1)], AH, f4(hexrgb("#6d6f70")))
-    for x0, x1, z0, z1 in ((ax0, ax1, Z1 - 0.12, Z1), (ax0, ax1, az0, az0 + 0.12), (ax1 - 0.12, ax1, az0, Z1)):
+    e = 0.02                                                        # (a little proud of the glass)
+    for x0, x1, z0, z1 in ((ax0, ax1 + e, Z1 - 0.12, Z1 + e), (ax0, ax1 + e, az0 - e, az0 + 0.12), (ax1 - 0.12, ax1 + e, az0, Z1)):
         wbox(ch, x0, x1, AH - 0.25, AH + 0.2, z0, z1, MULL)
     front.box(m - 1.7, m + 1.7, 2.6, 2.75, 0.0, 1.2, MULL)          # the canopy, a light under it
     lx, lz = LB.LIGHTS[0]
@@ -215,10 +217,11 @@ def _drum(ch):
     out = arc(cx, cz, r, r, 2 * math.pi, 0.0, n)                    # (left to right seen from outside: the angle falls)
     band(ch, out, fy, h - 0.4, BROWN)
     band(ch, out, h - 0.4, h, BROWN_D, out=0.06)
+    shelf(ch, moved(out, 0.06), out, h - 0.4, BROWN_D, up=False, layer="tile")
     roof(ch, out[:-1], h, f4(hexrgb("#8c8984")))
     rin = r - 0.6
     inner = arc(cx, cz, rin, rin, 2 * math.pi, 0.0, n)
-    glazing(ch, inner, 0.0, fy - 0.02, rows=((0.0, 0.78), (0.78, 1.0)), tint=(0.62, 0.7, 0.72), key=88, share=55,
+    glazing(ch, inner, 0.0, fy, rows=((0.0, 0.78), (0.78, 1.0)), tint=(0.62, 0.7, 0.72), key=88, share=55,
             frame=hexrgb("#3b3f43"))
     shelf(ch, out, inner, fy, WHITE_F, up=False)                    # (the underside of the brown over the glass)
     for i in range(16):
