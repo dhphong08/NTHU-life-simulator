@@ -476,7 +476,7 @@ class UiMixin:
         if self._st.get("wcol") != wcol:
             self._st["wcol"] = wcol
             self.st_wdot.color = _c(hexrgb(wcol))
-        put("weather", self.st_weather, wname)
+        put("weather", self.st_weather, wname.split(" - ")[0])           # ("TYPHOON - day off" is too long for this box)
         stam, stress = self.dv("stamina"), self.dv("stress")
         red = (230, 80, 80)
         for name, v, label, col in (("stam", stam, tr("ui_stam"), red if stam < 20 else (90, 200, 110)),
