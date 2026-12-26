@@ -319,7 +319,4 @@ class PenaltyMixin:
         """The kicks are over: the hour passes, the goals take the stress away; it counts as a sport of today."""
         n = self.pen.goals if self.pen else 0
         self.pen, self.modal = None, None
-        self.sports_today.add("field_pen")
-        self.say(tr("pen_say", g=n, n=PEN_KICKS))
-        self.pe_attend()                               # (only when PE class is on)
-        self.do(PEN_HOURS, -PEN_STAM, -self.pen_relief(n))
+        self.sport_over("field_pen", tr("pen_say", g=n, n=PEN_KICKS), PEN_HOURS, PEN_STAM, self.pen_relief(n))

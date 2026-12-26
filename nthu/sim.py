@@ -8,12 +8,12 @@ from .config import (
     ALLOWANCE, ALLOWANCE_DAYS, ARC_DEADLINE, BUS_EVERY, BUS_FIRST, BUS_LAST,
     AC_DAY_COST, AC_TOPUP, CHURCH_DRAIN, CHURCH_HOURS, CLASS_BONUS, CLASS_GAIN, CLOCK_RATE, CLUB_MAX, COST_AC,
     COST_ARC, COST_PERMIT, COST_SIM, COUNSEL_COST, course_need, CRAM_DAYS, CURVE_MAX, DOCTOR_COST, EASYCARD_PRICE,
-    EXAM_BASE, EXAM_DAYS, EXAM_STUDY, EXAM_STUDY_MAX, FARE, FIVE_BONUS, HOSPITAL_EXAM_MALUS, INVITE_CHANCE,
+    EXAM_BASE, EXAM_DAYS, EXAM_STUDY, EXAM_STUDY_MAX, FAINT_STRESS, FARE, FIVE_BONUS, HOSPITAL_EXAM_MALUS, INVITE_CHANCE,
     INVITE_GAP_DAYS, FT_HOURS, FT_SHOTS, FT_STAM, NOTES_LOST, PASS_SCORE, PE_RUN_M, PEN_HOURS, PEN_KICKS, PEN_STAM,
     SLEEP_COUNT_MAX, SLEEP_EARLY, STAM_COST, STAM_LOW,
     STAM_PER_UNIT, START_MONEY, STRESS_WARN, STUDY_PER_HOUR, TOTAL_DAYS, WALK_UPH,
 )
-from .data import CONVENIENCE, COURSES, FOODS, JOBS, LOC, OPEN_HOURS, SHOPS_IN, SPORTS, TYPHOON_SHUT, WEATHER_WEIGHTS
+from .data import CONVENIENCE, COURSES, FOODS, JOBS, LOC, OPEN_HOURS, SHOPS_IN, SPORT_TAGS, SPORTS, TYPHOON_SHUT, WEATHER_WEIGHTS
 from .helpers import ending_text, fmt, grade, hours_text, letter, lname, open_state, slot_key
 from .i18n import tr
 from .quiz_banks import QUIZ_BANKS
@@ -187,7 +187,8 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
             self.weather = random.choices([k for k, _ in WEATHER_WEIGHTS], [w for _, w in WEATHER_WEIGHTS])[0]
 
     # ---------- time ----------
-    def advance(self, h):
+    def advance(self, h, awake=True):
+        """h hours pass (awake: being up after midnight stresses you)."""
         if self.over:
             return
         old = self.hour
@@ -196,7 +197,8 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
         night = max(0.0, min(self.hour, 29) - max(old, 24))
         if night > 0:                               # 00:00 - 05:00
             self.late = True
-            self.add_stress(4 * night)
+            if awake:
+                self.add_stress(4 * night)
             if random.random() < 0.05 * night:
                 self.get_sick(tr("why_late"))
         if self.hour >= 29:
@@ -224,17 +226,19 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
     def wake_up(self):
         """Called when a new day starts (the 3D app puts you back in your room)."""
 
-    def do(self, hours, stam=0.0, stress=0.0, money=0):
-        """Perform an action: costs time, changes stamina/stress/money (signed numbers)."""
+    def do(self, hours, stam=0.0, stress=0.0, money=0, sport=False):
+        """Perform an action: costs time, changes stamina/stress/money (signed numbers).  When it takes the last of your
+        stamina you pass out: 3 hours lost and FAINT_STRESS more stress (a sport: only the hours)."""
         self.money += money
         self.add_stamina(stam)
         self.add_stress(stress)
         self.advance(hours)
         if self.stamina <= 0 and not self.over:
-            self.say(tr("faint"))
+            self.tip(tr("faint_sport") if sport else tr("faint", x=FAINT_STRESS), 6.0)
             self.stamina = 20.0
-            self.add_stress(10)
-            self.advance(3)
+            if not sport:
+                self.add_stress(FAINT_STRESS)
+            self.advance(3, awake=not sport)
         self.check_broke()
 
     def new_day(self, forced=False):
@@ -843,14 +847,20 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
             return
         self.tip(msg, 5.0)
 
-    def act_sport(self, tag):
-        """A sport (data.SPORTS) in the Gymnasium or on the Sports Field: an hour of it - tiring, but it takes the
-        stress away; in PE class it attends the class."""
-        _pl, _fl, hrs, st, sr = SPORTS[tag]
+    def sport_over(self, tag, text, hours, stam, relief):
+        """A sport of today is over (a game of data.SPORTS, the penalties, the free throws): `text` says so on the screen,
+        with the stress it takes away - it always does, even when you overdo it and pass out (do); in PE class it
+        attends the class."""
         self.sports_today.add(tag)
-        self.say(tr("say_" + tag))
+        x = round(min(relief, self.stress))
+        self.tip(text + (tr("sport_relief", x=x) if x > 0 else ""), 6.0)
         self.pe_attend()                               # (only when PE class is on)
-        self.do(hrs, st, sr)
+        self.do(hours, -stam, -relief, sport=True)
+
+    def act_sport(self, tag):
+        """A sport (data.SPORTS) in the Gymnasium or on the Sports Field: an hour of it - tiring, but relaxing."""
+        _pl, _fl, hrs, st, sr = SPORTS[tag]
+        self.sport_over(tag, tr("say_" + tag), hrs, -st, -sr)
 
     def act_medicine(self):
         self.sick_days = 0
@@ -897,9 +907,9 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
     def act_wrap(self, tag, fn, loc=None):
         """How an action of the list is run: first a warning when it would use up the last of your stamina.  (The 3D
         app puts the scene of the action inside: place.LocationMixin.act_wrap.)"""
-        return self.tired_wrap(self.stam_cost(tag, loc), fn)
+        return self.tired_wrap(self.stam_cost(tag, loc), fn, tag in SPORT_TAGS)
 
-    def tired_wrap(self, cost, fn):
+    def tired_wrap(self, cost, fn, sport=False):
         """fn, but asking first ("Too tired?") when it takes `cost` stamina and you do not have that much left."""
         if not cost:
             return fn
@@ -907,16 +917,16 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
         def go():
             need = cost * (1.5 if self.sick else 1.0)              # (sick: everything tires you more - add_stamina)
             if self.stamina - need <= 0 and not self.over:
-                return self.ask_tired(need, fn)
+                return self.ask_tired(need, fn, sport)
             fn()
         return go
 
-    def ask_tired(self, need, fn):
+    def ask_tired(self, need, fn, sport=False):
         def yes():
             self.modal = None
             fn()
         self.modal = dict(title=tr("tired_title"), lines=[tr("tired_l1", s=int(self.stamina), c=int(round(need))),
-                                                          tr("tired_l2")],
+                                                          tr("tired_sport") if sport else tr("tired_l2", x=FAINT_STRESS)],
                           buttons=[(tr("tired_yes"), yes, True), (tr("btn_cancel"), self.close, True)], esc=True,
                           kind="tired")
 
@@ -1045,19 +1055,21 @@ class Sim(SocialMixin, ClubMixin, HospitalMixin, ArcadeMixin, PenaltyMixin, Free
                 storm = loc == "grass" and self.typhoon
                 why = (closed_msg(loc) or (tr("w_field_typhoon") if storm else "") or (tr("w_gym_done") if again else "")
                        or ("" if here else tr("w_gym_floor", f=tr(f"gym_fl{fl}"))))
-                add(tr("a_" + tg, h=hrs, s=-st) + (tr("a_sport_pe") if pe_open else ""), (lambda t=tg: self.act_sport(t)),
+                add(tr("a_" + tg, h=hrs, s=-st, x=-sr) + (tr("a_sport_pe") if pe_open else ""), (lambda t=tg: self.act_sport(t)),
                     opened(loc) and not again and here and not storm, why, tg)
             if loc == "grass":                                   # penalties at the north goal (nthu/penalty.py)
                 again = "field_pen" in self.sports_today and not pe_open
                 why = (closed_msg(loc) or (tr("w_field_typhoon") if self.typhoon else "") or (tr("w_gym_done") if again else ""))
-                add(tr("a_field_pen", n=PEN_KICKS, h=PEN_HOURS, s=PEN_STAM) + (tr("a_sport_pe") if pe_open else ""),
+                x = f"{self.pen_relief(0):.0f} to -{self.pen_relief(PEN_KICKS):.0f}"
+                add(tr("a_field_pen", n=PEN_KICKS, h=PEN_HOURS, s=PEN_STAM, x=x) + (tr("a_sport_pe") if pe_open else ""),
                     self.act_penalty, opened(loc) and not again and not self.typhoon, why, "field_pen")
             if loc == "gym":                                     # free throws in the basketball hall (nthu/freethrow.py)
                 again = "gym_ft" in self.sports_today and not pe_open
                 here = self.floor == BB_FLOOR
                 why = (closed_msg(loc) or (tr("w_gym_done") if again else "")
                        or ("" if here else tr("w_gym_floor", f=tr(f"gym_fl{BB_FLOOR}"))))
-                add(tr("a_gym_ft", n=FT_SHOTS, h=FT_HOURS, s=FT_STAM) + (tr("a_sport_pe") if pe_open else ""),
+                x = f"{self.ft_relief(0):.0f} to -{self.ft_relief(FT_SHOTS):.0f}"
+                add(tr("a_gym_ft", n=FT_SHOTS, h=FT_HOURS, s=FT_STAM, x=x) + (tr("a_sport_pe") if pe_open else ""),
                     self.act_freethrow, opened(loc) and not again and here, why, "gym_ft")
         if loc == "hospital":
             add(tr("a_doctor", c=DOCTOR_COST), self.act_doctor, self.sick and m >= DOCTOR_COST,

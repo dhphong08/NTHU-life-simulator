@@ -25,7 +25,7 @@ S = {
     "why_exhaust": "Exhaustion.",
     "why_rain": "Caught in heavy rain!",
     "allnighter": "You stayed up all night and collapsed at your desk!",
-    "faint": "Out of stamina, you passed out and lost 3 hours...",
+    "faint": "Out of stamina: you passed out and lost 3 hours (+{x} stress).",
     "healed": "You slept well and feel healthy again.",
     "allow_nobank": "Your parents sent your allowance but you have no bank account yet (Quest 4)!",
     "allow_ok": "Allowance +{n} NTD arrived in your account.",

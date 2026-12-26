@@ -40,7 +40,8 @@ S_EXTRA = {
     # --- too tired (Sim.tired_wrap) ---
     "tired_title": "Too tired?",
     "tired_l1": "You have {s} stamina left, and this takes about {c}.",
-    "tired_l2": "You would pass out halfway through and lose 3 hours. Eat something or sleep first?",
+    "tired_l2": "You would pass out halfway through: 3 hours lost and +{x} stress. Eat something or sleep first?",
+    "tired_sport": "You would pass out at the end and lose 3 hours. Eat something or sleep first?",
     "tired_yes": "Do it anyway",
     "stam_low": "Stamina low ({s}): eat something or rest soon - at 0 you pass out and lose 3 hours.",
     # --- study quiz ---
@@ -107,10 +108,12 @@ S_EXTRA = {
     "sp_vball": "Press {k_interact} to play volleyball",
     "sp_tt": "Press {k_interact} to play table tennis",
     "sp_fit": "Press {k_interact} to work out",
-    "a_gym_bball": "Basketball ({h} h, -{s} stamina)",
-    "a_gym_vball": "Volleyball ({h} h, -{s} stamina)",
-    "a_gym_tt": "Table tennis ({h} h, -{s} stamina)",
-    "a_gym_fit": "Work out in the fitness room ({h} h, -{s} stamina)",
+    "a_gym_bball": "Basketball ({h} h, -{s} stamina, -{x} stress)",
+    "a_gym_vball": "Volleyball ({h} h, -{s} stamina, -{x} stress)",
+    "a_gym_tt": "Table tennis ({h} h, -{s} stamina, -{x} stress)",
+    "a_gym_fit": "Work out ({h} h, -{s} stamina, -{x} stress)",
+    "sport_relief": "  (-{x} stress)",
+    "faint_sport": "Out of stamina: you passed out and lost 3 hours.",
     "w_gym_done": "You already did that today - come back tomorrow",
     "w_gym_floor": "That is on {f}: take the stairs",
     "say_gym_bball": "You shot hoops for an hour. Sweaty, but your head feels clear.",
@@ -119,15 +122,15 @@ S_EXTRA = {
     "say_gym_fit": "A good workout in the fitness room. Tired, but proud.",
     "sp_run": "Press {k_interact} to run laps on the track",
     "sp_ball": "Press {k_interact} to play football",
-    "a_field_run": "Run laps on the track ({h} h, -{s} stamina)",
-    "a_field_ball": "Play football ({h} h, -{s} stamina)",
+    "a_field_run": "Run laps on the track ({h} h, -{s} stamina, -{x} stress)",
+    "a_field_ball": "Play football ({h} h, -{s} stamina, -{x} stress)",
     "a_sport_pe": "  ·  PE class!",
     "say_field_run": "You ran lap after lap on the track. Legs like jelly, head clear.",
     "say_field_ball": "A game of football on the pitch - you even scored a goal!",
     "w_field_typhoon": "Typhoon: the Sports Field is closed",
     # --- penalties at the north goal (nthu/penalty.py) ---
     "sp_pen": "Press {k_interact} to take penalties",
-    "a_field_pen": "Take {n} penalties ({h} h, -{s} stamina)",
+    "a_field_pen": "Take {n} penalties ({h} h, -{s} stamina, -{x} stress)",
     "pen_name": "PENALTIES",
     "pen_title": "Penalty {i} of {n}",
     "pen_goals": "Goals: {g}   ·   your record: {b}",
@@ -146,7 +149,7 @@ S_EXTRA = {
     "pen_say": "Penalties at the north goal: {g} of {n} in the net.",
     # --- free throws in the Gymnasium's basketball hall (nthu/freethrow.py) ---
     "sp_ft": "Press {k_interact} to take free throws",
-    "a_gym_ft": "Take {n} free throws ({h} h, -{s} stamina)",
+    "a_gym_ft": "Take {n} free throws ({h} h, -{s} stamina, -{x} stress)",
     "ft_name": "FREE THROWS",
     "ft_title": "Free throw {i} of {n}",
     "ft_score": "Baskets: {g}   ·   your record: {b}",
@@ -449,7 +452,7 @@ S_EXTRA = {
     "gd_tab_food": "Food & sleep",
     "gd_food": (
         "Stamina goes down as you walk (more when you run or in rain, less on a Ubike), study, work and attend "
-        "classes. At 0 you pass out: 3 hours lost and +10 stress. A message warns you when it runs low, and you are "
+        "classes. At 0 you pass out: 3 hours lost and +10 stress (no stress after a sport). A message warns you when it runs low, and you are "
         "asked first before something that would take more than you have left.\n"
         "• Eat (NTD, +stamina): in XCB, the Baozi Shop 50 (+9)  ·  7-Eleven 60 (+10)  ·  Bistro Brunch 70 (+12)  ·  "
         "Seoul Asian Food 90 (+17)  ·  Ichi-Ban 95 (+18)  ·  Hao Fu 110 (+21)  ·  Su Ji Beef Noodles 140 (+26)  ·  "
@@ -516,7 +519,7 @@ S_EXTRA = {
         "– Basketball Club, 16:00-19:00: -14 stress, but tiring\n"
         "– Guitar Club, 17:00-20:00: -18 stress\n"
         "– International Friends Club, 15:00-18:00: -8 stress, the most friendship\n"
-        "• Gymnasium (08:00-22:00, free): the fitness room (1F, -6 stress), table tennis (2F, -6), volleyball (3F, -7) "
+        "• Gymnasium (08:00-22:00, free): the fitness room (1F, -10 stress), table tennis (2F, -6), volleyball (3F, -7) "
         "and basketball (4F, -8) or 10 free throws there (-4, and -0.8 a basket) - an hour each, once a day each, tiring.\n"
         "• Sports Field (free): laps of the track (-6 stress), football (-9) or 5 penalties at the north goal (-4, and "
         "-1.5 a goal). In PE class any of these attends it. A ball lies on the pitch to kick about: -1 stress a goal.\n"

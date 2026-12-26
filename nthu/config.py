@@ -60,6 +60,7 @@ SIT_EYE = 0.87                             # Ctrl = sit on the ground: eye heigh
 WALK_UPH = WALK_SPEED * 60.0 / (CLOCK_RATE or 1.0)  # metres you walk per in-game hour (used for the click-to-travel estimate)
 STAM_PER_UNIT = 0.12                       # stamina lost per metre walked (running x1.6, Ubike x0.4)
 STAM_LOW = 15                              # below this a message warns you to eat or rest (at 0 you pass out)
+FAINT_STRESS = 10                          # the stress of passing out (3 hours lost too) - but not after a sport (Sim.do)
 CLASS_EARLY, CLASS_LATE = 0.25, 0.5       # a class of your timetable (data.TIMETABLE) counts when you take your seat from
                                            # 15 min before it starts until 30 min after; you then stay until it ends
 SLEEP_EARLY = 18                           # going to bed before 18:00: the "Go to sleep?" question warns that the rest of the day is lost

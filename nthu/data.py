@@ -82,15 +82,17 @@ OPEN_HOURS = {
     "grass": (6, 22),                                                                     # Sports Field (floodlit)
 }
 # The sports: action tag -> (place, floor of the Gymnasium (None: the Sports Field), hours, stamina, stress).  Free for
-# students; each once a day - but in PE class you may always play (that is how you attend PE: Sim.pe_attend).
+# students; each once a day - but in PE class you may always play (that is how you attend PE: Sim.pe_attend).  Sport
+# always takes stress away, also when you overdo it and pass out (Sim.sport_over).
 SPORTS = {
-    "gym_fit":    ("gym", 0, 1, -14, -6),      # 1F: the fitness room (and the entrance hall)
+    "gym_fit":    ("gym", 0, 1, -14, -10),     # 1F: the fitness room (and the entrance hall)
     "gym_tt":     ("gym", 1, 1, -6, -6),       # 2F: table tennis
     "gym_vball":  ("gym", 2, 1, -10, -7),      # 3F: the volleyball court
     "gym_bball":  ("gym", 3, 1, -12, -8),      # 4F: the indoor basketball court
     "field_run":  ("grass", None, 1, -12, -6),   # the Sports Field: laps of the track
     "field_ball": ("grass", None, 1, -14, -9),   # ... a game of football on the pitch
 }
+SPORT_TAGS = (*SPORTS, "field_pen", "gym_ft")  # (the penalties and the free throws: nthu/penalty.py, nthu/freethrow.py)
 
 WEATHER = {
     "sunny":   ("Sunny", "#ffd246", "Normal activity"),
