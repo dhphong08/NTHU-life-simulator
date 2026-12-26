@@ -74,10 +74,14 @@ def make_pose(hip=None, lean=0.0, nod=0.0, turn=0.0, arms=None, legs=None, eyes=
               twist=0.0, palm=(None, None), roll=0.0):
     """Joints of a person in local space (x sideways, y up, z forward).  arms / legs: (left, right) where each side is
     ("fk", pitch, roll, flex) or ("ik", target, bend) - or ("at", target, bend): the target is a thing of the world (a
-    table, a handlebar), it stays there for a smaller body too.  size: how big the body is (its limbs, torso, shoulders,
-    head; the joints are where they are - hip None = standing on the ground).  feet: how much the (left, right) foot points
-    down; twist: the hips turn this way, the shoulders the other; roll: the right hip sinks; palm: how far a hand turns its palm down (None: as it
-    comes).  nthu3d/humans.py bends the body model into it."""
+    table, a handlebar), it stays there for a smaller body too; ("bend", pitch, roll, flex) is an "fk" whose elbow bends
+    just as much on a smaller body, whose arms are shorter still (with "fk" its hand goes where it can).  size: how big
+    the body is (its limbs, torso, shoulders, head; the joints are where they are - hip None = standing on the ground).
+    feet: how much the (left, right) foot points down; twist: the hips turn this way, the shoulders the other; roll: the
+    right hip sinks; palm: how far a hand turns its palm down (None: as it comes).
+    What a hand holds, put into the pose afterwards: J["held"] = (left, right), each the things in that hand - closed, in
+    its own space (nthu3d/humans.py hands()): they turn with it - or None: an open hand; J["hung"] = the same for things
+    that hang down from it.  nthu3d/humans.py bends the body model into it."""
     k = size
     kw, kn = WIDTH_K * k / PEOPLE_K, k / PEOPLE_K
     hip = hip if hip is not None else (0.0, STAND_HIP * kn, 0.0)
@@ -92,12 +96,13 @@ def make_pose(hip=None, lean=0.0, nod=0.0, turn=0.0, arms=None, legs=None, eyes=
     up = (ANKLE - FOOT_Y * PEOPLE_K) * kn                           # (from a foot's target to its ankle)
 
     def limb(spec, root, l1, l2, side, dy=0.0):
-        if spec[0] == "fk":
+        if spec[0] in ("fk", "bend"):
             return limb_fk(root, l1, l2, spec[1], spec[2], spec[3], side)
         return limb_ik(root, (spec[1][0], spec[1][1] + dy, spec[1][2]), l1, l2, spec[2])
     arms = arms or (("fk", 0.08, 0.10, 0.12), ("fk", 0.08, 0.10, 0.12))
     legs = legs or ((("ik", (0.2 * kw, FOOT_Y * k, 0.0), (0.0, 0.3, 1.0))), (("ik", (-0.2 * kw, FOOT_Y * k, 0.0), (0.0, 0.3, 1.0))))
-    J["fk"] = (arms[0][0] == "fk", arms[1][0] == "fk")
+    J["fk"] = tuple(spec[0] in ("fk", "bend") for spec in arms)
+    J["bend"] = tuple(spec[0] == "bend" for spec in arms)
     J["fixed"] = tuple(spec[0] == "at" for spec in (*arms, *legs))
     for name, side, spec in (("armL", 1.0, arms[0]), ("armR", -1.0, arms[1])):
         J[name] = limb(spec, v_add(sh, (side * SHOULDER_W * kw, -SHOULDER_D * k, 0.0)), BODY["uarm"] * k, BODY["farm"] * k, side)

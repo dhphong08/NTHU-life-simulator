@@ -15,7 +15,7 @@ from nthu.activities import ACT_WORDS, WORLD_PROPS
 from nthu.interiors import ROOMS
 from nthu.ride import (BIKE_R, BUS_DOOR_Z, BUS_PAX, BUS_STANDERS, CAB_DZ, CAB_X, DOOR_GAP, STAIRS, STRAP_Z, FLOOR_Y,
                        HEAD_Y as DOOR_TOP, UPPER_FLOOR, UPPER_PAX, bus_xf, clampf, ride_pose)
-from nthu.rig import FOOT_Y, PEOPLE_K, SIT_HIP, SIZE, STAND_HIP, WIDTH_K, make_pose, pose_xform, resize, resizer
+from nthu.rig import FOOT_Y, PEOPLE_K, SIT_HIP, SIZE, STAND_HIP, WIDTH_K, make_pose, pose_xform, resize, resizer, v_add
 from nthu.social import FRIENDS
 from nthu.traffic import FALL_T
 from nthu.wardrobe import FACES, HAIR
@@ -741,7 +741,9 @@ class PeopleMixin:
         def LW(p):                                              # local metres -> world
             return (x + p[0] * cs + p[2] * sn, p[1] + by, z - p[0] * sn + p[2] * cs)
         lk = self.my_look(dict(self.outfit, hat="", glasses="", shoes="") if sleep else self.outfit, self.me)   # (nobody sleeps in shoes)
-        self.rig(J, lk, x, z, head, y=by if self.inside or kind == "bench" else ground_y(x, z), near=True,
+        held, hung = J.get("held", (None, None)), J.get("hung", (None, None))    # (what a closed hand holds; None: it is open)
+        grip = tuple(0.0 if in_it is under is None else 1.0 for in_it, under in zip(held, hung))
+        self.rig(J, lk, x, z, head, y=by if self.inside or kind == "bench" else ground_y(x, z), near=True, grip=grip,
                  shadow=0.0 if sleep else 1.0, smile=0.5 if kind in ("game", "eat", "estand", "music", "shop", "bench") else 0.15)
         if sleep and st["dur"] - 0.02 > t:                      # the feet, in socks
             tip = J["socks"]
@@ -754,6 +756,10 @@ class PeopleMixin:
                 self.round.balls.box3(LW(c), side, u3, f3, 0.092, 0.092, 0.235, SOCK)
                 self.round.rod(LW(v_mix(e, m, -0.10)), LW(v_mix(e, m, 0.22)), 0.082, 0.082, SOCK)
         self.act_props(props, (lambda p: LW(fit(p))) if fit else LW, head)
+        if any(held) or any(hung):                              # (in the closed hands: turning with them, or hanging down)
+            for hand, things, bags in zip(self.humans.hands(lk.sex, J), held, hung):
+                self.act_props(things or (), lambda p: LW(hand(p)), head)
+                self.act_props(bags or (), lambda p: LW(v_add(hand((0.0, 0.0, 0.0)), p)), head)
         if "doctor" in st:
             self.act_doctor_there(st, kind, t)
         if sleep and st["room"] == "hospital":
@@ -781,7 +787,7 @@ class PeopleMixin:
             if p[0] == "box":
                 _k, lx, lz, w, d, h, y0, col = p
                 c = LW((lx, y0 + h / 2, lz))
-                B.ybox(c[0], c[2], w, d, h, col, y0, head)
+                B.ybox(c[0], c[2], w, d, h, col, c[1] - h / 2, head)
             elif p[0] == "ball":                                # (x, z, diameter, bottom, colour)
                 c = LW((p[1], p[4] + p[3] / 2, p[2]))
                 self.round.ball(c, p[3], p[5])
