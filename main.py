@@ -9,6 +9,7 @@ A 3D survival / life-simulation game for international students at NTHU
 Run:
     pip install -r requirements.txt
     python main.py
+It opens with the main menu: Start (a new game) or Load a saved game.
 
 The code lives in two packages:
 
@@ -33,6 +34,7 @@ The code lives in two packages:
     people / humans ................... who is where and in which pose / their realistic bodies (nthu3d/assets: models
                                         and pictures made from MakeHuman's public-domain data)
     dogs3d / buses / weather / batch .. the dogs' poses, buses, rain, and the boxes, balls, bars and wheels that move
+    mainmenu .......................... the main menu: what you see when the game opens (Start, Load a saved game)
     ui / uimap / panel / controls ..... HUD, name tags, dialogs, map, menu panel, keyboard and mouse
     fonts ............................. the fonts, each loaded once; Chinese characters
     arcade / mirror ................... the computer game on the screen / mirrors: you in them (looks, clothes, hair:

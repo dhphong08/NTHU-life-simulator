@@ -14,8 +14,8 @@ from ursina import application, camera
 from .buses import HD as BUS_HD, HW as BUS_HW, Y_ROOF as BUS_ROOF
 from .rain import Rain
 
-RAIN = {"lrain": 1600, "hrain": 4200, "typhoon": 5800}     # drops round the eye (rain.py: within AREA metres)
-SLANT = {"typhoon": 0.55, "hrain": 0.2, "lrain": 0.08}
+RAIN = {"lrain": 1600, "hrain": 4200, "typhoon": 5800, "menu": 1000}   # drops round the eye (rain.py: within AREA metres;
+SLANT = {"typhoon": 0.55, "hrain": 0.2, "lrain": 0.08, "menu": 0.08}   #  menu: the main menu's own weather)
 AREA = 13.0                                   # the leaves fly within AREA metres of the eye
 WIND = (0.8, 0.6)                             # the direction the wind blows (unit vector on the ground)
 RAIN_EASE = 1.5                               # (a change of weather: the rain gets heavier / lighter over a second or so)
